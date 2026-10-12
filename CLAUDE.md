@@ -67,17 +67,17 @@ Kodla çözülebilen işe model harcama. Girdi boşsa ajanı çağırma.
 ## Ekip (detay: EKIP.md, tanımlar: .claude/agents/)
 | Ajan | Model/efor | Ne zaman |
 |---|---|---|
-| posta-eleyici | haiku / low | 07:00, `belirsiz` mail varsa |
-| posta-analist | opus / medium | 07:00, `persona`/`onemli` mail varsa |
-| arastirma-izci | sonnet / medium | 07:00 yeni haber varsa; Pazar haftalık sentez |
+| posta-eleyici | haiku / low | 08:00, `belirsiz` mail varsa |
+| posta-analist | opus / medium | 08:00, `persona`/`onemli` mail varsa |
+| arastirma-izci | sonnet / medium | 08:00 yeni haber varsa; Pazar haftalık sentez |
 | sosyal-izci | sonnet / low | **pasif**: X/LinkedIn Apify ile bağlanınca açılacak |
 | tasarruf-denetcisi | sonnet / low | oturum sonu, kullanım verisi varsa |
-| test-muhendisi | sonnet / high | kod değişince |
-| kalite-kontrolcu | opus / medium | test sonrası, commit öncesi; Pazar ekip değerlendirmesi |
+| test-muhendisi | sonnet / high | ara ara: oturum sonunda, kod değiştiyse; çalışırken paralel çalışmaz |
+| kalite-kontrolcu | opus / medium | commit öncesi; Pazar ekip değerlendirmesi |
 
 - Ajan çıktısını dosyaya yazar, şefe en fazla 10 satır döner.
 - Not dosyası: `notlar/ajanlar/<ajan>.md`.
-- **Kod değişikliği akışı:** şef yazar → test-muhendisi → kalite-kontrolcu ONAY → commit. Şef kendi testini yapmaz.
+- **Kod değişikliği akışı:** şef yazar → kalite-kontrolcu ONAY → commit. Şef kendi testini yapmaz.
 
 ## Dizin
 ```
@@ -92,8 +92,8 @@ veri/          kod verisi (posta/haber/etkinlik) + veri/ajan/ ajan çıktıları
 Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `Mailler/`, `Araştırma/`, `Dersler/`, `Tasarruf/`.
 
 ## Günlük rutin (Windows Görev Zamanlayıcı)
-- **07:00** `sabah_rutini.ps1`: betikler → `claude -p` (iki ayrı oturum: istemler/posta.md web'siz, istemler/arastirma.md mail'siz) → takvim → brifing → Telegram → git.
-- **21:00** `aksam_rutini.ps1 -Mod sor`: "Yarın için ekstra görev?" sorusu. Cevaplar ve "ekle N" onayları 07:00 başında toplanır.
+- **08:00** `sabah_rutini.ps1` (Telegram brifingi **08:15**; bilgisayar geç açılırsa açılınca çalışır): betikler → `claude -p` (iki ayrı oturum: istemler/posta.md web'siz, istemler/arastirma.md mail'siz) → takvim → brifing → Telegram → git.
+- **21:00** `aksam_rutini.ps1 -Mod sor`: "Yarın için ekstra görev?" sorusu. Cevaplar ve "ekle N" onayları sabah rutininin başında toplanır.
 - **Pazar** sabah rutinine ek olarak `istemler/haftalik.md` çalışır.
 
 ## Oturum sonu ders döngüsü (zorunlu)

@@ -22,6 +22,8 @@ TOPLAM_SINIR = 15000   # telegram_bot.py bunu 4096'lık parçalara böler
 GUNDEM_SINIRI = 6000
 # Görünmez ayırıcı (U+2063): metin_temizle Cf karakterlerini sildiği için mail/web içeriği bunu taklit edemez
 PARCA = "⁣"
+# Web metni takvim bölümünün satırlarını ("❓ [1] ...", "✅ eklendi", "ekle 1 2") taklit edemesin
+ONAY_TAKLIDI = re.compile(r"[\s\-*>#•·]*(❓|✅|eklemek\s+için|ekle(\s+\d+)+\b)", re.I)  # markdown önekleri dahil
 GRUPLAR = (("persona", "🎓 Software Persona"), ("claude", "🧠 Claude / Anthropic mailleri"),
            ("okul", "🏫 Okul"), ("onemli", "📨 Diğer önemli"))
 
@@ -46,8 +48,8 @@ def guvenli_metin(metin: str, sinir: int) -> str:
 
 
 def ozet_suz(metin: str, sinir: int) -> str:
-    """Web ajanlarının özetleri: linkler korunur, talimat kalıbı içeren satır gizlenir."""
-    satirlar = [("[gizlendi: şüpheli içerik]" if supheli_tespit(s, "")["enjeksiyon"] else s)
+    """Web ajanlarının özetleri: linkler korunur, talimat kalıbı veya takvim onay satırı taklidi gizlenir."""
+    satirlar = [("[gizlendi: şüpheli içerik]" if supheli_tespit(s, "")["enjeksiyon"] or ONAY_TAKLIDI.match(s) else s)
                 for s in metin_temizle(metin).splitlines()]
     return "\n".join(satirlar)[:sinir]
 

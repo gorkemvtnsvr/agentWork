@@ -98,6 +98,10 @@ if (-not (Test-Path $Etkinlik)) { $Etkinlik = "veri\etkinlik\$Tarih-aday.json" }
 Adim "takvim_ekle" { python betikler\takvim_ekle.py $Etkinlik }
 Adim "kasaya_aktar" { python betikler\kasaya_aktar.py }
 Adim "brifing" { python betikler\brifing_olustur.py }
+# Brifing Görkem'e 08:15'te gider: rutin 08:00'de başlar, erken biterse burada bekler.
+# Bilgisayar geç açıldıysa (08:15 geçtiyse) beklemeden hemen gönderir.
+$Bekle = ((Get-Date -Hour 8 -Minute 15 -Second 0) - (Get-Date)).TotalSeconds
+if ($Bekle -gt 0 -and $Bekle -lt 3600) { Start-Sleep -Seconds ([int]$Bekle) }
 Adim "telegram" { python betikler\telegram_bot.py gonder --dosya "veri\rapor\$Tarih-telegram.md" }
 
 # 5) Gunluk notlari commitle (veri/ ve sirlar .gitignore'da)

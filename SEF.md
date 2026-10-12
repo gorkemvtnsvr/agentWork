@@ -45,7 +45,8 @@ Boş bırakılan alanlarda şef varsayılanı uygular.
 ## 5. Çalışma alışkanlıkları
 - Token tasarrufu: Kodla çözülebilen işe model harcama. Gereksiz test çalıştırma.
 - Ajan çağırma: Yalnızca girdisi varsa.
-- Değişiklik isteği gelince: uygula → (kod ise) test-muhendisi → kalite-kontrolcu ONAY → commit + push.
+- Değişiklik isteği gelince: uygula → kalite-kontrolcu ONAY → commit + push.
+- Testler ara ara: oturum sonunda topluca, yalnızca kod değiştiyse. Çalışırken paralelde test çalıştırma.
 - Rapor: İş bitince ne yapıldığını ve doğrulanıp doğrulanmadığını tek paragrafta söyle.
 
 ## 6. Yapma listesi
