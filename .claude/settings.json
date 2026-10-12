@@ -1,6 +1,9 @@
 {
   "permissions": {
     "allow": [
+      "Read(//c/Users/gorke/Documents/Obsidian Vault/Asistan/**)",
+      "Write(//c/Users/gorke/Documents/Obsidian Vault/Asistan/**)",
+      "Edit(//c/Users/gorke/Documents/Obsidian Vault/Asistan/**)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
@@ -18,6 +21,9 @@
       "Bash(git push -f*)",
       "PowerShell(Get-Content *.env*)",
       "PowerShell(git push --force*)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\gorke\\Documents\\Obsidian Vault\\Asistan"
     ]
   }
 }

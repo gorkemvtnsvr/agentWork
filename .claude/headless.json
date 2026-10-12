@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//c/Users/gorke/Documents/Obsidian Vault/**)",
+      "Write(//c/Users/gorke/Documents/Obsidian Vault/**)",
+      "Edit(//c/Users/gorke/Documents/Obsidian Vault/**)",
+      "Glob(//c/Users/gorke/Documents/Obsidian Vault/**)",
+      "Grep(//c/Users/gorke/Documents/Obsidian Vault/**)"
+    ]
+  }
+}

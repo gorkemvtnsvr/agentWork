@@ -89,6 +89,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
 
 ## Oturum sonu ders döngüsü (zorunlu)
 1. `python betikler/token_kullanim.py` çalıştır, ardından tasarruf-denetcisi'ni çağır.
+   Planı (`notlar/tasarruf-plani.md`) Görkem'le ara ara konuş; onaysız öneri UYGULANMAZ.
 2. Dersleri çıkar: Ne iyi gitti? Ne hata oldu? Görkem neyi düzeltti?
    - Özet: `dersler/DERSLER.md`
    - Detay: `Asistan/Dersler/<tarih>.md`

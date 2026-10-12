@@ -24,7 +24,7 @@ Adim "davet_ayikla" { python betikler\davet_ayikla.py }
 #   Kasitli olarak --permission-mode verilmez: listede olmayan her arac -p modunda otomatik reddedilir.
 # BOLME ILKESI arac duzeyinde: posta oturumunda web YOK; arastirma oturumu mail verisini OKUYAMAZ.
 #   Her bolme yalniz kendi alanina yazar: veri/ajan/posta/** <-> veri/ajan/web/**
-#   Headless oturumlarin Obsidian'a erisimi YOK; kasa notlari kasaya_aktar.py ile sabit eslemeyle tasinir.
+#   Headless oturumlarin Obsidian erisimi YOK (.claude/headless.json deny); kasa notlari kasaya_aktar.py ile tasinir.
 #   Not: CLI arac listesini bosluktan da boler; kurallarda bosluk OLMAMALI.
 $OrtakYasak = "Bash,PowerShell,NotebookEdit,Read(./.env),Read(./.env.*),Read(./secrets/**)"
 $PostaIzin = "Read,Glob,Grep,Agent,Task,Write(./veri/ajan/posta/**),Edit(./veri/ajan/posta/**)," +
@@ -53,13 +53,13 @@ if (Test-Path "veri\haber\$Tarih.json") { $HaberSayi = @((Get-Content "veri\habe
 if ($Ozet -and ($Ozet.belirsiz -or $Ozet.persona -or $Ozet.onemli)) {
     $OzetMetni = "persona=$([int]$Ozet.persona) onemli=$([int]$Ozet.onemli) belirsiz=$([int]$Ozet.belirsiz)"
     $P = Istem "posta.md" @{ TARIH = $Tarih; OZET = $OzetMetni }
-    Adim "claude-posta" { claude -p $P --model sonnet --allowedTools $PostaIzin --disallowedTools $PostaYasak }
+    Adim "claude-posta" { claude -p $P --model sonnet --settings .claude/headless.json --allowedTools $PostaIzin --disallowedTools $PostaYasak }
 }
 $A = Istem "arastirma.md" @{ TARIH = $Tarih; HABER = $HaberSayi }
-Adim "claude-arastirma" { claude -p $A --model sonnet --allowedTools $WebIzin --disallowedTools $WebYasak }
+Adim "claude-arastirma" { claude -p $A --model sonnet --settings .claude/headless.json --allowedTools $WebIzin --disallowedTools $WebYasak }
 if ((Get-Date).DayOfWeek -eq "Sunday") {
     $H = Istem "haftalik.md" @{ TARIH = $Tarih }
-    Adim "claude-haftalik" { claude -p $H --model sonnet --allowedTools $WebIzin --disallowedTools $WebYasak }
+    Adim "claude-haftalik" { claude -p $H --model sonnet --settings .claude/headless.json --allowedTools $WebIzin --disallowedTools $WebYasak }
 }
 
 # 3) Takvim (dogrulama + yalniz ekleme) ve brifing - 0 token
