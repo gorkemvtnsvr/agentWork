@@ -12,3 +12,9 @@ Bir ders ≥2 kez tekrar ederse `.claude/skills/` altında skill'e dönüştür�
 - **Test/kalite döngüleri pahalı** (~100-200k token/tur). Yalnızca değişeni test et; küçük değişiklikte ajan çağırma.
 - **Ajan bulgusu ≠ kullanıcı onayı.** QC'nin settings.json önerisi değerlendirildi; yalnızca izinleri daraltan kısımlar uygulandı.
 - **`gh auth login --web` terminal olmayan ortamda onayı yoklamadan takılıyor.** Kendi cihaz akışı betiğimle (yoklama + `gh auth login --with-token`) tek denemede çözüldü. Aynı anda birden fazla kod üretme; Görkem'in kafası karışıyor.
+- **Mimariyi Görkem'e sormadan değiştirme.** Orkestra yerine doğrudan ajan çağrısına geçtim, Görkem "orkestra istiyorum" dedi ve geri aldım. Büyük yapı değişikliği önce önerilir.
+- **Karar verilmemiş öneriyi "konuşuldu" diye kaydetme.** Tasarruf planında Ö-4/5/6 durumunu yanlış yazdım, düzelttim. Durum yalnızca Görkem'in sözüne göre değişir.
+- **Bölmeler arası serbest metin akışı da sızıntıdır.** Posta orkestrasının çıktısı web ajanının not dosyasına yazılabiliyordu (QC kritik). Posta bölmesinden nota yalnızca sayı geçer.
+- **Ö-1/Ö-3 işe yaradı:** hedefli test turu ~68k token (önceki turlar 135-207k), QC fark denetimi ~66k.
+- **Ters eğik çizgi dersi 3. kez tekrarlandı → skill oluşturuldu:** `.claude/skills/guvenli-duzenleme`.
+- **Kullanıcının verdiği yapılandırılmış veri (Excel) en ucuz yol:** 24 etkinlik 0 token ile takvime girdi.

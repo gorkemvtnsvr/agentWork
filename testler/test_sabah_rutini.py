@@ -85,15 +85,22 @@ class SabahRutiniTest(unittest.TestCase):
             self.assertNotRegex(deger, r"(?i)obsidian|vault|Documents|//c/|[A-Za-z]:\\", ad)
 
     def test_claude_cagrilari_dogru_liste_cifti(self):
-        cagrilar = re.findall(r"^.*\bclaude -p.*$", self.metin, re.M)
-        self.assertGreaterEqual(len(cagrilar), 3)
-        for c in cagrilar:
+        # Tek claude -p çağrısı Orkestra fonksiyonunda; izin listeleri parametreyle gelir
+        cagrilar = re.findall(r"^.*\bclaude -p.*(?:\n.*`?)?$", self.metin, re.M)
+        self.assertEqual(len(re.findall(r"\bclaude -p\b", self.metin)), 1)
+        self.assertIn("--allowedTools $Izin --disallowedTools $Yasak", self.metin)
+        self.assertIn("--settings .claude/headless.json", cagrilar[0])
+        # Her orkestra çağrısı kendi bölmesinin izin + yasak çiftiyle yapılmalı
+        birlesik = re.sub(r"`\s*\n\s*", " ", self.metin)  # PowerShell satır devamlarını birleştir
+        orkestralar = re.findall(r"^\s*Adim .*\bOrkestra\b.*$", birlesik, re.M)
+        self.assertGreaterEqual(len(orkestralar), 2)
+        for c in orkestralar:
             posta = "$PostaIzin" in c
             web = "$WebIzin" in c
             self.assertTrue(posta != web, c)
-            self.assertIn("--disallowedTools $PostaYasak" if posta else "--disallowedTools $WebYasak", c)
-            self.assertNotIn("dangerously", c.lower())
-            self.assertNotIn("bypassPermissions", c)
+            self.assertIn("$PostaIzin $PostaYasak" if posta else "$WebIzin $WebYasak", c)
+        self.assertNotIn("dangerously", self.metin.lower())
+        self.assertNotIn("bypassPermissions", self.metin)
 
     def test_izin_modu_atlatilmaz(self):
         kod = "\n".join(s for s in self.metin.lower().splitlines() if not s.lstrip().startswith("#"))

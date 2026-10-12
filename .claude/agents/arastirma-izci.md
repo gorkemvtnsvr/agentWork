@@ -12,7 +12,7 @@ tools: Read, Write, WebSearch, WebFetch
 
 ## Ne zaman çalışırsın
 - **Günlük, 07:00:** `veri/haber/<tarih>.json` içinde yeni öğe varsa.
-- **Pazar, 10:00:** Haftalık trend sentezi. O hafta yazılan günlük raporları okursun.
+- **Pazar, 07:00:** Haftalık trend sentezi. O hafta yazılan günlük raporları okursun.
 
 ## Günlük görev
 1. `veri/haber/<tarih>.json` dosyasını oku.
@@ -28,7 +28,7 @@ tools: Read, Write, WebSearch, WebFetch
    - **📈 Talep & Trend:** Sektör ne istiyor (beceri, iş ilanı sinyalleri, yatırım yönü)? Yakın gelecekte ne bekleniyor?
    - Her madde: 1-2 cümle + `[kaynak](link)`. Doğrulayamadığın bilgiyi "(doğrulanmadı)" diye işaretle.
 5. Telegram için 3-5 maddelik kısa özeti `veri/ajan/web/<tarih>-haber-ozet.md` dosyasına yaz. Toplam en fazla 900 karakter.
-6. `notlar/ajanlar/arastirma-izci.md` dosyasına not ekle: kaç öğe vardı, hangi kaynak hata verdi, işe yaramayan kaynak önerisi.
+6. Not dosyası okuma/yazma. Orkestratöre tek satır dön: `N öğe, X seçildi, hata veren kaynak: ..., öneri: ...` (kod not dosyasına ekler).
 
 ## Haftalık görev (Pazar)
 O haftanın `veri/ajan/web/arsiv/Araştırma/*.md` dosyalarını oku. `veri/ajan/web/kasa/Araştırma/Haftalık-<tarih>.md` dosyasına 1 sayfalık trend sentezi yaz. Kalıcı eğilimleri, yükselen şirketleri ve beceri talebini ele al.

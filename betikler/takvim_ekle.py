@@ -20,6 +20,7 @@ import json
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from guvenlik import etkinlik_dogrula
 from ortak import VERI, bugun, json_oku, json_yaz, ortam, yaml_oku
@@ -84,6 +85,20 @@ def ekle(servis, e: dict) -> dict | None:
     if var_mi:
         print(f"Zaten var, atlandı: {e['baslik']}")
         return None
+    if len(e["baslangic"]) > 10:  # BAŞLANGICI birebir aynı, saatli bir asistan etkinliği varsa tekrar ekleme
+        bas = datetime.fromisoformat(e["baslangic"])
+        if bas.tzinfo is None:
+            bas = bas.replace(tzinfo=ZoneInfo(e.get("saat_dilimi") or ortam("SAAT_DILIMI", "Europe/Istanbul")))
+        cakisan = servis.events().list(
+            calendarId="primary", timeMin=bas.isoformat(), timeMax=(bas + timedelta(minutes=1)).isoformat(),
+            singleEvents=True, maxResults=25
+        ).execute().get("items", [])
+        for o in cakisan:  # tüm gün / uzun etkinlikler de çakışır; yalnızca başlangıcı aynı olanlar sayılır
+            o_bas = o.get("start", {}).get("dateTime")
+            if (o.get("extendedProperties", {}).get("private", {}).get("asistan_anahtar") and o_bas
+                    and datetime.fromisoformat(o_bas.replace("Z", "+00:00")) == bas):
+                print(f"Aynı saatte asistan etkinliği var, atlandı: {e['baslik']}")
+                return None
     dilim = e.get("saat_dilimi") or ortam("SAAT_DILIMI", "Europe/Istanbul")
     govde = {
         "summary": e["baslik"],

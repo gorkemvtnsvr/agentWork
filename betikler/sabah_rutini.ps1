@@ -1,4 +1,6 @@
-# Sabah rutini (07:00): betikler (0 token) -> gerekirse ajanlar -> takvim -> brifing -> Telegram -> git
+# Sabah rutini (07:00): betikler (0 token) -> orkestra (orkestrator + ajanlari) -> takvim -> brifing -> Telegram -> git
+# Ajanlar buyuk dosyalari bastan okumaz: kod her ajana yalniz ihtiyac duydugu kucuk girdiyi hazirlar.
+# Ajanlar not dosyalarini okumaz/yazmaz: orkestratorun "<ajan>: <ozet>" satirlarini KOD not dosyalarina ekler.
 $ErrorActionPreference = "Continue"
 $Kok = Split-Path -Parent $PSScriptRoot
 Set-Location $Kok
@@ -12,58 +14,71 @@ function Adim($Ad, [scriptblock]$Is) {
     & $Is *>&1 | Out-File $Kayit -Append -Encoding utf8
 }
 
-# 1) Veri toplama - 0 token
-Adim "mail_cek" { python betikler\mail_cek.py }
-Adim "haber_cek" { python betikler\haber_cek.py }
-Adim "davet_ayikla" { python betikler\davet_ayikla.py }
-
-# 2) Ajanlar - orkestrator hangi ajanin isi oldugunu ozet sayilara bakarak secer
-#    (sosyal-izci her gun calistigi icin oturum her gun acilir; diger ajanlar yalnizca veri varsa)
-# GUVENLIK - izin LISTESI: ajanlar yalnizca kendi cikti klasorlerine yazabilir.
-#   Bash/PowerShell yok -> kod calistiramaz. betikler/, ayarlar/, .claude/, veri/posta/ vb. salt-okunur.
-#   Kasitli olarak --permission-mode verilmez: listede olmayan her arac -p modunda otomatik reddedilir.
-# BOLME ILKESI arac duzeyinde: posta oturumunda web YOK; arastirma oturumu mail verisini OKUYAMAZ.
-#   Her bolme yalniz kendi alanina yazar: veri/ajan/posta/** <-> veri/ajan/web/**
-#   Headless oturumlarin Obsidian erisimi YOK (.claude/headless.json deny); kasa notlari kasaya_aktar.py ile tasinir.
-#   Not: CLI arac listesini bosluktan da boler; kurallarda bosluk OLMAMALI.
+# GUVENLIK - izin LISTESI (CLI listeyi bosluktan da boler; kurallarda bosluk OLMAMALI)
+#   Bash/PowerShell yok -> ajan kod calistiramaz. Headless oturumlar Obsidian'a kapali (.claude/headless.json).
+#   BOLME: posta ajanlarinda web YOK; web ajanlari mail verisini OKUYAMAZ. Her bolme yalniz kendi alanina yazar.
 $OrtakYasak = "Bash,PowerShell,NotebookEdit,Read(./.env),Read(./.env.*),Read(./secrets/**)"
-$PostaIzin = "Read,Glob,Grep,Agent,Task,Write(./veri/ajan/posta/**),Edit(./veri/ajan/posta/**)," +
-             "Write(./notlar/ajanlar/posta-*.md),Edit(./notlar/ajanlar/posta-*.md)"
-$PostaYasak = "$OrtakYasak,WebSearch,WebFetch"
-$WebIzin = "Read,Glob,Grep,Agent,Task,WebSearch,WebFetch,Write(./veri/ajan/web/**),Edit(./veri/ajan/web/**)," +
-           "Write(./notlar/ajanlar/arastirma-izci.md),Edit(./notlar/ajanlar/arastirma-izci.md)," +
-           "Write(./notlar/ajanlar/sosyal-izci.md),Edit(./notlar/ajanlar/sosyal-izci.md)"
+$PostaIzin = "Read,Agent,Task,Write(./veri/ajan/posta/**),Edit(./veri/ajan/posta/**)"
+$PostaYasak = "$OrtakYasak,WebSearch,WebFetch,Agent(arastirma-izci),Agent(sosyal-izci),Task(arastirma-izci),Task(sosyal-izci)"
+$WebIzin = "Read,Glob,Agent,Task,WebSearch,WebFetch,Write(./veri/ajan/web/**),Edit(./veri/ajan/web/**)"
 $WebYasak = "$OrtakYasak,Read(./veri/posta/**),Read(./veri/etkinlik/**),Read(./veri/ajan/posta/**)," +
             "Read(./notlar/ajanlar/posta-*.md),Read(./veri/rapor/**),Read(./veri/kayitlar/**)," +
             "Grep(./veri/**),Grep(./notlar/**)"
 New-Item -ItemType Directory -Force "veri\ajan\posta\kasa\Mailler", "veri\ajan\web\kasa\Araştırma", "veri\ajan\web\kasa\Dersler" | Out-Null
 
-function Istem($Dosya, $Degerler) {
-    $Metin = Get-Content "istemler\$Dosya" -Raw -Encoding utf8
+# Orkestra oturumu: orkestrator (Sonnet) ajanlari Agent araciyla yonetir.
+# Son mesajindaki "<ajan>: <ozet>" satirlarini KOD ilgili not dosyalarina ekler (ajanlar notlari okumaz).
+function Orkestra($Ad, $IstemDosya, $Degerler, $Izin, $Yasak, [string[]]$Ajanlar, [switch]$SadeceSayi) {
+    $Metin = Get-Content "istemler\$IstemDosya" -Raw -Encoding utf8
     foreach ($k in $Degerler.Keys) { $Metin = $Metin.Replace("{$k}", [string]$Degerler[$k]) }
-    return $Metin
+    $Cikti = claude -p $Metin --model sonnet --settings .claude/headless.json `
+        --allowedTools $Izin --disallowedTools $Yasak 2>&1 | Out-String
+    # BOLME: her orkestra YALNIZ kendi ajanlarinin not dosyasina yazabilir.
+    # Posta bolmesinde (-SadeceSayi) serbest metin ASLA nota/GitHub'a gecmez; yalniz sayilar yazilir.
+    $Desen = '^\s*(' + (($Ajanlar | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\s*:\s*(.+)$'
+    foreach ($Satir in ($Cikti -split "`n")) {
+        if ($Satir -match $Desen) {
+            $AjanAdi = $Matches[1]
+            $Not = if ($SadeceSayi) { "sayilar: " + ((([regex]::Matches($Matches[2], '\d+') | Select-Object -First 6) | ForEach-Object { $_.Value }) -join ',') }
+                   else { ($Matches[2].Trim() -replace '[^\p{L}\p{N} .,:;/()%+\-]', '') }
+            "$Tarih | $($Not.Substring(0, [Math]::Min(200, $Not.Length)))" | Out-File "notlar\ajanlar\$AjanAdi.md" -Append -Encoding utf8
+        }
+    }
+    "$Tarih | $Ad orkestrasi calisti" | Out-File "notlar\ajanlar\sef.md" -Append -Encoding utf8
+    return $Cikti
 }
 
-# Is var mi? Kod karar verir; is yoksa oturum hic acilmaz (0 token)
-$Ozet = $null
-if (Test-Path "veri\posta\$Tarih.json") { $Ozet = (Get-Content "veri\posta\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ozet }
+# 0) Gece gelen Telegram cevaplari (ek gorevler, "ekle N" takvim onaylari) - 0 token
+Adim "telegram_topla" { python betikler\telegram_bot.py topla }
+
+# 1) Veri toplama ve ajan girdilerini hazirlama - 0 token
+Adim "mail_cek" { python betikler\mail_cek.py }
+Adim "haber_cek" { python betikler\haber_cek.py }
+Adim "davet_ayikla" { python betikler\davet_ayikla.py }
+# Girdi hazirlama: hata olursa kayda yazilir ve posta orkestrasi atlanir (sessizce 0'a dusmez)
+$Belirsiz = 0; $Kesin = 0
+try {
+    # stderr (uyarilar) dogrudan kayda; sayi okumasini bozmasin
+    $E = python betikler\posta_hazirla.py eleme 2>> $Kayit; "posta_hazirla eleme: $E" | Out-File $Kayit -Append -Encoding utf8
+    $A = python betikler\posta_hazirla.py analiz 2>> $Kayit; "posta_hazirla analiz: $A" | Out-File $Kayit -Append -Encoding utf8
+    $Belirsiz = [int]"$E".Trim()
+    $Kesin = [int](("$A".Trim() -split '\s+')[0])  # "kesin bekleyen": persona+onemli sayisi
+} catch { "HATA posta_hazirla: $_" | Out-File $Kayit -Append -Encoding utf8 }
+
+# 2) Posta orkestrasi (web YOK) - yalniz is varsa
+if ($Belirsiz -gt 0 -or $Kesin -gt 0) {
+    Adim "posta-orkestrasi" { Orkestra "posta" "posta.md" @{ TARIH = $Tarih; BELIRSIZ = $Belirsiz; KESIN = $Kesin } `
+        $PostaIzin $PostaYasak @("posta-eleyici", "posta-analist") -SadeceSayi }
+}
+
+# 3) Web orkestrasi (mail verisine KAPALI) - her gun (sosyal-izci gunluk); Pazar haftalik gorevlerle
 $HaberSayi = 0
 if (Test-Path "veri\haber\$Tarih.json") { $HaberSayi = @((Get-Content "veri\haber\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ogeler).Count }
+$Istem = if ((Get-Date).DayOfWeek -eq "Sunday") { "haftalik.md" } else { "arastirma.md" }
+Adim "web-orkestrasi" { Orkestra "web" $Istem @{ TARIH = $Tarih; HABER = $HaberSayi } $WebIzin $WebYasak `
+    @("arastirma-izci", "sosyal-izci", "kalite-kontrolcu") }
 
-if ($Ozet -and ($Ozet.belirsiz -or $Ozet.persona -or $Ozet.onemli)) {
-    $OzetMetni = "persona=$([int]$Ozet.persona) onemli=$([int]$Ozet.onemli) belirsiz=$([int]$Ozet.belirsiz)"
-    $P = Istem "posta.md" @{ TARIH = $Tarih; OZET = $OzetMetni }
-    Adim "claude-posta" { claude -p $P --model sonnet --settings .claude/headless.json --allowedTools $PostaIzin --disallowedTools $PostaYasak }
-}
-$A = Istem "arastirma.md" @{ TARIH = $Tarih; HABER = $HaberSayi }
-Adim "claude-arastirma" { claude -p $A --model sonnet --settings .claude/headless.json --allowedTools $WebIzin --disallowedTools $WebYasak }
-if ((Get-Date).DayOfWeek -eq "Sunday") {
-    $H = Istem "haftalik.md" @{ TARIH = $Tarih }
-    Adim "claude-haftalik" { claude -p $H --model sonnet --settings .claude/headless.json --allowedTools $WebIzin --disallowedTools $WebYasak }
-}
-
-# 3) Takvim (dogrulama + yalniz ekleme) ve brifing - 0 token
-#    posta-analist calismadiysa kodun ayikladigi aday etkinlikler kullanilir
+# 4) Takvim (dogrulama + yalniz ekleme), kasa, brifing - 0 token
 $Etkinlik = "veri\ajan\posta\$Tarih-etkinlik.json"
 if (-not (Test-Path $Etkinlik)) { $Etkinlik = "veri\etkinlik\$Tarih-aday.json" }
 Adim "takvim_ekle" { python betikler\takvim_ekle.py $Etkinlik }
@@ -71,7 +86,7 @@ Adim "kasaya_aktar" { python betikler\kasaya_aktar.py }
 Adim "brifing" { python betikler\brifing_olustur.py }
 Adim "telegram" { python betikler\telegram_bot.py gonder --dosya "veri\rapor\$Tarih-telegram.md" }
 
-# 4) Gunluk notlari commitle (veri/ ve sirlar .gitignore'da)
+# 5) Gunluk notlari commitle (veri/ ve sirlar .gitignore'da)
 Adim "git" {
     git add notlar dersler
     # Son emniyet: sahnede sir benzeri bir yol varsa commit/push YAPILMAZ

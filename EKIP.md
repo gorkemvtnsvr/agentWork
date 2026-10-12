@@ -35,7 +35,6 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | 07:0x | sosyal-izci (low) | her gün; en fazla 6 arama |
 | 07:1x | betikler: takvim, Telegram, git | Her zaman |
 | **21:00 her gün** | betik: Telegram sorusu | 0 token, ajan yok |
-| **23:30 her gün** | betik: cevapları topla, "ekle N" onayları | 0 token, ajan yok |
 | **Pazar 07:0x** | sosyal-izci (haftalık web taraması) + arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
 | İstek üzerine | sosyal-izci + Chrome (salt-okuma) | Yalnızca Görkem etkileşimli oturumda isterse |
 | Oturum sonu | tasarruf-denetcisi | Kullanım verisi varsa |

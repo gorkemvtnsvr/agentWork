@@ -151,5 +151,45 @@ class DenemeAkisiTest(yardimci.GeciciVeriTest):
         self.assertIsNone(re.search(r"calendars\(\)|calendarList\(\)|acl\(\)", kaynak))
 
 
+class EkleAyniSaatTest(unittest.TestCase):
+    """ekle(): aynı başlangıç saatinde asistan_anahtar taşıyan etkinlik varsa insert çağrılmaz."""
+
+    def servis(self, ayni_saat_items):
+        servis = mock.MagicMock()
+        # 1. çağrı: anahtar sorgusu (yok), 2. çağrı: aynı saat sorgusu
+        servis.events.return_value.list.return_value.execute.side_effect = [{"items": []}, {"items": ayni_saat_items}]
+        servis.events.return_value.insert.return_value.execute.return_value = {"htmlLink": "http://l"}
+        return servis
+
+    def calistir(self, servis):
+        with redirect_stdout(io.StringIO()):
+            return te.ekle(servis, aday("m1", baslangic="2026-11-05T18:00:00"))
+
+    def test_ayni_saatte_asistan_etkinligi_varsa_insert_yok(self):
+        servis = self.servis([{"start": {"dateTime": "2026-11-05T18:00:00+03:00"},
+                               "extendedProperties": {"private": {"asistan_anahtar": "baska"}}}])
+        self.assertIsNone(self.calistir(servis))
+        servis.events.return_value.insert.assert_not_called()
+
+    def test_cakisan_ama_baslangici_farkli_asistan_etkinligi_engellemez(self):
+        # Tüm gün veya daha erken başlayan uzun asistan etkinliği yeni etkinliği ENGELLEMEMELİ
+        servis = self.servis([{"start": {"date": "2026-11-05"}, "extendedProperties": {"private": {"asistan_anahtar": "a"}}},
+                              {"start": {"dateTime": "2026-11-05T17:00:00+03:00"},
+                               "extendedProperties": {"private": {"asistan_anahtar": "b"}}}])
+        self.assertIsNotNone(self.calistir(servis))
+        servis.events.return_value.insert.assert_called_once()
+
+    def test_ayni_saatte_asistansiz_etkinlik_varsa_insert_cagrilir(self):
+        servis = self.servis([{"summary": "kişisel"}, {"extendedProperties": {"private": {}}}])
+        sonuc = self.calistir(servis)
+        servis.events.return_value.insert.assert_called_once()
+        self.assertEqual(sonuc["baslik"], "Etkinlik")
+
+    def test_ayni_saatte_hic_etkinlik_yoksa_insert_cagrilir(self):
+        servis = self.servis([])
+        self.assertIsNotNone(self.calistir(servis))
+        servis.events.return_value.insert.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

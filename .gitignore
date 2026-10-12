@@ -16,3 +16,7 @@ kayitlar/
 __pycache__/
 *.pyc
 .venv/
+
+# Kişisel belgeler (program takvimi vb.) repoya girmez
+*.xlsx
+*.xls

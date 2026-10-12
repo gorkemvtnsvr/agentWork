@@ -84,7 +84,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
 
 ## Günlük rutin (Windows Görev Zamanlayıcı)
 - **07:00** `sabah_rutini.ps1`: betikler → `claude -p` (iki ayrı oturum: istemler/posta.md web'siz, istemler/arastirma.md mail'siz) → takvim → brifing → Telegram → git.
-- **21:00** `aksam_rutini.ps1 -Mod sor` · **23:30** `-Mod topla` (ek görevler ve "ekle N" onayları).
+- **21:00** `aksam_rutini.ps1 -Mod sor`: "Yarın için ekstra görev?" sorusu. Cevaplar ve "ekle N" onayları 07:00 başında toplanır.
 - **Pazar** sabah rutinine ek olarak `istemler/haftalik.md` çalışır.
 
 ## Oturum sonu ders döngüsü (zorunlu)
@@ -95,6 +95,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
    - Detay: `Asistan/Dersler/<tarih>.md`
 3. Bir ders en az 2 kez tekrar ettiyse `.claude/skills/` altında skill oluştur.
 4. Kalite-kontrolcu onayıyla commit + push.
+5. **Bağlam %60'a ulaşınca** 2-4. adımları hemen yap, sonra Görkem'e `/compact` öner.
 
 ## Git
 - Repo: `github.com/gorkemvtnsvr/agentWork` (private), dal `main`.
