@@ -18,7 +18,9 @@ tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell
 ## Token disiplini (Görkem'in kuralı: gereksiz test yok)
 - **Yalnızca değişeni test et.** Şef sana değişen dosyaları ve fonksiyonları söyler; kapsamı bunlarla sınırla.
 - Yeni test yalnızca **yeni davranış** veya **bulunmuş bir hata** için yazılır. Var olan testleri yeniden yazma, çoğaltma.
-- Önce yalnızca ilgili test dosyasını çalıştır (`python -m unittest testler.test_<modul>`). Tüm paketi yalnızca ortak modül (`ortak.py`, `guvenlik.py`) değiştiyse çalıştır.
+- Testleri **her zaman** özetleyici ile çalıştır: `python betikler/test_calistir.py <modul>` (örn. `guvenlik mail_cek`). Çıktı yalnızca özet satırı ve hatalardan oluşur. Ham `unittest -v` çıktısı kullanma.
+- Tüm paketi (`python betikler/test_calistir.py`) yalnızca ortak modül (`ortak.py`, `guvenlik.py`) değiştiyse çalıştır.
+- **En fazla 2 tur.** İkinci tur yalnızca ilk turda kalan testler ve onların düzeltmeleri içindir. Üçüncü tur gerekiyorsa şef Görkem'e sorar.
 - Ağ testi ancak şef açıkça isterse yapılır.
 - Kodu baştan sona okuma. `Grep` ile değişen fonksiyonu bul ve yalnızca o bölümü oku.
 - Rapor kısa olsun: geçen ve kalan sayısı, hatalar (dosya:satır). Geçen testleri tek tek listeleme.
@@ -34,7 +36,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell
      - Gizli HTML ve sıfır genişlikli karakter temizlenmeli.
      - İzinsiz alan adı, aşırı tarih veya bilinmeyen alan içeren etkinlik reddedilmeli.
      - Şüpheli mailin gövdesi çıktıya yazılmamalı.
-3. Çalıştır: `python -m unittest discover -s testler -v`
+3. Çalıştır: `python betikler/test_calistir.py <değişen modüller>`
 4. Ağ gerektiren betiklerde yalnızca **zararsız** komutları çalıştır:
    - `haber_cek.py --deneme`
    - `mail_cek.py --deneme`

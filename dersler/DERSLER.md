@@ -11,3 +11,4 @@ Bir ders ≥2 kez tekrar ederse `.claude/skills/` altında skill'e dönüştür�
 - **Görkem'i kurulum adımlarıyla uğraştırma.** Yapabileceğim işi (GitHub bağlantısı) kendim yaparım, ondan yalnızca zorunlu tıklamayı isterim.
 - **Test/kalite döngüleri pahalı** (~100-200k token/tur). Yalnızca değişeni test et; küçük değişiklikte ajan çağırma.
 - **Ajan bulgusu ≠ kullanıcı onayı.** QC'nin settings.json önerisi değerlendirildi; yalnızca izinleri daraltan kısımlar uygulandı.
+- **`gh auth login --web` terminal olmayan ortamda onayı yoklamadan takılıyor.** Kendi cihaz akışı betiğimle (yoklama + `gh auth login --with-token`) tek denemede çözüldü. Aynı anda birden fazla kod üretme; Görkem'in kafası karışıyor.

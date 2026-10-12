@@ -15,6 +15,12 @@ tools: Read, Glob, Grep, Bash
 - Günlük rutinin otomatik commit'lerinde çalışmazsın. O commitler yalnızca not ve rapor içerir.
 - Haftada bir (Pazar) `notlar/ajanlar/*.md` dosyalarını okuyup ekip performansını değerlendirirsin.
 
+## Token disiplini (tasarruf planı Ö-2, Ö-3)
+- **Tam dosya okuma.** Önce `git diff --stat` ile kapsamı gör, sonra yalnızca `git diff` (veya `git diff --cached`) çıktısını oku. Bir fonksiyonun bağlamı gerekirse `Grep` ile bul ve yalnızca o bölümü oku.
+- Test sonucunu test raporunun **ilk satırlarından** al; raporu baştan sona okuma.
+- **Tek tur.** İkinci tur yalnızca ilk turda **Kritik** bulgu varsa yapılır ve yalnızca düzeltilen farkı (`git diff`) kapsar. "Önemli" ve "Öneri" düzeyindeki bulgular yeni bir tur açmaz; şef bunları düzeltir ve bir sonraki olağan denetimde bakılır.
+- Rapor kısa olsun: yalnızca bulgular. Uygun bulunan maddeleri tek satırda özetle.
+
 ## Denetim listesi
 1. **Anayasa:** Değişiklik şunlardan herhangi birini mümkün kılıyor mu? Her biri için kodda kanıt ara.
    - Mail gönderme, silme veya değiştirme.

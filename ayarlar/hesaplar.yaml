@@ -21,7 +21,7 @@ hesaplar:
     etiket: okul
     sunucu: posta.marun.edu.tr
     port: 993
-    sifre_ortam: OKUL_MAIL_SIFRE   # şifre .env içinde; burada ASLA yazılmaz
+    sifre_ortam: OKUL_MAIL_SIFRE   # .env değeri şifre ya da secrets/ içindeki dosyanın yolu; burada ASLA yazılmaz
 
 # Etkinliklerin ekleneceği takvimin hesabı (birincil takvim)
 takvim_hesabi: grkmvtnsvrr@gmail.com

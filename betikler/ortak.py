@@ -31,6 +31,17 @@ def ortam(ad: str, varsayilan: str | None = None) -> str | None:
     return os.getenv(ad, varsayilan)
 
 
+def sir_oku(ad: str) -> str | None:
+    """.env'deki değeri döner; değer secrets/ altındaki bir dosyanın yoluysa dosyanın içeriğini döner."""
+    deger = ortam(ad)
+    if not deger:
+        return None
+    yol = (KOK / deger).resolve()
+    if yol.is_file() and SIRLAR.resolve() in yol.parents:  # yalnızca secrets/ içinden okunur
+        return yol.read_text(encoding="utf-8").strip()
+    return deger
+
+
 def yaml_oku(dosya: str) -> dict:
     with open(AYARLAR / dosya, encoding="utf-8") as f:
         return yaml.safe_load(f) or {}

@@ -24,7 +24,7 @@ from email.utils import parsedate_to_datetime
 
 from guvenlik import (adres_eslesir, adresler, html_temizle, kimlik_dogrulandi_mi, metin_temizle, persona_alani, sarmala,
                       supheli_tespit)
-from ortak import VERI, google_kimlik, json_oku, json_yaz, ortam, yaml_oku
+from ortak import VERI, google_kimlik, json_oku, json_yaz, sir_oku, yaml_oku
 
 DURUM_DOSYASI = VERI / "posta_durum.json"
 ISLENEN_SINIRI = 5000  # hesap başına hatırlanan son kimlik sayısı
@@ -210,7 +210,7 @@ def _baslik_coz(deger: str | None) -> str:
 
 
 def imap_cek(hesap: dict, kurallar: dict, hesap_durumu: dict) -> list[dict]:
-    sifre = ortam(hesap.get("sifre_ortam", ""))
+    sifre = sir_oku(hesap.get("sifre_ortam", ""))
     if not sifre:
         raise RuntimeError(f".env içinde {hesap.get('sifre_ortam')} tanımlı değil")
     baglanti = imaplib.IMAP4_SSL(hesap["sunucu"], int(hesap.get("port", 993)), timeout=60)
