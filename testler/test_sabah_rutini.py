@@ -80,6 +80,51 @@ class SabahRutiniTest(unittest.TestCase):
         for e in self.ogeler("WebIzin"):
             self.assertNotIn("ajan/posta", e)
 
+    def test_yol_sinirsiz_write_yok_yazma_yalniz_edit_yoluyla(self):
+        # CLI Write(yol) kuralını yok sayar: Write ancak yolsuz haliyle çalışır ve her yere yazar → hiç verilmemeli
+        for ad in ("PostaIzin", "WebIzin"):
+            o = self.ogeler(ad)
+            self.assertFalse([e for e in o if e == "Write" or e.startswith("Write(")], f"{ad}: Write izni var")
+            edit = [e for e in o if e.startswith("Edit")]
+            self.assertEqual(len(edit), 1, ad)
+        self.assertIn("Edit(./veri/ajan/posta/**)", self.ogeler("PostaIzin"))
+        self.assertIn("Edit(./veri/ajan/web/**)", self.ogeler("WebIzin"))
+        self.assertNotRegex(self.metin.replace("\r", ""), r"(?m)^\$\w*Izin\s*=.*\bWrite\b")
+
+    def test_web_yasak_butunluk_ve_karantinayi_kapatir(self):
+        for g in ("Read(./veri/butunluk/**)", "Read(./veri/karantina/**)"):
+            self.assertIn(g, self.ogeler("WebYasak"))
+
+    def test_butunluk_adimlari_ve_sirasi(self):
+        m = self.metin
+        kaydet = m.index("butunluk.py kaydet")
+        denetle = m.index("butunluk.py denetle --alarm")
+        ilk_orkestra = m.index('Adim "posta-orkestrasi"')
+        web = m.index('Adim "web-orkestrasi"')
+        # kaydet: tüm otomatik oturumlardan önce; denetle: hepsinden sonra, takvim/brifing/telegram/git'ten önce
+        self.assertLess(kaydet, ilk_orkestra)
+        self.assertLess(ilk_orkestra, web)
+        self.assertLess(web, denetle)
+        for sonraki in ('Adim "takvim_ekle"', 'Adim "brifing"', 'Adim "telegram"', 'Adim "git"'):
+            self.assertLess(denetle, m.index(sonraki), sonraki)
+        self.assertEqual(m.count("butunluk.py kaydet"), 1)
+
+    def test_web_orkestrasi_yalniz_haber_varsa_veya_pazar(self):
+        m = re.sub(r"`\s*\n\s*", " ", self.metin)
+        self.assertRegex(m, r"if \(\$Pazar -or \$HaberSayi -gt 0\) \{\s*Adim \"web-orkestrasi\"")
+        self.assertRegex(m, r"\$Pazar = \(Get-Date\)\.DayOfWeek -eq \"Sunday\"")
+        # pasif sosyal-izci web ekibinde çağrılmaz
+        web = re.search(r'Adim "web-orkestrasi".*', m).group(0)
+        self.assertNotIn("sosyal-izci", web)
+
+    def test_posta_orkestrasi_yalniz_is_varsa(self):
+        self.assertRegex(self.metin, r"if \(\$Belirsiz -gt 0 -or \$Kesin -gt 0\) \{\s*Adim \"posta-orkestrasi\"")
+
+    def test_dosyalar_utf8_bom_ile(self):
+        # Windows PowerShell 5.1 BOM'suz UTF-8'i ANSI okur; Türkçe karakterli betikler BOM'lu olmalı
+        for ad in ("sabah_rutini.ps1", "aksam_rutini.ps1"):
+            self.assertEqual((yardimci.BETIKLER / ad).read_bytes()[:3], b"\xef\xbb\xbf", ad)
+
     def test_hicbir_listede_obsidian_yolu_yok(self):
         for ad, deger in self.l.items():
             self.assertNotRegex(deger, r"(?i)obsidian|vault|Documents|//c/|[A-Za-z]:\\", ad)

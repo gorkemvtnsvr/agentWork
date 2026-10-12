@@ -58,7 +58,8 @@ def analiz_girdisi(t: str) -> int:
     adaylar = [a for a in (json_oku(aday_yolu) if aday_yolu.exists() else []) if a.get("mail_id") in kimlikler]
     alanlar = ("hesap", "id", "kimden", "konu", "tarih", "kova", "govde", "link")
     girdi = {
-        "mailler": [{**{k: m[k] for k in alanlar}, "eleme": etiketler.get(m["id"])} for m in secilen],
+        "mailler": [{**{k: m[k] for k in alanlar}, "eleme": etiketler.get(m["id"]),
+                     "talimat": (m.get("talimat") or {}).get("sinif", "yok")} for m in secilen],
         "aday_etkinlikler": adaylar,
         "supheli_sayisi": sum(1 for m in mailler if m["kova"] == "supheli"),
     }

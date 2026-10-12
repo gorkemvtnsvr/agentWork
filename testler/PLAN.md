@@ -9,3 +9,6 @@
 - brifing_olustur.py: sahte veriyle çıktı, şüpheli gövde sızıntısı.
 - token_kullanim.py: sahte jsonl.
 - Ağ: yalnızca `haber_cek.py --deneme`. mail_cek/takvim_ekle gerçek hesapla çalıştırılmaz.
+
+# Test planı (2026-10-13)
+- talimat_sinifi, mail_cek/posta_hazirla talimat alanı, telegram U+2063 bölme, brifing (söz/rutin/takvim_bugun mock/mail_bolumu/refleks), butunluk (geçici KOK), sabah_rutini statik.

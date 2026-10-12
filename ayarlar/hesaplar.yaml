@@ -34,6 +34,13 @@ persona_gondericiler:
 # Kesin önemli: bu göndericiler/kelimeler varsa doğrudan "onemli"
 onemli_gondericiler:
   - "@marun.edu.tr"
+  - "@anthropic.com"     # Claude / Claude Code güncelleme mailleri (alt alanlar dahil)
+  - "@claude.com"
+
+# Brifingde "Claude'da neler değişti" bölümüne giden göndericiler (kaynak veriden okunur, LLM'den değil)
+claude_gondericiler:
+  - "@anthropic.com"
+  - "@claude.com"
 onemli_kelimeler:
   - toplantı
   - eğitim

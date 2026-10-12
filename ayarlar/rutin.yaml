@@ -1,0 +1,21 @@
+# Görkem'in kişisel rutini — brifingin "Bugün" bölümü bundan KODLA hesaplanır (0 token).
+# Değişiklik olursa Görkem şefe söyler, şef bu dosyayı günceller.
+
+# Karbonhidrat döngüsü: başlangıç gününden itibaren sırayla tekrar eder (2 sıfır + 1 yükleme).
+beslenme:
+  baslangic: "2026-10-12"
+  dongu:
+    - sıfır karbonhidrat
+    - sıfır karbonhidrat
+    - karbonhidrat yükleme
+
+# Antrenman günleri (gün adı → antrenman). Listede olmayan gün dinlenme günüdür.
+antrenman:
+  Çarşamba: Push
+  Perşembe: Pull
+  Cumartesi: Upper
+  Pazar: Lower
+
+# Tek günlük istisnalar (tarih → alan). Örnek:
+#   "2026-10-15": {antrenman: "yok (yolculuk)", beslenme: "karbonhidrat yükleme"}
+istisnalar: {}

@@ -2,10 +2,20 @@
   "permissions": {
     "deny": [
       "Read(//c/Users/gorke/Documents/Obsidian Vault/**)",
-      "Write(//c/Users/gorke/Documents/Obsidian Vault/**)",
       "Edit(//c/Users/gorke/Documents/Obsidian Vault/**)",
-      "Glob(//c/Users/gorke/Documents/Obsidian Vault/**)",
-      "Grep(//c/Users/gorke/Documents/Obsidian Vault/**)"
+      "Edit(./SEF.md)",
+      "Edit(./CLAUDE.md)",
+      "Edit(./EKIP.md)",
+      "Edit(./README.md)",
+      "Edit(./.claude/**)",
+      "Edit(./betikler/**)",
+      "Edit(./ayarlar/**)",
+      "Edit(./istemler/**)",
+      "Edit(./testler/**)",
+      "Edit(./notlar/**)",
+      "Edit(./dersler/**)",
+      "Edit(./.git/**)",
+      "Edit(./veri/butunluk/**)"
     ]
   }
 }

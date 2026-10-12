@@ -1,4 +1,4 @@
-# Sabah rutini (07:00): betikler (0 token) -> orkestra (orkestrator + ajanlari) -> takvim -> brifing -> Telegram -> git
+﻿# Sabah rutini (07:00): betikler (0 token) -> orkestra (orkestrator + ajanlari) -> takvim -> brifing -> Telegram -> git
 # Ajanlar buyuk dosyalari bastan okumaz: kod her ajana yalniz ihtiyac duydugu kucuk girdiyi hazirlar.
 # Ajanlar not dosyalarini okumaz/yazmaz: orkestratorun "<ajan>: <ozet>" satirlarini KOD not dosyalarina ekler.
 $ErrorActionPreference = "Continue"
@@ -17,13 +17,17 @@ function Adim($Ad, [scriptblock]$Is) {
 # GUVENLIK - izin LISTESI (CLI listeyi bosluktan da boler; kurallarda bosluk OLMAMALI)
 #   Bash/PowerShell yok -> ajan kod calistiramaz. Headless oturumlar Obsidian'a kapali (.claude/headless.json).
 #   BOLME: posta ajanlarinda web YOK; web ajanlari mail verisini OKUYAMAZ. Her bolme yalniz kendi alanina yazar.
+#   Yol kurallari: CLI Write(...)/Grep(...)/Glob(...) yol kuralini YOK SAYAR (kayit 2026-10-12).
+#   Yazma yalniz Edit(yol) ile, okuma yalniz Read(yol) ile sinirlanir; ikisi de tum ilgili araclari kapsar.
+#   Duz "Write" izni ASLA verilmez: yol sinirsiz yazma demektir (SEF.md/CLAUDE.md zehirlenir).
+#   Talimat dosyalarina (SEF.md, CLAUDE.md, .claude, betikler, ayarlar, istemler) yazma ayrica headless.json'da yasak.
 $OrtakYasak = "Bash,PowerShell,NotebookEdit,Read(./.env),Read(./.env.*),Read(./secrets/**)"
-$PostaIzin = "Read,Agent,Task,Write(./veri/ajan/posta/**),Edit(./veri/ajan/posta/**)"
+$PostaIzin = "Read,Agent,Task,Edit(./veri/ajan/posta/**)"
 $PostaYasak = "$OrtakYasak,WebSearch,WebFetch,Agent(arastirma-izci),Agent(sosyal-izci),Task(arastirma-izci),Task(sosyal-izci)"
-$WebIzin = "Read,Glob,Agent,Task,WebSearch,WebFetch,Write(./veri/ajan/web/**),Edit(./veri/ajan/web/**)"
+$WebIzin = "Read,Glob,Agent,Task,WebSearch,WebFetch,Edit(./veri/ajan/web/**)"
 $WebYasak = "$OrtakYasak,Read(./veri/posta/**),Read(./veri/etkinlik/**),Read(./veri/ajan/posta/**)," +
             "Read(./notlar/ajanlar/posta-*.md),Read(./veri/rapor/**),Read(./veri/kayitlar/**)," +
-            "Grep(./veri/**),Grep(./notlar/**)"
+            "Read(./veri/butunluk/**),Read(./veri/karantina/**)"
 New-Item -ItemType Directory -Force "veri\ajan\posta\kasa\Mailler", "veri\ajan\web\kasa\Araştırma", "veri\ajan\web\kasa\Dersler" | Out-Null
 
 # Orkestra oturumu: orkestrator (Sonnet) ajanlari Agent araciyla yonetir.
@@ -65,18 +69,28 @@ try {
     $Kesin = [int](("$A".Trim() -split '\s+')[0])  # "kesin bekleyen": persona+onemli sayisi
 } catch { "HATA posta_hazirla: $_" | Out-File $Kayit -Append -Encoding utf8 }
 
+# Butunluk kilidi: otomatik oturumlardan once talimat dosyalarinin kopyasi alinir (0 token)
+Adim "butunluk_kaydet" { python betikler\butunluk.py kaydet }
+
 # 2) Posta orkestrasi (web YOK) - yalniz is varsa
 if ($Belirsiz -gt 0 -or $Kesin -gt 0) {
     Adim "posta-orkestrasi" { Orkestra "posta" "posta.md" @{ TARIH = $Tarih; BELIRSIZ = $Belirsiz; KESIN = $Kesin } `
         $PostaIzin $PostaYasak @("posta-eleyici", "posta-analist") -SadeceSayi }
 }
 
-# 3) Web orkestrasi (mail verisine KAPALI) - her gun (sosyal-izci gunluk); Pazar haftalik gorevlerle
+# 3) Web orkestrasi (mail verisine KAPALI) - yeni haber varsa; Pazar her durumda (haftalik gorevler)
+#    sosyal-izci X/LinkedIn Apify ile baglanana kadar pasif.
 $HaberSayi = 0
 if (Test-Path "veri\haber\$Tarih.json") { $HaberSayi = @((Get-Content "veri\haber\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ogeler).Count }
-$Istem = if ((Get-Date).DayOfWeek -eq "Sunday") { "haftalik.md" } else { "arastirma.md" }
-Adim "web-orkestrasi" { Orkestra "web" $Istem @{ TARIH = $Tarih; HABER = $HaberSayi } $WebIzin $WebYasak `
-    @("arastirma-izci", "sosyal-izci", "kalite-kontrolcu") }
+$Pazar = (Get-Date).DayOfWeek -eq "Sunday"
+$Istem = if ($Pazar) { "haftalik.md" } else { "arastirma.md" }
+if ($Pazar -or $HaberSayi -gt 0) {
+    Adim "web-orkestrasi" { Orkestra "web" $Istem @{ TARIH = $Tarih; HABER = $HaberSayi } $WebIzin $WebYasak `
+        @("arastirma-izci", "kalite-kontrolcu") }
+}
+
+# Butunluk denetimi: talimat dosyalari degistiyse geri yuklenir, yeni dosya karantinaya alinir, Gorkem'e alarm gider
+Adim "butunluk_denetle" { python betikler\butunluk.py denetle --alarm }
 
 # 4) Takvim (dogrulama + yalniz ekleme), kasa, brifing - 0 token
 $Etkinlik = "veri\ajan\posta\$Tarih-etkinlik.json"

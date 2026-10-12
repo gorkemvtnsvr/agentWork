@@ -1,4 +1,4 @@
-# Akşam rutini (0 token): 21:00 -Mod sor. (topla modu sabah_rutini.ps1 başında çalışır; elle de çağrılabilir)
+﻿# Akşam rutini (0 token): 21:00 -Mod sor. (topla modu sabah_rutini.ps1 başında çalışır; elle de çağrılabilir)
 param([ValidateSet("sor", "topla")][string]$Mod = "sor")
 $Kok = Split-Path -Parent $PSScriptRoot
 Set-Location $Kok

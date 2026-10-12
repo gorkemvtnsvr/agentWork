@@ -31,11 +31,11 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | **07:00 her gün** | betikler (0 token) | Her zaman |
 | 07:0x | posta-eleyici | `belirsiz` mail varsa |
 | 07:0x | posta-analist | `persona`/`onemli` mail varsa |
-| 07:0x | arastirma-izci | yeni haber varsa |
-| 07:0x | sosyal-izci (low) | her gün; en fazla 6 arama |
-| 07:1x | betikler: takvim, Telegram, git | Her zaman |
+| 07:0x | arastirma-izci | yeni haber varsa (yoksa web oturumu hiç açılmaz) |
+| — | sosyal-izci | **pasif**: X/LinkedIn Apify ile bağlanınca açılacak |
+| 07:1x | betikler: bütünlük denetimi, takvim, Telegram, git | Her zaman |
 | **21:00 her gün** | betik: Telegram sorusu | 0 token, ajan yok |
-| **Pazar 07:0x** | sosyal-izci (haftalık web taraması) + arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
+| **Pazar 07:0x** | arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
 | İstek üzerine | sosyal-izci + Chrome (salt-okuma) | Yalnızca Görkem etkileşimli oturumda isterse |
 | Oturum sonu | tasarruf-denetcisi | Kullanım verisi varsa |
 | Kod değişince | test-muhendisi → kalite-kontrolcu → commit | Yalnızca değişiklik varsa |

@@ -54,6 +54,52 @@ class GonderTest(unittest.TestCase):
         for p in parcalar:
             self.assertLessEqual(len(p.encode("utf-16-le")) // 2, 4096)
 
+    # --- brifing bölümleri: U+2063 satırı ile ayrı mesajlar
+    AYRAC = "⁣"
+
+    def _api_gonder(self, metin):
+        with mock.patch.dict("os.environ", ORTAM), mock.patch.object(tb, "_api") as api:
+            tb.gonder(metin)
+        return [c.kwargs["text"] for c in api.call_args_list], api
+
+    def test_bolumler_ayri_mesaj(self):
+        metin = f"bir\niki\n{self.AYRAC}\nüç\n{self.AYRAC}\ndört"
+        parcalar, api = self._api_gonder(metin)
+        self.assertEqual(parcalar, ["bir\niki", "üç", "dört"])
+        for c in api.call_args_list:
+            self.assertEqual(c.args[0], "sendMessage")
+            self.assertEqual(c.kwargs["chat_id"], "111")
+            self.assertNotIn(self.AYRAC, c.kwargs["text"])
+
+    def test_ayrac_olmayan_metin_tek_mesaj(self):
+        self.assertEqual(self._api_gonder("tek\nbölüm")[0], ["tek\nbölüm"])
+
+    def test_bos_bolumler_atlanir(self):
+        parcalar, _ = self._api_gonder(f"{self.AYRAC}\n\n{self.AYRAC}\nA\n{self.AYRAC}\n{self.AYRAC}\n  \n{self.AYRAC}\nB\n")
+        self.assertEqual(parcalar, ["A", "B"])
+
+    def test_uzun_bolum_kendi_icinde_bolunur_ve_siniri_korur(self):
+        uzun = "\n".join(["x" * 100] * 80)  # ~8100 karakter
+        parcalar, _ = self._api_gonder(f"kısa\n{self.AYRAC}\n{uzun}")
+        self.assertEqual(parcalar[0], "kısa")
+        self.assertGreaterEqual(len(parcalar), 3)
+        for p in parcalar:
+            self.assertLessEqual(len(p.encode("utf-16-le")) // 2, 4096)
+        self.assertEqual("".join(parcalar[1:]).replace("\n", ""), uzun.replace("\n", ""))
+
+    def test_ayrac_satir_ici_ise_bolunmez(self):
+        # yalnızca TEK BAŞINA satır olan U+2063 ayırıcıdır
+        parcalar, _ = self._api_gonder(f"a{self.AYRAC}b")
+        self.assertEqual(len(parcalar), 1)
+
+    def test_yalniz_ayrac_en_az_bir_cagri(self):
+        parcalar, _ = self._api_gonder(self.AYRAC)
+        self.assertEqual(len(parcalar), 1)
+
+    def test_gercek_brifing_ayraci_ile_uyumlu(self):
+        import brifing_olustur as bo
+        self.assertEqual(bo.PARCA, self.AYRAC)
+
 
 class MesajiBolTest(unittest.TestCase):
     def boy(self, s):

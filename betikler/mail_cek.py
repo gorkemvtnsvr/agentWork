@@ -23,7 +23,7 @@ from email.header import decode_header, make_header
 from email.utils import parsedate_to_datetime
 
 from guvenlik import (adres_eslesir, adresler, html_temizle, kimlik_dogrulandi_mi, metin_temizle, persona_alani, sarmala,
-                      supheli_tespit)
+                      supheli_tespit, talimat_sinifi)
 from ortak import VERI, google_kimlik, json_oku, json_yaz, sir_oku, yaml_oku
 
 DURUM_DOSYASI = VERI / "posta_durum.json"
@@ -130,6 +130,7 @@ def mail_olustur(hesap: str, kimlik_no: str, basliklar: dict, duz: str, html: st
         "konu": konu, "tarih": basliklar.get("date", ""),
         "kimlik": {"dogrulandi": dogru, "neden": neden},
         "guvenlik": supheli_tespit(konu, govde + "\n" + ics_tarama),
+        "talimat": talimat_sinifi(konu, govde + "\n" + ics_tarama),
         "govde": govde, "ics": ics, "link": link,
         "_persona": persona, "_adresler": gonderen, "_etiketler": etiketler,
     }
@@ -144,6 +145,7 @@ def mail_olustur(hesap: str, kimlik_no: str, basliklar: dict, duz: str, html: st
         if supheli_tespit(konu, "")["enjeksiyon"]:
             mail["konu"] = "[konu gizlendi: şüpheli içerik]"
         mail["guvenlik"] = {k: len(v) for k, v in mail["guvenlik"].items()}
+        mail["talimat"] = {"sinif": "zararli", "kalip": []}  # saldırgan metni kalıp olarak da taşınmaz
     if mail["govde"]:
         mail["govde"] = sarmala(mail["id"], mail["govde"])  # LLM için açık "güvenilmeyen veri" sınırı
     return mail

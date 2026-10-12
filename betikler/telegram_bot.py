@@ -61,8 +61,10 @@ def gonder(metin: str) -> None:
     sohbet = ortam("TELEGRAM_CHAT_ID")
     if not sohbet:
         raise SystemExit("HATA: .env içinde TELEGRAM_CHAT_ID yok.")
-    parcalar = mesaji_bol(metin)
-    for parca in parcalar:
+    # Brifing bölümleri görünmez ayırıcı (U+2063) satırıyla ayrı mesajlara bölünür
+    bolumler = [b.strip("\n") for b in re.split(r"(?m)^⁣$", metin)]
+    parcalar = [p for b in bolumler if b.strip() for p in mesaji_bol(b)]
+    for parca in parcalar or [""]:
         _api("sendMessage", chat_id=sohbet, text=parca, disable_web_page_preview=True)
 
 

@@ -6,3 +6,5 @@
 2026-10-12 | Dördüncü tur: ajan bölmesi, kasaya_aktar, ozet_suz, sabah_rutini listeleri doğrulandı; 198 geçti/0 kaldı/1 atlandı | Öneri: WebYasak'a Read(./veri/rapor/**); aktarımda is_symlink reddi
 
 - 2026-10-12 beşinci tur: posta_hazirla, excel_takvim, takvim_ekle.ekle (aynı saat koruması) için 23 yeni test; hepsi geçti.
+- 2026-10-13 altıncı tur: talimat_sinifi, brifing yeniden yazımı, telegram bölme, butunluk, sabah_rutini; 338 test, 0 kalan, 7 beklenen-hata (üretim hatası: brifing konu/başlık sızıntısı x3, butunluk klasör silme + alarm istisnası, 2 regex yanlış pozitif). Eski brifing testleri gerçek Takvim API'sine bağlanıyordu, mock'landı. Rapor: 2026-10-13-brifing-guvenlik.md
+- 2026-10-13 doğrulama: 7 üretim hatası düzeltildi, expectedFailure kaldırıldı; 338 test, 337 geçti, 0 kaldı, 1 atlandı.

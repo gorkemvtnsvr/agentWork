@@ -114,6 +114,20 @@ class PostaHazirlaTest(yardimci.GeciciVeriTest):
     def test_posta_yoksa_sifir(self):
         self.assertEqual(ph.analiz_girdisi(T), (0, 0))
 
+    def test_analiz_girdisine_talimat_sinifi_eklenir(self):
+        self.posta_yaz([mail("p", "persona", talimat={"sinif": "talep", "kalip": ["deadline"]}),
+                        mail("o", "onemli", talimat={"sinif": "zararli", "kalip": []}),
+                        mail("q", "persona")])  # eski veri: alan yok
+        girdi = {m["id"]: m for m in self.analiz()["mailler"]}
+        self.assertEqual(girdi["p"]["talimat"], "talep")
+        self.assertEqual(girdi["o"]["talimat"], "zararli")
+        self.assertEqual(girdi["q"]["talimat"], "yok")
+        self.assertNotIn("deadline", json.dumps(girdi, ensure_ascii=False).replace("konu-", ""))  # kalıp metni taşınmaz
+
+    def test_talimat_alani_bos_veya_bozuksa_yok(self):
+        self.posta_yaz([mail("p", "persona", talimat=None), mail("o", "onemli", talimat={})])
+        girdi = {m["id"]: m for m in self.analiz()["mailler"]}
+        self.assertEqual({girdi["p"]["talimat"], girdi["o"]["talimat"]}, {"yok"})
 
 if __name__ == "__main__":
     unittest.main()

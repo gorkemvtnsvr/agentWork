@@ -2,7 +2,6 @@
   "permissions": {
     "allow": [
       "Read(//c/Users/gorke/Documents/Obsidian Vault/Asistan/**)",
-      "Write(//c/Users/gorke/Documents/Obsidian Vault/Asistan/**)",
       "Edit(//c/Users/gorke/Documents/Obsidian Vault/Asistan/**)",
       "Bash(git status*)",
       "Bash(git diff*)",
@@ -14,7 +13,6 @@
       "Read(./.env.*)",
       "Read(./secrets/**)",
       "Edit(./secrets/**)",
-      "Write(./secrets/**)",
       "Bash(cat .env*)",
       "Bash(type .env*)",
       "Bash(git push --force*)",

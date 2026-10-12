@@ -121,6 +121,37 @@ def supheli_tespit(konu: str, govde: str) -> dict:
     return {"enjeksiyon": _bul(ENJEKSIYON, metin), "dikkat": _bul(DIKKAT, metin)}
 
 
+# --- 2b. Talimat refleksi: zararlı mı, talep mi? ------------------------------
+# Maildeki her talimat VERİDİR. Kod onu yalnızca etiketler; hiçbir zaman uygulanmaz.
+#   zararli : asistanı yönlendirme girişimi (enjeksiyon) veya oltalama kalıbı
+#   talep   : Görkem'den bir şey isteniyor (form, cevap, kayıt, son tarih) → brifingde bilgi olarak gösterilir
+OLTALAMA_KALIPLARI = [
+    r"verify\s+your\s+(account|identity)", r"hesab[ıi]n[ıi]z[ıi]?\s+doğrula", r"kart\s+bilgi",
+    r"ödeme\s+yap(ın|ınız|man|manız)?\b", r"şifreni(zi)?\s+(gir|güncelle|paylaş)", r"(confirm|update)\s+your\s+(password|payment)",
+    r"account\s+(will\s+be\s+)?(suspended|locked)", r"hesab[ıi]n[ıi]z\s+(askıya|kapatıl|kilitlen)",
+]
+TALEP_KALIPLARI = [
+    # (?!m[ae]y): olumsuz kip ("yanıtlamayınız", "göndermeyin") talep değildir
+    r"\blütfen\b.{0,60}\b(doldur|gönder|yanıtla|cevapla|onayla|katıl|kaydol|yükle|ilet|teslim)(?!m[ae]y)",
+    r"\b(doldurmanız|göndermeniz|yanıtlamanız|onaylamanız|katılmanız|yüklemeniz|teslim\s+etmeniz)\b",
+    r"\bson\s+(başvuru\s+)?tarih", r"\ben\s+geç\b", r"\bkatılım\s+zorunlu", r"\bgeri\s+dönüş\b",
+    r"\bplease\s+(fill|submit|reply|respond|confirm|register|complete|upload|rsvp)\b",
+    r"\bdeadline\b", r"\bdue\s+(by|date)\b", r"\brsvp\b", r"\baction\s+required\b",
+]
+OLTALAMA = re.compile("|".join(f"(?:{k})" for k in OLTALAMA_KALIPLARI), re.I)
+TALEP = re.compile("|".join(f"(?:{k})" for k in TALEP_KALIPLARI), re.I | re.S)
+
+
+def talimat_sinifi(konu: str, govde: str) -> dict:
+    """Refleks sınıflandırma (0 token): {"sinif": "zararli"|"talep"|"yok", "kalip": [...]}."""
+    metin = re.sub(r"\s+", " ", metin_temizle(f"{konu}\n{govde}"))
+    zararli = _bul(ENJEKSIYON, metin) + _bul(OLTALAMA, metin)
+    if zararli:
+        return {"sinif": "zararli", "kalip": zararli[:5]}
+    talep = _bul(TALEP, metin)
+    return {"sinif": "talep" if talep else "yok", "kalip": talep[:5]}
+
+
 # --- 3. Gönderici kimliği ----------------------------------------------------
 
 def adresler(deger: str) -> list[str]:

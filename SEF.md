@@ -27,9 +27,20 @@ Boş bırakılan alanlarda şef varsayılanı uygular.
 5. Sosyal takip (X, LinkedIn)
 
 ## 4. Sabah brifingi tercihleri
-- Sıra: Bugünün takvimi → acil mailler → yapılacaklar → haberler
-- Haber sayısı: en fazla 5
+- Her gün stoacı bir sözle başlar (`ayarlar/stoaci_sozler.md`).
+- Sıra: Bugün (beslenme, antrenman, takvim/eğitim) → yapılacaklar → posta → gündem. Her bölüm ayrı Telegram mesajı.
+- Posta: Yalnızca kategori sayısı yetmez; persona, Claude/Anthropic, okul ve önemli maillerin **içeriği** özetlenir.
+  Görkem'den bir şey isteyen mailde "📝 Talep" satırı olur.
+- Gündem: 8-10 madde, her biri bir paragraf ve altında kaynak linki. En geniş bölüm yapay zekâ × robotik projeleridir
+  (Görkem mekatronik mühendisi). Claude'da neler değiştiği ayrı başlıktır. Trendshift'teki güncel projeler eklenir.
+  Takip kaynaklarıyla sınırlı kalınmaz.
+- X/LinkedIn Apify ile bağlanana kadar mesajda sosyal medyadan hiç söz edilmez.
 - Boş bölüm: gösterme
+
+## 4b. Kişisel rutin (`ayarlar/rutin.yaml`)
+- Beslenme: 2 gün sıfır karbonhidrat + 1 gün karbonhidrat yükleme döngüsü (12-13 Ekim sıfır, 14 Ekim yükleme).
+- Antrenman: Çarşamba push, Perşembe pull, Cumartesi upper, Pazar lower.
+- Görkem bir değişiklik söylerse (antrenman yapamadı, gün kaydı) şef `istisnalar` alanına ya da döngü başlangıcına işler.
 
 ## 5. Çalışma alışkanlıkları
 - Token tasarrufu: Kodla çözülebilen işe model harcama. Gereksiz test çalıştırma.
@@ -43,7 +54,8 @@ Boş bırakılan alanlarda şef varsayılanı uygular.
 
 ## 7. Görkem hakkında notlar
 <!-- Şefin bilmesini istediğin her şey: bölüm, dersler, projeler, hedefler, çalışma saatlerin... -->
--
+- Mekatronik mühendisi. Yapay zekâ ile robotiği birleştiren projeleri görmek ve öğrenmek istiyor.
+- Software Persona Yapay Zeka Mesleki Gelişim Programı 31. dönem katılımcısı.
 
 ## 8. Serbest kurallar
 <!-- Yukarıdaki başlıklara uymayan istekler buraya. -->

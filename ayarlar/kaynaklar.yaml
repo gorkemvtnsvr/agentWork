@@ -17,6 +17,7 @@ kaynaklar:
   - {ad: Hacker News (AI), kategori: ai, tur: rss, url: "https://hnrss.org/newest?q=AI+OR+LLM+OR+Anthropic+OR+Claude&points=100", sinir: 8}
   - {ad: r/LocalLLaMA, kategori: ai, tur: rss, url: "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=day", sinir: 5}
   - {ad: The Batch, kategori: ai, tur: sayfa, url: "https://www.deeplearning.ai/the-batch/", desen: "/the-batch/[a-z0-9-]+"}
+  - {ad: Trendshift, kategori: trend, tur: sayfa, url: "https://trendshift.io/", desen: "^/repositories/\\d+$", sinir: 15}
 
   # --- Derin analiz ---
   - {ad: Import AI, kategori: analiz, tur: rss, url: "https://importai.substack.com/feed", sinir: 2}
