@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "WebSearch"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)",
+      "Edit(./secrets/**)",
+      "Write(./secrets/**)",
+      "Bash(cat .env*)",
+      "Bash(type .env*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "PowerShell(Get-Content *.env*)",
+      "PowerShell(git push --force*)"
+    ]
+  }
+}

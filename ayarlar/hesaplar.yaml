@@ -1,0 +1,60 @@
+# İzlenecek mail hesapları ve süzme kuralları.
+# mail_cek.py her maili bir kovaya koyar:
+#   persona  → Software Persona'dan gelen VE kimliği doğrulanmış mailler (posta-analist detaylı inceler)
+#   onemli   → kurala göre kesin önemli (posta-analist inceler)
+#   belirsiz → kural karar veremedi (önce posta-eleyici/Haiku bakar)
+#   gereksiz → bülten/reklam (LLM'e hiç gitmez, sadece sayılır)
+#   supheli  → enjeksiyon girişimi veya sahte gönderici (gövdesi LLM'e ASLA gitmez, sadece ⚠️ uyarı)
+
+# Bu tarihten önceki mailler hiçbir zaman incelenmez.
+baslangic_tarihi: "2026-10-05"
+
+hesaplar:
+  - adres: grkmvtnsvrr@gmail.com
+    tur: gmail
+    etiket: kisisel-ana
+  - adres: gvtnsvrr@gmail.com
+    tur: gmail
+    etiket: kisisel-2
+  - adres: gvatansever23@marun.edu.tr
+    tur: imap                      # Zimbra; salt-okunur (EXAMINE + BODY.PEEK) → "okundu" bile işaretlenmez
+    etiket: okul
+    sunucu: posta.marun.edu.tr
+    port: 993
+    sifre_ortam: OKUL_MAIL_SIFRE   # şifre .env içinde; burada ASLA yazılmaz
+
+# Etkinliklerin ekleneceği takvimin hesabı (birincil takvim)
+takvim_hesabi: grkmvtnsvrr@gmail.com
+
+# Software Persona göndericileri (From, Sender veya List-Id başlıklarında aranır)
+persona_gondericiler:
+  - softwarepersonayapayzeka31@googlegroups.com
+  - bilgi@tncgroup.info
+
+# Kesin önemli: bu göndericiler/kelimeler varsa doğrudan "onemli"
+onemli_gondericiler:
+  - "@marun.edu.tr"
+onemli_kelimeler:
+  - toplantı
+  - eğitim
+  - mülakat
+  - davet
+  - son tarih
+  - sınav
+  - deadline
+  - meeting
+  - webinar
+  - invitation
+
+# Kesin gereksiz: Gmail kategorileri ve kelimeler
+gereksiz_kategoriler:
+  - CATEGORY_PROMOTIONS
+  - CATEGORY_SOCIAL
+gereksiz_kelimeler:
+  - abonelikten çık
+  - unsubscribe
+  - kampanya
+  - indirim
+
+# Gövde kırpma sınırı (karakter)
+govde_siniri: 2000

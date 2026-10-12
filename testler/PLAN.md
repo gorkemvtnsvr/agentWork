@@ -1,0 +1,11 @@
+# Test planı (2026-10-12, ilk tur)
+
+- guvenlik.py: gizli HTML/Unicode temizliği, enjeksiyon kalıpları ve yanlış pozitifler, kimlik doğrulama, sarmalama, etkinlik_dogrula.
+- mail_cek.py: baslangic_ani (2026-10-05 tabanı), kovala, govdeyi_hazirla, mail_olustur, gmail_cek başlık sahteciliği (mock).
+- davet_ayikla.py: ics_zaman, ics_coz, main (geçici veri).
+- takvim_ekle.py: anahtar_uret, bitis_hesapla, zaman_alani, main --deneme (Google çağrısı yasak, mock).
+- telegram_bot.py: mesaj bölme, chat_id süzgeci, "ekle N" onayı (requests mock).
+- haber_cek.py: rss_cek, sayfa_cek, hf_cek, main (requests mock, geçici veri).
+- brifing_olustur.py: sahte veriyle çıktı, şüpheli gövde sızıntısı.
+- token_kullanim.py: sahte jsonl.
+- Ağ: yalnızca `haber_cek.py --deneme`. mail_cek/takvim_ekle gerçek hesapla çalıştırılmaz.

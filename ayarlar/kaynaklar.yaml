@@ -1,0 +1,74 @@
+# Haber/araştırma kaynakları. haber_cek.py "rss", "sayfa" ve "hf_api" türlerini 0 token ile çeker.
+# "sosyal" bölümü betikle çekilmez; sosyal-izci ajanı web aramasıyla takip eder.
+# Kaynak: takipKaynaklari.md (Görkem) + uzay eklemeleri. URL'ler test-muhendisi tarafından doğrulanır.
+
+varsayilan_sinir: 10        # kaynak başına günlük en fazla öğe
+
+kaynaklar:
+  # --- Claude ve Anthropic ---
+  - {ad: Anthropic Haberler, kategori: anthropic, tur: sayfa, url: "https://www.anthropic.com/news", desen: "/news/[a-z0-9-]+"}
+  - {ad: Anthropic Araştırma, kategori: anthropic, tur: sayfa, url: "https://www.anthropic.com/research", desen: "/research/[a-z0-9-]+"}
+  - {ad: Claude Code sürümleri, kategori: anthropic, tur: rss, url: "https://github.com/anthropics/claude-code/releases.atom", sinir: 3}
+  - {ad: r/ClaudeAI, kategori: anthropic, tur: rss, url: "https://www.reddit.com/r/ClaudeAI/top/.rss?t=day", sinir: 5}
+
+  # --- Günlük AI haberleri ---
+  - {ad: TLDR AI, kategori: ai, tur: rss, url: "https://tldr.tech/api/rss/ai", sinir: 5}
+  - {ad: Simon Willison, kategori: ai, tur: rss, url: "https://simonwillison.net/atom/everything/", sinir: 5}
+  - {ad: Hacker News (AI), kategori: ai, tur: rss, url: "https://hnrss.org/newest?q=AI+OR+LLM+OR+Anthropic+OR+Claude&points=100", sinir: 8}
+  - {ad: r/LocalLLaMA, kategori: ai, tur: rss, url: "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=day", sinir: 5}
+  - {ad: The Batch, kategori: ai, tur: sayfa, url: "https://www.deeplearning.ai/the-batch/", desen: "/the-batch/[a-z0-9-]+"}
+
+  # --- Derin analiz ---
+  - {ad: Import AI, kategori: analiz, tur: rss, url: "https://importai.substack.com/feed", sinir: 2}
+  - {ad: Interconnects, kategori: analiz, tur: rss, url: "https://www.interconnects.ai/feed", sinir: 2}
+  - {ad: Latent Space, kategori: analiz, tur: rss, url: "https://www.latent.space/feed", sinir: 2}
+  - {ad: Dwarkesh, kategori: analiz, tur: rss, url: "https://www.dwarkesh.com/feed", sinir: 2}
+  # Sayfa linkleri JS ile üretiliyor, betik okuyamıyor (test 2026-10-12). arastirma-izci haftalık sentezde elle bakar.
+  # - {ad: Epoch AI, kategori: analiz, tur: sayfa, url: "https://epoch.ai/blog", desen: "/blog/[a-z0-9-]+"}
+
+  # --- Akademik ---
+  - {ad: HF Daily Papers, kategori: akademik, tur: hf_api, url: "https://huggingface.co/api/daily_papers", sinir: 10}
+  - {ad: arXiv cs.RO, kategori: akademik, tur: rss, url: "https://rss.arxiv.org/rss/cs.RO", sinir: 8}
+  - {ad: arXiv cs.AI, kategori: akademik, tur: rss, url: "https://rss.arxiv.org/rss/cs.AI", sinir: 5}
+
+  # --- Robotik / mekatronik ---
+  - {ad: IEEE Spectrum Robotics, kategori: robotik, tur: rss, url: "https://spectrum.ieee.org/feeds/topic/robotics.rss", sinir: 5}
+  - {ad: The Robot Report, kategori: robotik, tur: rss, url: "https://www.therobotreport.com/feed/", sinir: 6}
+  - {ad: Robohub, kategori: robotik, tur: rss, url: "https://robohub.org/feed/", sinir: 3}
+  - {ad: Hackaday, kategori: robotik, tur: rss, url: "https://hackaday.com/blog/feed/", sinir: 4}
+  - {ad: Google DeepMind, kategori: robotik, tur: rss, url: "https://deepmind.google/blog/rss.xml", sinir: 3}
+  - {ad: NVIDIA Developer, kategori: robotik, tur: rss, url: "https://developer.nvidia.com/blog/feed", sinir: 4}
+  - {ad: LeRobot sürümleri, kategori: robotik, tur: rss, url: "https://github.com/huggingface/lerobot/releases.atom", sinir: 2}
+  - {ad: ROS Discourse, kategori: robotik, tur: rss, url: "https://discourse.ros.org/latest.rss", sinir: 4}
+
+  # --- Uzay ---
+  - {ad: SpaceNews, kategori: uzay, tur: rss, url: "https://spacenews.com/feed/", sinir: 6}
+  - {ad: NASA, kategori: uzay, tur: rss, url: "https://www.nasa.gov/news-release/feed/", sinir: 4}
+  - {ad: Spaceflight Now, kategori: uzay, tur: rss, url: "https://spaceflightnow.com/feed/", sinir: 4}
+  - {ad: ESA, kategori: uzay, tur: rss, url: "https://www.esa.int/rssfeed/Our_Activities/Space_News", sinir: 3}
+
+# Sosyal medya takip listesi (sosyal-izci kullanır; giriş yapmadan web araması, Pazar Chrome salt-okunur)
+sosyal:
+  x:
+    - AnthropicAI
+    - claudeai
+    - DarioAmodei
+    - jackclarkSF
+    - simonw
+    - karpathy
+    - natolambert
+    - DrJimFan
+    - physical_int
+    - SpaceX
+  linkedin:
+    - Anthropic
+    - Physical Intelligence
+    - NVIDIA Robotics
+    - Figure AI
+    - Boston Dynamics
+  aramalar:   # günlük web araması sorguları
+    - "Anthropic Claude announcement"
+    - "humanoid robot funding"
+    - "robotics foundation model"
+    - "space startup launch"
+    - "AI jobs demand skills"

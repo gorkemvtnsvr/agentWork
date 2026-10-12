@@ -1,0 +1,18 @@
+# Sırlar — ASLA commitleme
+.env
+.env.*
+!.env.example
+secrets/
+token*.json
+*credentials*.json
+*client_secret*.json
+
+# Günlük veriler
+veri/
+*.log
+kayitlar/
+
+# Python
+__pycache__/
+*.pyc
+.venv/

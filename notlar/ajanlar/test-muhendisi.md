@@ -1,0 +1,6 @@
+# test-muhendisi çalışma notları
+<!-- Biçim: YYYY-AA-GG | ne yapıldı | sorun/not -->
+2026-10-12 | İlk tur: 130 test yazıldı (117 geçti, 13 kaldı); rapor notlar/test-raporlari/2026-10-12-ilk-tur.md | 2 kritik: sahte Authentication-Results (mail_cek.py:158) ve görünen ad ile persona taklidi (mail_cek.py:72); Epoch AI kaynağı sessizce 0 öğe
+2026-10-12 | İkinci tur: ilk tur bulguları (1-9) doğrulandı, 29 test eklendi; 159/159 geçti, rapor ikinci-tur.md | Kalan: left:-9999px / color:white gizli metin ve harf arası boşluklu kaçış yakalanmıyor (düşük)
+2026-10-12 | Üçüncü tur: sarmalanmış gövde, veri/ajan yolları, guvenli_metin, sabah_rutini.ps1 (çalıştırılmadı, ParseFile 0 hata) doğrulandı; 179/179 geçti | Not: Izinli'de Read+WebFetch aynı oturumda (bölme ilkesi gerilimi)
+2026-10-12 | Dördüncü tur: ajan bölmesi, kasaya_aktar, ozet_suz, sabah_rutini listeleri doğrulandı; 198 geçti/0 kaldı/1 atlandı | Öneri: WebYasak'a Read(./veri/rapor/**); aktarımda is_symlink reddi

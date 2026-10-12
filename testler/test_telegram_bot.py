@@ -1,0 +1,154 @@
+import unittest
+from unittest import mock
+
+import yardimci
+import telegram_bot as tb
+
+ORTAM = {"TELEGRAM_BOT_TOKEN": "sahte:token", "TELEGRAM_CHAT_ID": "111"}
+
+
+def guncelleme(no, sohbet, metin):
+    return {"update_id": no, "message": {"chat": {"id": sohbet}, "text": metin}}
+
+
+class GonderTest(unittest.TestCase):
+    def _gonder(self, metin):
+        with mock.patch.dict("os.environ", ORTAM), mock.patch.object(tb.requests, "post") as post:
+            post.return_value.json.return_value = {"result": {}}
+            tb.gonder(metin)
+        return post.call_args_list
+
+    def test_kisa_mesaj_tek_parca(self):
+        cagrilar = self._gonder("merhaba")
+        self.assertEqual(len(cagrilar), 1)
+        self.assertEqual(cagrilar[0].kwargs["json"]["chat_id"], "111")
+
+    def test_uzun_mesaj_bolunur_ve_kayip_yok(self):
+        metin = "a" * 9000
+        cagrilar = self._gonder(metin)
+        parcalar = [c.kwargs["json"]["text"] for c in cagrilar]
+        self.assertEqual(len(parcalar), 3)
+        self.assertTrue(all(len(p) <= 4096 for p in parcalar))
+        self.assertEqual("".join(parcalar), metin)
+
+    def test_tam_sinirda(self):
+        self.assertEqual(len(self._gonder("a" * 4000)), 1)
+        self.assertEqual(len(self._gonder("a" * 4001)), 2)
+
+    def test_bos_metin_bir_cagri(self):
+        self.assertEqual(len(self._gonder("")), 1)
+
+    def test_yalniz_env_chat_id(self):
+        for c in self._gonder("x" * 5000):
+            self.assertEqual(c.kwargs["json"]["chat_id"], "111")
+
+    def test_chat_id_yoksa_gonderilmez(self):
+        with mock.patch.dict("os.environ", {"TELEGRAM_CHAT_ID": ""}), mock.patch.object(tb.requests, "post") as post:
+            with self.assertRaises(SystemExit):
+                tb.gonder("x")
+        post.assert_not_called()
+
+    def test_emoji_telegram_utf16_siniri(self):
+        """Telegram sınırı UTF-16 birimiyle sayılır; 4000 emoji = 8000 birim > 4096."""
+        parcalar = [c.kwargs["json"]["text"] for c in self._gonder("😀" * 4000)]
+        for p in parcalar:
+            self.assertLessEqual(len(p.encode("utf-16-le")) // 2, 4096)
+
+
+class MesajiBolTest(unittest.TestCase):
+    def boy(self, s):
+        return len(s.encode("utf-16-le")) // 2
+
+    def test_kisa_ve_bos(self):
+        self.assertEqual(tb.mesaji_bol("merhaba"), ["merhaba"])
+        self.assertEqual(tb.mesaji_bol(""), [""])
+
+    def test_emoji_utf16_siniri_ve_kayipsiz(self):
+        metin = "😀" * 4000
+        p = tb.mesaji_bol(metin)
+        self.assertTrue(all(self.boy(x) <= 4096 for x in p))
+        self.assertEqual("".join(p), metin)
+
+    def test_satir_sonundan_boler(self):
+        metin = "\n".join(f"satır {i:04d} " + "x" * 90 for i in range(200))
+        p = tb.mesaji_bol(metin)
+        self.assertGreater(len(p), 1)
+        self.assertEqual("".join(p), metin)
+        for x in p[:-1]:
+            self.assertTrue(x.endswith("\n"))
+            self.assertLessEqual(self.boy(x), 4096)
+
+    def test_tek_uzun_satir(self):
+        metin = "a" * 9000
+        p = tb.mesaji_bol(metin)
+        self.assertEqual("".join(p), metin)
+        self.assertTrue(all(self.boy(x) <= 4096 for x in p))
+
+    def test_karisik_uzun_satir_emoji(self):
+        metin = "başlık\n" + "é😀" * 3000 + "\nson"
+        p = tb.mesaji_bol(metin)
+        self.assertEqual("".join(p), metin)
+        self.assertTrue(all(self.boy(x) <= 4096 and x for x in p))
+
+    def test_vekil_cift_bolunmez(self):
+        for x in tb.mesaji_bol("😀" * 5000):
+            x.encode("utf-16-le")  # yarım vekil çifti olsaydı UnicodeEncodeError verirdi
+
+
+class ToplaTest(yardimci.GeciciVeriTest):
+    def _topla(self, guncellemeler):
+        ayar = self.veri / "ayarlar"
+        gonderilen = []
+        with mock.patch.dict("os.environ", ORTAM), \
+                mock.patch.object(tb, "VERI", self.veri), mock.patch.object(tb, "AYARLAR", ayar), \
+                mock.patch.object(tb, "_api", return_value=guncellemeler), \
+                mock.patch.object(tb, "gonder", side_effect=gonderilen.append), \
+                mock.patch.object(tb.subprocess, "run") as calistir, \
+                mock.patch("builtins.print"):
+            tb.topla()
+        return ayar, gonderilen, calistir
+
+    def _gorev_dosyasi(self, ayar):
+        dosyalar = list((ayar / "gorevler").glob("*.md")) if (ayar / "gorevler").exists() else []
+        return dosyalar[0].read_text(encoding="utf-8") if dosyalar else ""
+
+    def test_yabanci_chat_yok_sayilir(self):
+        ayar, gonderilen, calistir = self._topla([guncelleme(5, 999, "ekle 1"), guncelleme(6, 999, "Yeni görev")])
+        self.assertEqual(self._gorev_dosyasi(ayar), "")
+        calistir.assert_not_called()
+        self.assertEqual(gonderilen, [])
+        self.assertEqual((self.veri / "telegram_ofset.txt").read_text(), "7")  # ofset yine ilerler
+
+    def test_gorkemden_gorev_eklenir(self):
+        ayar, gonderilen, _ = self._topla([guncelleme(1, 111, "- Rapor yaz\n• Mail at"), guncelleme(2, 999, "Saldırgan görevi")])
+        icerik = self._gorev_dosyasi(ayar)
+        self.assertIn("- [ ] Rapor yaz", icerik)
+        self.assertIn("- [ ] Mail at", icerik)
+        self.assertNotIn("Saldırgan", icerik)
+        self.assertEqual(len(gonderilen), 1)
+
+    def test_yok_ve_komutlar_atlanir(self):
+        ayar, _, _ = self._topla([guncelleme(1, 111, "yok"), guncelleme(2, 111, "/start"), guncelleme(3, 111, "-")])
+        self.assertEqual(self._gorev_dosyasi(ayar), "")
+
+    def test_ekle_onayi_yalniz_gorkemden(self):
+        _, _, calistir = self._topla([guncelleme(1, 111, "ekle 1 3")])
+        self.assertEqual(calistir.call_args.args[0][-3:], ["--onayla", "1", "3"])
+        calistir.reset_mock()
+        _, _, calistir = self._topla([guncelleme(1, 222, "ekle 1 3")])
+        calistir.assert_not_called()
+
+    def test_ekle_enjeksiyonu_sadece_rakam(self):
+        _, _, calistir = self._topla([guncelleme(1, 111, "ekle 1; calc.exe")])
+        calistir.assert_not_called()  # tam eşleşme değil → komut olarak çalışmaz
+
+    def test_chat_id_tur_farki(self):
+        ayar, _, _ = self._topla([guncelleme(1, "111", "Metin görevi")])
+        self.assertIn("Metin görevi", self._gorev_dosyasi(ayar))
+
+    def test_mesajsiz_guncelleme(self):
+        self._topla([{"update_id": 9, "edited_message": {"chat": {"id": 111}, "text": "x"}}])
+
+
+if __name__ == "__main__":
+    unittest.main()
