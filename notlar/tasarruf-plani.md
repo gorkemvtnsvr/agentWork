@@ -1,6 +1,6 @@
 # Tasarruf Planı
 
-Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte). `onaylandı` olmayan hiçbir öneri uygulanmaz. Son güncelleme: 2026-10-12.
+Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte). `onaylandı` olmayan hiçbir öneri uygulanmaz. Son güncelleme: 2026-10-13 (veri: 2026-10-12, 489 mesaj, çıktı 452k, önbellek okuma 84,9M, isabet %98,2; Opus okumanın %86'sı, Sonnet %14).
 
 ### Ö-1: Test mühendisine tur ve kapsam sınırı
 - Durum: uygulandı (Görkem onayı 2026-10-12)
@@ -23,37 +23,58 @@ Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte)
 - Tahmini kazanç: ~%30-40 kalite maliyeti (~0,5-0,7M token/gün)
 - Risk: Orta-düşük; düzeltme sonrası doğrulama atlanabilir. Kritik değişikliklerde (güvenlik, veri silme) 2. tur korunur.
 
-### Ö-4: Şef kod yazımını gerektiğinde Sonnet'e devret
-- Durum: öneri — karar bekliyor (şefin görüşü: kısmen; güvenlik kodu şefte kalmalı)
-- Sorun: Şef oturumu Opus, 111 mesaj, ~19,54M token (%66); 46 Write + 39 Edit; Opus çıktısı 186k (günün çıktısının %84'ü).
-- Öneri: Şef planlama/karar/entegrasyonda Opus kalsın; kalıp (boilerplate) ve mekanik dosya yazımı Sonnet alt-ajana verilsin. Uzun oturumları bir iş bitince yeni oturumla başlat (bağlam sıfırlama) ve gereksiz dosya okumalarını azalt.
-- Tahmini kazanç: ~%20-30 Opus kullanımı (~4-5M token/gün, maliyette daha yüksek pay çünkü Opus daha pahalı)
+### Ö-4: Şef kod yazımını gerektiğinde Sonnet'e devret, uzun oturumu böl
+- Durum: öneri, karar bekliyor (şefin görüşü: kısmen; güvenlik kodu şefte kalmalı)
+- Sorun: 10-12 verisi: şef oturumu (Opus, a266a6a0) 218 mesaj, 58,2M önbellek okuma (günün %69'u), 278k çıktı; 66 Write + 66 Edit + 121 shell çağrısı. Önceki ölçüm: 111 mesaj, 19,5M (%66). Oturum uzadıkça her mesaj tüm bağlamı yeniden okuyor; maliyet bağlam uzunluğuyla büyüyor.
+- Öneri: Şef planlama/karar/entegrasyonda Opus kalsın; kalıp ve mekanik dosya yazımı Sonnet alt-ajana verilsin. Bağlam %60 kuralı sıkı uygulansın, iş bitince yeni oturum aç. Gereksiz dosya okumalarını azalt.
+- Tahmini kazanç: ~%20-30 Opus kullanımı (~10-15M okuma/gün, Opus daha pahalı olduğu için maliyette daha yüksek pay)
 - Risk: Orta; devir bağlamı kaybı ve kalite farkı olabilir. Görkem'in modele ilişkin tercihi sorulmalı.
 
+### Ö-9: Test turlarını oturum sonunda topla, tek tur ve kapsamı sınırlı olsun
+- Durum: uygulandı (Görkem kuralı: testler oturum sonunda topluca); alt sınırlar öneri
+- Sorun: 10-12: büyük test turu ~118k token (7 üretim hatası buldu, yani değerli), yeniden test ~2k, küçük tur çalışıyor. Yeniden testin ucuzluğu (başarısız testlerle sınırlı) doğru yöntem.
+- Öneri: Toplu turda tek ajan; ilgili testler önce, tüm paket yalnızca sonda. İkinci tur yalnızca başarısız testler. Çıktı betikte kırpılsın (Ö-2).
+- Tahmini kazanç: ~%20-30 test maliyeti (ajan bağlamı tekrar kurulmaz)
+- Risk: Düşük-orta; hatalar geç bulunur, üst üste binen değişiklikte kaynağı ayırmak zorlaşır. Güvenlik kodunda test erken yapılabilir.
+
+### Ö-10: Kalite denetimini oturumda tek ajanda birleştir, diff ile sınırla
+- Durum: öneri
+- Sorun: 10-12: 3 ayrı kalite denetimi (~49k, ~22k, ~19k = ~90k); ilki Opus bağlamını sıfırdan kurdu (alt-ajan af8b56: önbellek yazma 218k, tek mesaj 96k). Test sonrası tek denetim yeterli olabilir.
+- Öneri: Oturum sonunda toplu testle birlikte tek kalite denetimi; sonraki denetimler yalnızca düzeltilen diff için (Ö-3 ile uyumlu). Girdi: git diff + test özeti, tam dosya yok.
+- Tahmini kazanç: ~40-60k token/oturum
+- Risk: Düşük; güvenlik değişikliğinde ayrı denetim korunur.
+
+### Ö-11: Araştırma-izci limit artışını (WebFetch 8, WebSearch 4) ölç
+- Durum: öneri (ölçüm)
+- Sorun: Limit 5→8 fetch, 3→4 search. Haber yoksa hafta içi web oturumu açılmaması ve sosyal-izci pasifliği iyi tasarruf. Artışın etkisi henüz ölçülmedi (web ajanı a4aaa1: 5 WebFetch, tek mesaj ~23k).
+- Öneri: 1 hafta ölçülsün; sayfa başına metin kırpma (ör. 6000 karakter) ve yeterli içerik toplanınca erken durma. Yeni içerik yoksa ajan çağrılmaz kuralı korunsun.
+- Tahmini kazanç: artış maliyetini dengeler (~%10-20 izci girdisi)
+- Risk: Düşük.
+
 ### Ö-5: Günlük sabah Sonnet oturumlarını betiğe taşı ve birleştir
-- Durum: öneri — 1 haftalık ölçümden sonra Görkem'le konuşulacak
-- Sorun: Rutin her sabah 1-2 headless Sonnet oturumu çalıştırıyor (tahmini). Tarih/dosya toplama, sıralama, biçimlendirme gibi işler modelsiz yapılabilir. Henüz günlük rutin verisi yok, tahmin.
-- Öneri: Veri toplama (feed çekme, tekilleştirme, tarih filtreleme) Python'da yapılsın; model yalnızca önceden süzülmüş kısa özet girdisini alsın. İki oturum tek oturumda birleşsin. Rutin ilk haftada ölçülsün.
+- Durum: öneri, 1 haftalık ölçümden sonra Görkem'le konuşulacak
+- Sorun: Rutin her sabah 1-2 headless Sonnet oturumu çalıştırıyor (tahmini). Tarih/dosya toplama, sıralama, biçimlendirme gibi işler modelsiz yapılabilir. Henüz günlük rutin verisi yok.
+- Öneri: Veri toplama Python'da yapılsın; model yalnızca önceden süzülmüş kısa özet girdisini alsın. İki oturum tek oturumda birleşsin. Rutin ilk haftada ölçülsün.
 - Tahmini kazanç: ~%30-50 rutin tokenı (ölçüm sonrası netleşir)
 - Risk: Düşük; betik hataları kayıt/uyarıyla yakalanmalı.
 
 ### Ö-6: Posta-analist (Opus) için ön eleme ve model düşürme
-- Durum: öneri — 1 haftalık ölçümden sonra Görkem'le konuşulacak
-- Sorun: Posta-analist Opus, persona/önemli mail varsa çalışıyor; "önemli" kararı net değilse gereksiz tetiklenebilir. Henüz ölçüm yok, tahmin.
-- Öneri: Gönderici/anahtar kelime/persona eşleşmesi kuralını Python'da uygula; eşleşme yoksa ajan çağrılmasın. Rutin sınıflandırma için Sonnet, yalnızca belirsiz/üst düzey önemli maillerde Opus. Mail gövdesini kırp (ör. ilk 2000 karakter, alıntı zincirlerini at).
+- Durum: öneri, 1 haftalık ölçümden sonra Görkem'le konuşulacak
+- Sorun: Posta-analist Opus, persona/önemli mail varsa çalışıyor; "önemli" kararı net değilse gereksiz tetiklenebilir. Henüz ölçüm yok.
+- Öneri: Gönderici/anahtar kelime/persona eşleşmesi kuralını Python'da uygula; eşleşme yoksa ajan çağrılmasın. Rutin sınıflandırma için Sonnet, yalnızca belirsiz/üst düzey önemli maillerde Opus. Mail gövdesini kırp (ilk 2000 karakter, alıntı zincirlerini at).
 - Tahmini kazanç: ~%40-60 posta maliyeti
-- Risk: Orta; yanlış ön eleme önemli bir maili kaçırabilir. Kaçırılan mailler için günlük "elenenler" listesi tutulmalı.
+- Risk: Orta; yanlış ön eleme önemli bir maili kaçırabilir. Günlük "elenenler" listesi tutulmalı.
 
 ### Ö-7: Araştırma ve sosyal izcilerde efor düşür, girdiyi kırp, tekrarı engelle
-- Durum: öneri — 1 haftalık ölçümden sonra Görkem'le konuşulacak
-- Sorun: Araştırma ve sosyal izciler her gün çalışıyor (tahmin); web sonuçları büyük girdi taşır, aynı kaynaklar tekrar işlenebilir. Henüz ölçüm yok.
-- Öneri: Daha önce işlenmiş URL/ID listesi tutulup tekrar eden içerik atlansın; sayfa metni sınırlansın; Sonnet düşük efor; yeni içerik yoksa ajan hiç çağrılmasın.
+- Durum: kısmen uygulandı (haber yoksa web oturumu açılmıyor, sosyal-izci pasif); kalan kısım ölçümden sonra konuşulacak
+- Sorun: Web sonuçları büyük girdi taşır, aynı kaynaklar tekrar işlenebilir.
+- Öneri: İşlenmiş URL/ID listesi tutulup tekrar eden içerik atlansın; sayfa metni sınırlansın; Sonnet düşük efor.
 - Tahmini kazanç: ~%25-40 izci maliyeti
 - Risk: Düşük; yeni içerik eşiği çok sıkı olursa nadir bir gelişme gecikebilir.
 
 ### Ö-8: Önbelleği koru: sabit istem başlığı ve oturum sürekliliği
 - Durum: uygulandı (Görkem onayı 2026-10-12)
-- Sorun: İsabet oranı %97,5 (iyi) ama önbellek yazma 732k; alt-ajan af8b56a7'de yazma 218k, okuma 1,6M (oran %88, oturumlardan düşük). Her yeni ajan sıfırdan yazıyor.
-- Öneri: Ajan istemlerinin sabit kısmını başa, değişkenleri (tarih, görev) sona koy; ajanları kısa aralıklarla ve mümkünse aynı ajanın devamı (SendMessage) olarak çalıştır ama bağlam şişmesine karşı Ö-3 ile dengele. Rutin oturumlarını art arda tetikle ki 5 dk önbellek sıcak kalsın.
+- Sorun: İsabet oranı %98,2 (iyi); önbellek yazma 1,59M. Her yeni ajan sıfırdan yazıyor (af8b56: 218k yazma, 1,6M okuma).
+- Öneri: Ajan istemlerinin sabit kısmını başa, değişkenleri sona koy; rutin oturumlarını art arda tetikle ki 5 dk önbellek sıcak kalsın. Ö-3 ile dengele.
 - Tahmini kazanç: ~%5-10 (küçük ama risksiz)
 - Risk: Düşük.

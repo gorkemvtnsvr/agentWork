@@ -125,6 +125,20 @@ class SabahRutiniTest(unittest.TestCase):
         for ad in ("sabah_rutini.ps1", "aksam_rutini.ps1"):
             self.assertEqual((yardimci.BETIKLER / ad).read_bytes()[:3], b"\xef\xbb\xbf", ad)
 
+    def test_telegramdan_once_0815_bekleme_blogu(self):
+        m = self.metin
+        self.assertRegex(m, r"Get-Date -Hour 8 -Minute 15")
+        self.assertRegex(m, r"Start-Sleep -Seconds")
+        bekle = m.index("Get-Date -Hour 8 -Minute 15")
+        uyku = m.index("Start-Sleep -Seconds")
+        telegram = m.index('Adim "telegram"')
+        self.assertLess(bekle, uyku)
+        self.assertLess(uyku, telegram)
+        self.assertLess(m.index('Adim "brifing"'), bekle)
+        # saat dışı güvenlik: geçmişse beklemez, üst sınır var
+        self.assertRegex(m, r"\$Bekle -gt 0 -and \$Bekle -lt \d+")
+        self.assertEqual(m.count("Start-Sleep"), 1)
+
     def test_hicbir_listede_obsidian_yolu_yok(self):
         for ad, deger in self.l.items():
             self.assertNotRegex(deger, r"(?i)obsidian|vault|Documents|//c/|[A-Za-z]:\\", ad)

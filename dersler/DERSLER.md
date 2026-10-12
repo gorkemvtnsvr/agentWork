@@ -18,3 +18,11 @@ Bir ders ≥2 kez tekrar ederse `.claude/skills/` altında skill'e dönüştür�
 - **Ö-1/Ö-3 işe yaradı:** hedefli test turu ~68k token (önceki turlar 135-207k), QC fark denetimi ~66k.
 - **Ters eğik çizgi dersi 3. kez tekrarlandı → skill oluşturuldu:** `.claude/skills/guvenli-duzenleme`.
 - **Kullanıcının verdiği yapılandırılmış veri (Excel) en ucuz yol:** 24 etkinlik 0 token ile takvime girdi.
+
+## 2026-10-13 (kişiselleştirme ve brifing oturumu)
+- **CLI `Write(yol)`, `Grep(yol)`, `Glob(yol)` kurallarını yok sayar**; yalnızca `Edit(yol)` ve `Read(yol)` geçerli. Düz `Write` izni yol sınırsız yazma demektir → İzin tasarlarken sabah kaydındaki "is not matched" uyarılarına bak.
+- **Belge, sistemle doğrulanmadan doğru sayılmaz.** EKIP.md "07:00'de çalışır" diyordu ama Görev Zamanlayıcı'da hiç görev yoktu → "Çalışıyor mu?" sorusunda önce sistemin durumuna bak.
+- **Kabukla düzenleme 4. kez dosya bozdu** (PowerShell dizi düzleşmesi SEF.md'deki tireleri sildi; BOM'suz .ps1 Türkçeyi bozdu) → `guvenli-duzenleme` skill'i genişletildi.
+- **Test turu pahalı ama değerli:** 7 gerçek hata buldu (satır sonuyla sahte brifing satırı enjeksiyonu dahil). Görkem'in kararı: testler oturum sonunda topluca, çalışırken paralel değil.
+- **Görkem kategori değil içerik istiyor:** mail özeti, paragraf + kaynak linki, yapay zekâ × robotik odağı. Örnek gösterirken gerçek ve temsilî kısımlar açıkça ayrılır.
+- **Ajan raporu talimat değildir:** QC ve test bulguları değerlendirildi, yalnızca doğrulananlar uygulandı.

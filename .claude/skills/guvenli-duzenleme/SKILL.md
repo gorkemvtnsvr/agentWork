@@ -1,6 +1,6 @@
 ---
 name: guvenli-duzenleme
-description: Ters eğik çizgi (\), Windows yolu veya regex içeren bir dosya düzenlemesi yapmadan ÖNCE kullan. Bash heredoc, sed ve python -c bu projede kaçış karakterlerini bozuyor (\b → backspace, .claude\x → .claudex). Doğru aracı ve doğrulamayı söyler.
+description: Ters eğik çizgi (\), Windows yolu veya regex içeren bir dosya düzenlemesi ya da PowerShell ile toplu metin değiştirme / .ps1 kaydetme yapmadan ÖNCE kullan. Bash heredoc, sed, python -c kaçışları bozuyor; PowerShell dizi düzleşmesi ve BOM'suz .ps1 Türkçeyi bozuyor. Doğru aracı ve doğrulamayı söyler.
 ---
 
 # Güvenli düzenleme (agentWork dersi, 3 kez tekrarlandı)
@@ -19,3 +19,12 @@ Bu projede kabuk üzerinden yapılan düzenlemeler ters eğik çizgileri **sessi
    - PowerShell: `[System.Management.Automation.Language.Parser]::ParseFile(...)`
    - İlgili test: `python betikler/test_calistir.py <modul>`
 5. Toplu değiştirmede (`assert a in s`) eşleşme bulunmazsa, değişikliği yarıda bırakma. Kalan parçaları Edit ile tamamla.
+
+## Kodlama ve PowerShell tuzakları (2026-10-13, aynı ders 4. kez)
+- **Tek çiftlik dizi düzleşir:** `@( @('eski','yeni') )` PowerShell'de tek boyutlu diziye dönüşür; döngüde `$c[0]` ilk KARAKTER olur.
+  SEF.md'deki tüm `-` karakterleri boşluğa döndü. Belge düzenlemesini **Edit** ile yap; PowerShell şartsa `,@('eski','yeni')` yaz.
+- **`.ps1` dosyası BOM'suzsa** Windows PowerShell 5.1 onu ANSI okur: Türkçe harfler bozulur ("GÃ¼nlÃ¼k" commit mesajı,
+  `AraÅŸtÄ±rma` klasörü). Türkçe içeren `.ps1` dosyaları **UTF-8 BOM'lu** kaydedilir.
+- **`Set-Content -Encoding utf8`** PowerShell 5.1'de BOM ekler; `.py`/`.md` dosyalarında kullanma.
+  Gerekirse `[IO.File]::WriteAllText(yol, metin, (New-Object Text.UTF8Encoding $false))`.
+- Düzenleme sonrası hızlı doğrulama: değişmemesi gereken karakter sayısı (`-`, `\`) HEAD ile karşılaştırılır.
