@@ -52,6 +52,8 @@ class Kopru:
                 o = json.loads(satir)
             except ValueError:
                 continue
+            if not isinstance(o, dict):
+                continue
             yeni.append({k: str(o.get(k, ""))[:80] for k in ("zaman", "ajan", "olay", "ayrinti")})
         return {"tarih": tarih, "ofset": len(satirlar), "olaylar": yeni}
 

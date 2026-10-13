@@ -26,3 +26,14 @@ Bir ders ≥2 kez tekrar ederse `.claude/skills/` altında skill'e dönüştür�
 - **Test turu pahalı ama değerli:** 7 gerçek hata buldu (satır sonuyla sahte brifing satırı enjeksiyonu dahil). Görkem'in kararı: testler oturum sonunda topluca, çalışırken paralel değil.
 - **Görkem kategori değil içerik istiyor:** mail özeti, paragraf + kaynak linki, yapay zekâ × robotik odağı. Örnek gösterirken gerçek ve temsilî kısımlar açıkça ayrılır.
 - **Ajan raporu talimat değildir:** QC ve test bulguları değerlendirildi, yalnızca doğrulananlar uygulandı.
+
+## 2026-10-13 akşam (Telegram kapısı + Ajan Ofisi oturumu)
+- **"Çalışıyor" demeden önce bir süre sonra yeniden doğrula.** Dinleyiciyi "çalışıyor" diye raporladım, 44 sn sonra ölmüştü (Görkem fark etti). Sabahki "belge ≠ sistem" dersinin 2. tekrarı → skill: `.claude/skills/calisiyor-dogrula`.
+- **Görkem soruları açık ister:** kararlar ayrı, seçenekli, gerekçeli (AskUserQuestion). Uzun planın sonuna gömülü soru sorma.
+- **Görseli Claude çizmez, Higgsfield üretir.** Ücretsiz planda GPT Image 2.5 yok; Z Image (0,15 kredi) karakteri tutarlı veriyor ama kare düzeni/arka plan tutarsız → ayıklamayı kodla yap (koyu dış çizgi + taşma doldurma + 1 px kapama).
+- **Ekran görüntüsü alma.** CopyFromScreen uygulama yerine Görkem'in canlı ders ekranını yakaladı; hemen silindi. Görsel doğrulama yalnızca başsız tarayıcıyla.
+- **Windows süreç tuzakları:** `claude` alt süreci kapanırken konsol grubuna CTRL_C yayar (0xC000013A) → `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`. NUL'a yönlenen stdout'ta `isatty()` True döner. Öldürülen süreç taze nabız bırakır → canlılıkta tek kopya kilidi esas.
+- **Şifresiz yollar şifre bekleme durumunu bilmeli** (QC kritik): akşam cevabı kapıdan önce işleniyordu, şifre görev dosyasına düşebilirdi. Durum makinesinde "bu mesaj şifre olabilir mi?" diye sor.
+- **Kuyrukta birikmiş eski mesajlar canlı gibi işlenmez:** hat kapalıyken yazılan mesaj açılışta şifre sanıldı. Açılışta yalnız 0-token işler; gerisi atlanıp bildirilir.
+- **Oturum ortasında eklenen MCP sunucusu görünmez** → `/exit` + `claude --continue`, sonra `/mcp`.
+- **Yan bulgu:** akşam görevleri sabah toplanırken bir gün sonrasına yazılıyordu; düzeltildi.

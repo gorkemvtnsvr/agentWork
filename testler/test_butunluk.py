@@ -224,6 +224,91 @@ class ButunlukTest(yardimci.GeciciVeriTest):
         self.assertEqual(self._oku("SEF.md"), "sef talimati")   # geri yükleme alarmdan ÖNCE yapılmış olmalı
         self.assertEqual(kod, 1, "alarm hatası denetle()'yi istisnayla bitiriyor; çıkış kodu 1 olmalı")
 
+    # --- depo parametresi (dinleyici oturumları ayrı depo kullanır)
+    def test_ayri_depo_varsayilani_bozmaz(self):
+        ayri = self.veri / "ayri_depo"
+        with redirect_stdout(io.StringIO()):
+            bu.kaydet()
+            self._yaz("SEF.md", "sabah surumu")
+            bu.kaydet(ayri)
+        self.assertTrue((ayri / "liste.json").exists())
+        self.assertEqual((ayri / "kopya" / "SEF.md").read_text(encoding="utf-8"), "sabah surumu")
+        self.assertEqual((bu.DEPO / "kopya" / "SEF.md").read_text(encoding="utf-8"), "sef talimati")
+
+    def test_ayri_depoyla_denetle_ayri_depodan_geri_yukler(self):
+        ayri = self.veri / "ayri_depo"
+        with redirect_stdout(io.StringIO()):
+            bu.kaydet(ayri)
+        self._yaz("SEF.md", "zehir")
+        self._yaz("betikler/arka.py", "x")
+        kod, cikti = self._kos(bu.denetle, depo=ayri)
+        self.assertEqual(kod, 1)
+        self.assertEqual(self._oku("SEF.md"), "sef talimati")
+        self.assertFalse((self.kok / "betikler" / "arka.py").exists())
+        self.assertEqual(self._kos(bu.denetle, depo=ayri), (0, ""))
+
+    def test_ayri_depo_kaydi_yoksa_varsayilan_depoya_bakilmaz(self):
+        self._kaydet()                      # yalnız varsayılan depo kayıtlı
+        self._yaz("SEF.md", "degisik")
+        kod, cikti = self._kos(bu.denetle, depo=self.veri / "olmayan")
+        self.assertEqual(kod, 2)
+        self.assertIn("HATA", cikti)
+        self.assertEqual(self._oku("SEF.md"), "degisik")     # dokunulmadı
+
+    def test_ayri_depo_kaydi_digerini_silmez(self):
+        ayri = self.veri / "ayri_depo"
+        self._kaydet()
+        with redirect_stdout(io.StringIO()):
+            bu.kaydet(ayri)
+            bu.kaydet(ayri)                 # yeniden kayıt yalnız kendi deposunu temizler
+        self.assertTrue((bu.DEPO / "liste.json").exists())
+
+    def test_ayri_depo_telegram_alarmi(self):
+        ayri = self.veri / "ayri_depo"
+        with redirect_stdout(io.StringIO()):
+            bu.kaydet(ayri)
+        self._yaz("CLAUDE.md", "bozuk")
+        with mock.patch("telegram_bot.gonder") as gonder:
+            kod, _ = self._kos(bu.denetle, alarm=True, depo=ayri)
+        self.assertEqual(kod, 1)
+        gonder.assert_called_once()
+
+    # --- ayarlar/gorevler/ hariç (görev listelerini gün içinde KOD yazar)
+    def test_gorev_listeleri_korunan_listede_degil(self):
+        self._yaz("ayarlar/gorevler/2026-10-14.md", "- [ ] x")
+        self._yaz("ayarlar/gorevler/alt/derin.md", "- [ ] y")
+        self._kaydet()
+        liste = json.loads((bu.DEPO / "liste.json").read_text(encoding="utf-8"))
+        self.assertIn("ayarlar/hesaplar.yaml", liste)
+        self.assertEqual([k for k in liste if k.startswith("ayarlar/gorevler")], [])
+        self.assertFalse((bu.DEPO / "kopya" / "ayarlar" / "gorevler").exists())
+
+    def test_gorev_dosyasi_eklenmesi_degismesi_alarm_vermez(self):
+        self._yaz("ayarlar/gorevler/2026-10-13.md", "- [ ] eski")
+        self._kaydet()
+        self._yaz("ayarlar/gorevler/2026-10-13.md", "- [ ] eski - [ ] telegram'dan gelen")
+        self._yaz("ayarlar/gorevler/2026-10-14.md", "- [ ] yeni gün")
+        (self.kok / "ayarlar" / "gorevler" / "2026-10-13.md").write_text("- [ ] sonradan", encoding="utf-8")
+        with mock.patch("telegram_bot.gonder") as gonder:
+            self.assertEqual(self._kos(bu.denetle, alarm=True), (0, ""))
+        gonder.assert_not_called()
+        self.assertEqual(self._oku("ayarlar/gorevler/2026-10-14.md"), "- [ ] yeni gün")     # karantinaya alınmadı
+        self.assertEqual(self._oku("ayarlar/gorevler/2026-10-13.md"), "- [ ] sonradan")      # geri yüklenmedi
+
+    def test_gorevler_haric_ama_komsu_ayarlar_dosyalari_hala_korunur(self):
+        self._yaz("ayarlar/gorevler/a.md", "x")
+        self._yaz("ayarlar/gorevler_yedek.md", "komsu")      # önek "ayarlar/gorevler/" ile başlamıyor
+        self._yaz("ayarlar/gorevlerx/a.md", "komsu2")
+        self._kaydet()
+        self._yaz("ayarlar/hesaplar.yaml", "x: 2")
+        self._yaz("ayarlar/gorevler_yedek.md", "zehir")
+        self._yaz("ayarlar/yeni.yaml", "yeni")
+        kod, cikti = self._kos(bu.denetle)
+        self.assertEqual(kod, 1)
+        self.assertEqual(self._oku("ayarlar/hesaplar.yaml"), "x: 1")
+        self.assertEqual(self._oku("ayarlar/gorevler_yedek.md"), "komsu")
+        self.assertFalse((self.kok / "ayarlar" / "yeni.yaml").exists())
+
     # --- komut satırı
     def test_main_kaydet_ve_denetle_alarm(self):
         with mock.patch("sys.argv", ["b", "kaydet"]), redirect_stdout(io.StringIO()):
@@ -248,6 +333,8 @@ class GercekDepoSozlesmesiTest(unittest.TestCase):
             self.assertIn(ad, bu.KORUNAN)
         self.assertEqual(bu.KOK, yardimci.KOK)
         self.assertEqual(bu.DEPO, yardimci.KOK / "veri" / "butunluk")
+        self.assertEqual(bu.DEPO_TELEGRAM, yardimci.KOK / "veri" / "butunluk_telegram")
+        self.assertEqual(bu.HARIC, ("ayarlar/gorevler/",))
 
     def test_gercek_dosyalar_listede_ve_secret_yok(self):
         liste = bu.dosyalar()      # yalnız okur (özet çıkarır); hiçbir şey yazmaz

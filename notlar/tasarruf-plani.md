@@ -1,6 +1,6 @@
 # Tasarruf Planı
 
-Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte). `onaylandı` olmayan hiçbir öneri uygulanmaz. Son güncelleme: 2026-10-13 (veri: 2026-10-12, 489 mesaj, çıktı 452k, önbellek okuma 84,9M, isabet %98,2; Opus okumanın %86'sı, Sonnet %14).
+Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte). `onaylandı` olmayan hiçbir öneri uygulanmaz. Son güncelleme: 2026-10-13 oturum sonu (veri: 2026-10-13, 185 mesaj, çıktı 189k, önbellek okuma 31,3M, isabet %98,1; Opus okumanın %99'u: şef oturumu 6422984f tek başına 30,6M; Sonnet 0,29M, Haiku 8k).
 
 ### Ö-1: Test mühendisine tur ve kapsam sınırı
 - Durum: uygulandı (Görkem onayı 2026-10-12)
@@ -18,16 +18,43 @@ Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte)
 
 ### Ö-3: Kalite kontrolü tek tura indir, ikinci tur koşullu olsun
 - Durum: uygulandı (Görkem onayı 2026-10-12)
-- Sorun: Kalite-kontrolcü (Opus) 3 tur, ~95k, 115k, 125k; her tur bağlam büyüyor ve aynı dosyalar yeniden okunuyor.
+- Sorun: Kalite-kontrolcü (Opus) 3 tur, ~95k, 115k, 125k; her tur bağlam büyüyor ve aynı dosyalar yeniden okunuyor. 10-13: 4 tur (~18-52k), turlar önceki güne göre küçük; yöntem işliyor.
 - Öneri: Varsayılan 1 tur. İkinci tur yalnızca ilk turda "kritik" bulgu varsa ve yalnızca düzeltilen kısımlar için. Aynı oturumda devam (SendMessage) ile bağlam yeniden kurulmasın.
 - Tahmini kazanç: ~%30-40 kalite maliyeti (~0,5-0,7M token/gün)
 - Risk: Orta-düşük; düzeltme sonrası doğrulama atlanabilir. Kritik değişikliklerde (güvenlik, veri silme) 2. tur korunur.
 
+### Ö-12: Gün içi Telegram sohbet maliyetini sınırla
+- Durum: öneri (Görkem'le konuşulacak)
+- Sorun: Yeni kalem. Sohbet Sonnet medium, `--resume` ile, mesaj başına ~0,05 $ (bildirilen). `--resume` her mesajda tüm geçmişi önbellekten yeniden okutur; geçmiş büyüdükçe mesaj başı maliyet artar. Günlük üst sınır yok; 30 dk oturum yalnızca kapıyı kapatıyor, bağlamı değil. 10-13 verisinde ayrı Sonnet toplamı küçük (12k çıktı, 0,29M okuma), yani şimdilik düşük hacim; risk kullanım artarsa büyür (ör. 40 mesaj/gün ~2 $/gün).
+- Öneri (sırayla, hepsi seçmeli):
+  1. Kapı oturumu kapanınca (30 dk hareketsizlik) `--resume` kimliği sıfırlansın; yeni oturum temiz başlasın (bağlam tavanı).
+  2. Oturum başına en fazla N mesaj (ör. 15) ve `--max-turns` düşük (ör. 3); sınıra gelince Görkem'e kısa bilgi ver, yeni oturum aç.
+  3. Günlük sohbet bütçesi (ör. 30 mesaj ya da ~1,5 $) betikte sayılsın; aşılınca Telegram'dan tek satır uyarı, devam için Görkem onayı.
+  4. Cevap uzunluğu istemle sınırlansın (zaten en fazla 10 madde kuralı; çıktıyı ~300 token ile kısıtla).
+  5. Basit sorular (saat, bugünkü görev, antrenman, takvim) `/komut` ya da kodla yanıtlansın; model çağrılmasın.
+  6. Sohbet modelini Haiku'ya düşürme yalnızca sade soru-cevap için; araştırmalı sohbet Sonnet kalsın.
+- Tahmini kazanç: 1+2 ile uzun sohbetlerde mesaj başı maliyette ~%30-50; 3 ile üst sınır garantisi; 5 ile ~%20-30 mesaj sayısı
+- Risk: Düşük-orta; bağlam sıfırlanınca sohbet sürekliliği kaybolur (gerekli bilgi profil dosyasından gelir). Bütçe sınırı gerçek bir ihtiyacı geciktirebilir; bu yüzden uyarı + onay biçiminde olmalı.
+
+### Ö-13: Haiku niyet sınıflandırmasının önüne kod kuralları koy
+- Durum: öneri
+- Sorun: Komutsuz her mesajda Haiku çağrısı (~3,5 sn). 10-13 Haiku: 14 istek, 45,8k önbellek yazma, 7,8k okuma; çağrılar önbelleğe pek yazılmış: sistem istemi her çağrıda yeniden yazılıyor gibi (7,8k sabit). Tek çağrı küçük, ama her mesaja eklenen sabit maliyet ve gecikme.
+- Öneri: Önce anahtar kelime/regex kuralı (görev listesi cevabı, "ekle N", selamlaşma, bilinen anahtarlar); yalnızca belirsizde Haiku. Haiku isteminin sabit kısmı başa, kısa tutulsun (7,8k çok; hedef <2k) ve ardışık çağrılarla önbellek sıcak kalsın. Aynı mesaj için sonucu önbelleğe al.
+- Tahmini kazanç: Haiku çağrılarında ~%50-70, mesaj başı ~3 sn gecikme
+- Risk: Düşük; kural yanlış eşleşirse Haiku'ya düşme güvenli varsayılan olsun. Güvenlik kapısı (şifre, izin listesi) değişmez.
+
+### Ö-14: Higgsfield kredi harcamasına üst sınır
+- Durum: öneri
+- Sorun: Yeni kalem. 10 görsel için 1,5 kredi harcandı (7 generate_image + 2 batch çağrısı, 6 jobs_wait, 3 balance, 3 models_explore). Token olarak küçük; asıl kalem kredi. Deneme çağrıları (balance/models_explore) tekrar ediyor.
+- Öneri: Görsel üretimi her zaman Görkem'in isteğiyle; oturum başına kredi tavanı (ör. 3 kredi) ve üretim öncesi tahmini tutar söylenmesi. Model seçimi bir kez bakılıp `notlar`a yazılsın (models_explore tekrarı yok). Toplu üretimde batch tercih edilsin.
+- Tahmini kazanç: Belirsiz; kredi aşımı riskini sınırlar, ~5-10 tool çağrısı/oturum
+- Risk: Düşük.
+
 ### Ö-4: Şef kod yazımını gerektiğinde Sonnet'e devret, uzun oturumu böl
 - Durum: öneri, karar bekliyor (şefin görüşü: kısmen; güvenlik kodu şefte kalmalı)
-- Sorun: 10-12 verisi: şef oturumu (Opus, a266a6a0) 218 mesaj, 58,2M önbellek okuma (günün %69'u), 278k çıktı; 66 Write + 66 Edit + 121 shell çağrısı. Önceki ölçüm: 111 mesaj, 19,5M (%66). Oturum uzadıkça her mesaj tüm bağlamı yeniden okuyor; maliyet bağlam uzunluğuyla büyüyor.
-- Öneri: Şef planlama/karar/entegrasyonda Opus kalsın; kalıp ve mekanik dosya yazımı Sonnet alt-ajana verilsin. Bağlam %60 kuralı sıkı uygulansın, iş bitince yeni oturum aç. Gereksiz dosya okumalarını azalt.
-- Tahmini kazanç: ~%20-30 Opus kullanımı (~10-15M okuma/gün, Opus daha pahalı olduğu için maliyette daha yüksek pay)
+- Sorun: 10-13: şef oturumu (Opus, 6422984f) 140 mesaj, 30,6M önbellek okuma (günün %98'i), 175k çıktı; 70 Edit + 57 Bash + 21 Write + 22 Read + 13 PowerShell. 10-12: 218 mesaj, 58,2M (%69). Oturum uzadıkça her mesaj tüm bağlamı yeniden okuyor (mesaj başı ortalama ~220k okuma); maliyet bağlam uzunluğuyla büyüyor. Bugünkü iş (dinleyici, kapı, Ajan Ofisi uygulaması) tek uzun oturumda yapıldı.
+- Öneri: Şef planlama/karar/entegrasyonda Opus kalsın; kalıp ve mekanik dosya yazımı (Ajan Ofisi arayüz dosyaları gibi) Sonnet alt-ajana verilsin. Bağlam %60 kuralı sıkı uygulansın, büyük özellik bitince yeni oturum aç. Birden çok küçük Edit yerine toplu düzenleme.
+- Tahmini kazanç: ~%20-30 Opus kullanımı (~6-9M okuma/gün, Opus daha pahalı olduğu için maliyette daha yüksek pay)
 - Risk: Orta; devir bağlamı kaybı ve kalite farkı olabilir. Görkem'in modele ilişkin tercihi sorulmalı.
 
 ### Ö-9: Test turlarını oturum sonunda topla, tek tur ve kapsamı sınırlı olsun
@@ -39,14 +66,14 @@ Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte)
 
 ### Ö-10: Kalite denetimini oturumda tek ajanda birleştir, diff ile sınırla
 - Durum: öneri
-- Sorun: 10-12: 3 ayrı kalite denetimi (~49k, ~22k, ~19k = ~90k); ilki Opus bağlamını sıfırdan kurdu (alt-ajan af8b56: önbellek yazma 218k, tek mesaj 96k). Test sonrası tek denetim yeterli olabilir.
-- Öneri: Oturum sonunda toplu testle birlikte tek kalite denetimi; sonraki denetimler yalnızca düzeltilen diff için (Ö-3 ile uyumlu). Girdi: git diff + test özeti, tam dosya yok.
+- Sorun: 10-12: 3 ayrı kalite denetimi (~49k, ~22k, ~19k = ~90k); ilki Opus bağlamını sıfırdan kurdu. 10-13: 4 tur (en büyük tek mesajlar 15-28k); toplam daha düşük ama 4 ayrı bağlam kuruluyor (ortalama ~50k önbellek yazma/ajan).
+- Öneri: Oturum sonunda toplu testle birlikte tek kalite denetimi; sonraki denetimler yalnızca düzeltilen diff için (Ö-3 ile uyumlu). Girdi: git diff + test özeti, tam dosya yok. Birbirine yakın değişiklikler tek turda toplansın.
 - Tahmini kazanç: ~40-60k token/oturum
 - Risk: Düşük; güvenlik değişikliğinde ayrı denetim korunur.
 
 ### Ö-11: Araştırma-izci limit artışını (WebFetch 8, WebSearch 4) ölç
 - Durum: öneri (ölçüm)
-- Sorun: Limit 5→8 fetch, 3→4 search. Haber yoksa hafta içi web oturumu açılmaması ve sosyal-izci pasifliği iyi tasarruf. Artışın etkisi henüz ölçülmedi (web ajanı a4aaa1: 5 WebFetch, tek mesaj ~23k).
+- Sorun: Limit 5→8 fetch, 3→4 search. 10-13: web alt-ajanı a80ca7 8 WebFetch, 4 mesaj, 7,8k çıktı, tek mesaj 27,9k (günün en pahalı tek kalemi). Artış etkisi görünüyor: bir haftalık ölçüm hâlâ gerekli.
 - Öneri: 1 hafta ölçülsün; sayfa başına metin kırpma (ör. 6000 karakter) ve yeterli içerik toplanınca erken durma. Yeni içerik yoksa ajan çağrılmaz kuralı korunsun.
 - Tahmini kazanç: artış maliyetini dengeler (~%10-20 izci girdisi)
 - Risk: Düşük.
@@ -74,7 +101,7 @@ Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte)
 
 ### Ö-8: Önbelleği koru: sabit istem başlığı ve oturum sürekliliği
 - Durum: uygulandı (Görkem onayı 2026-10-12)
-- Sorun: İsabet oranı %98,2 (iyi); önbellek yazma 1,59M. Her yeni ajan sıfırdan yazıyor (af8b56: 218k yazma, 1,6M okuma).
-- Öneri: Ajan istemlerinin sabit kısmını başa, değişkenleri sona koy; rutin oturumlarını art arda tetikle ki 5 dk önbellek sıcak kalsın. Ö-3 ile dengele.
+- Sorun: İsabet oranı %98,1 (iyi); önbellek yazma 615k. Her yeni ajan/oturum sıfırdan yazıyor; 10-13'te ~12 küçük tek mesajlı oturum (Haiku/Sonnet çağrıları) her biri ~7-8k yazdı.
+- Öneri: Ajan istemlerinin sabit kısmını başa, değişkenleri sona koy; rutin oturumlarını art arda tetikle ki 5 dk önbellek sıcak kalsın. Ö-3 ile dengele. Tek mesajlık çağrıların ortak sabit istemi aynı olsun (Ö-13).
 - Tahmini kazanç: ~%5-10 (küçük ama risksiz)
 - Risk: Düşük.

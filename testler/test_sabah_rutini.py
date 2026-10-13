@@ -1,4 +1,5 @@
 """sabah_rutini.ps1 için statik denetim (betik ÇALIŞTIRILMAZ, yalnızca okunur ve sözdizimi ayrıştırılır)."""
+import json
 import re
 import subprocess
 import unittest
@@ -175,6 +176,52 @@ class SabahRutiniTest(unittest.TestCase):
         self.assertNotIn("--force", self.metin)
         self.assertNotIn("git add .", self.metin)
         self.assertNotIn("git add -A", self.metin)
+
+    # --- ayarlar/bolmeler.json <-> sabah_rutini.ps1 eşitliği (dinleyici JSON'u okur, sabah rutini dizgiyi)
+    def bolmeler(self):
+        return json.loads((yardimci.KOK / "ayarlar" / "bolmeler.json").read_text(encoding="utf-8"))
+
+    def test_bolmeler_json_ps1_dizgileriyle_ayni(self):
+        b = self.bolmeler()
+        ortak = ",".join(b["ortak_yasak"])
+        beklenen = {
+            "OrtakYasak": ortak,
+            "PostaIzin": ",".join(b["posta"]["izin"]),
+            "PostaYasak": ",".join(b["ortak_yasak"] + b["posta"]["ek_yasak"]),
+            "WebIzin": ",".join(b["web"]["izin"]),
+            "WebYasak": ",".join(b["ortak_yasak"] + b["web"]["ek_yasak"]),
+        }
+        for ad, deger in beklenen.items():
+            with self.subTest(liste=ad):
+                self.assertEqual(self.l[ad], deger)
+
+    def test_bolmeler_json_ogeleri_bosluksuz_ve_yazma_guvenli(self):
+        b = self.bolmeler()
+        tum = b["ortak_yasak"] + b["posta"]["izin"] + b["posta"]["ek_yasak"] + b["web"]["izin"] + b["web"]["ek_yasak"]
+        for o in tum:
+            self.assertNotRegex(o, r"\s", o)
+            self.assertNotIn(",", o)
+        for bolme in ("posta", "web"):
+            izin = b[bolme]["izin"]
+            self.assertNotIn("Write", izin)
+            self.assertNotIn("Edit", izin)
+            self.assertFalse([o for o in izin if o.startswith("Write(")])
+            self.assertFalse([o for o in izin if o.startswith("Bash") or o.startswith("PowerShell")])
+        self.assertIn("Edit(./veri/ajan/posta/**)", b["posta"]["izin"])
+        self.assertIn("Edit(./veri/ajan/web/**)", b["web"]["izin"])
+        for arac in ("WebSearch", "WebFetch"):
+            self.assertNotIn(arac, b["posta"]["izin"])
+            self.assertIn(arac, b["posta"]["ek_yasak"])
+
+    def test_dinleyici_izinleri_sabah_izinlerinin_icinde(self):
+        import telegram_dinleyici as td
+        _, web_izin, web_yasak = td.web_izinleri()
+        _, posta_izin, posta_yasak = td.posta_izinleri()
+        self.assertTrue(set(web_izin.split(",")) <= set(self.ogeler("WebIzin")))
+        self.assertTrue(set(posta_izin.split(",")) <= set(self.ogeler("PostaIzin")))
+        # dinleyici yasağı, sabah yasağının yerini tutar (hiçbir sabah yasağı eksilmemeli)
+        self.assertTrue(set(self.ogeler("WebYasak")) <= set(web_yasak.split(",")))
+        self.assertTrue(set(self.ogeler("PostaYasak")) <= set(posta_yasak.split(",")))
 
 
 if __name__ == "__main__":

@@ -12,3 +12,7 @@
 
 # Test planı (2026-10-13)
 - talimat_sinifi, mail_cek/posta_hazirla talimat alanı, telegram U+2063 bölme, brifing (söz/rutin/takvim_bugun mock/mail_bolumu/refleks), butunluk (geçici KOK), sabah_rutini statik.
+
+# Test planı (2026-10-13 akşam)
+- telegram_kapi (özet/kimlik/oturum/kilit), telegram_dinleyici (niyet_coz, mesaj_isle, izinler, claude_calistir stdin, aktiflik), telegram_bot (topla/gorev_tarihi),
+  butunluk (depo, HARIC), brifing gundem_numarala, olay_kancasi, ofis Kopru (Popen mock), bolmeler.json <-> sabah_rutini.ps1 eşitliği.

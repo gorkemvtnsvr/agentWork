@@ -55,9 +55,9 @@ def parola_dogru(parola: str, kayit: str | None = None) -> bool:
         if tur != "scrypt":
             return False
         hesap = _ozet(parola, bytes.fromhex(tuz), int(n), int(r), int(p))
+        return hmac.compare_digest(hesap, bytes.fromhex(beklenen))
     except (ValueError, MemoryError):
         return False
-    return hmac.compare_digest(hesap, bytes.fromhex(beklenen))
 
 
 def parola_kurulu() -> bool:

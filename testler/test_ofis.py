@@ -1,0 +1,194 @@
+"""ofis/ofis.py Kopru: olay okuma (yol enjeksiyonu, ofset) ve Telegram hattı açma/kapama.
+
+pywebview yoksa sahte modülle yüklenir (pencere hiç açılmaz). Popen, aktiflik_yaz ve veri/ dosyaları mock/geçici.
+"""
+import importlib.util
+import json
+import sys
+import time
+import unittest
+from datetime import date
+from unittest import mock
+
+import yardimci
+
+OFIS_YOLU = yardimci.KOK / "ofis" / "ofis.py"
+
+
+def ofis_yukle():
+    with mock.patch.dict(sys.modules, {"webview": sys.modules.get("webview") or mock.MagicMock()}):
+        spec = importlib.util.spec_from_file_location("ofis_modulu", OFIS_YOLU)
+        modul = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modul)
+    return modul
+
+
+ofis = ofis_yukle()
+
+
+class OlaylarTest(yardimci.GeciciVeriTest):
+    def setUp(self):
+        super().setUp()
+        y = mock.patch.object(ofis, "OLAYLAR", self.veri)
+        y.start()
+        self.addCleanup(y.stop)
+        self.bugun = date.today().isoformat()
+        self.kopru = ofis.Kopru()
+
+    def yaz(self, satirlar, ad=None):
+        (self.veri / f"{ad or self.bugun}.jsonl").write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+
+    @staticmethod
+    def olay(i):
+        return json.dumps({"zaman": f"2026-10-13T10:00:0{i}", "ajan": f"a{i}", "olay": "basladi", "ayrinti": ""})
+
+    def test_dosya_yoksa_bos(self):
+        self.assertEqual(self.kopru.olaylar(), {"tarih": self.bugun, "ofset": 0, "olaylar": []})
+
+    def test_ofset_artimli_okuma(self):
+        self.yaz([self.olay(1), self.olay(2), self.olay(3)])
+        ilk = self.kopru.olaylar(self.bugun, 0)
+        self.assertEqual(ilk["ofset"], 3)
+        self.assertEqual([o["ajan"] for o in ilk["olaylar"]], ["a1", "a2", "a3"])
+        ikinci = self.kopru.olaylar(self.bugun, 2)
+        self.assertEqual([o["ajan"] for o in ikinci["olaylar"]], ["a3"])
+        self.assertEqual(self.kopru.olaylar(self.bugun, 3)["olaylar"], [])
+
+    def test_yol_enjeksiyonu_yok_sayilir(self):
+        self.yaz([self.olay(1), self.olay(2)])
+        for kotu in ("../disari", "..\\..\\x", "/etc/passwd", "C:\\Windows\\win.ini", self.bugun + "/../../x",
+                     "2020-01-01", "", None, 5, ["x"], {"a": 1}):
+            with self.subTest(tarih=kotu):
+                sonuc = self.kopru.olaylar(kotu, 1)
+                self.assertEqual(sonuc["tarih"], self.bugun)
+                self.assertEqual(sonuc["ofset"], 2)
+                self.assertEqual([o["ajan"] for o in sonuc["olaylar"]], ["a1", "a2"])   # ofset de sıfırlandı
+
+    def test_baska_gunun_dosyasi_okunmaz(self):
+        self.yaz([self.olay(7)], ad="2020-01-01")
+        sonuc = self.kopru.olaylar("2020-01-01", 0)
+        self.assertEqual(sonuc["olaylar"], [])
+        self.assertEqual(sonuc["tarih"], self.bugun)
+
+    def test_sayi_olmayan_ofset_sifir(self):
+        self.yaz([self.olay(1), self.olay(2)])
+        for kotu in ("abc", "", None, [], {}, "1.5x", object()):
+            with self.subTest(ofset=kotu):
+                sonuc = self.kopru.olaylar(self.bugun, kotu)
+                self.assertEqual([o["ajan"] for o in sonuc["olaylar"]], ["a1", "a2"])
+
+    def test_sinir_disi_ofset(self):
+        self.yaz([self.olay(1), self.olay(2)])
+        self.assertEqual(len(self.kopru.olaylar(self.bugun, -5)["olaylar"]), 2)
+        self.assertEqual(self.kopru.olaylar(self.bugun, 999)["olaylar"], [])
+        self.assertEqual(self.kopru.olaylar(self.bugun, 999)["ofset"], 2)
+        self.assertEqual(len(self.kopru.olaylar(self.bugun, "0")["olaylar"]), 2)   # sayısal dizgi kabul
+        self.assertEqual(len(self.kopru.olaylar(self.bugun, 1.9)["olaylar"]), 1)
+
+    def test_bozuk_satir_atlanir_ve_alanlar_suzulur(self):
+        uzun = "u" * 500
+        self.yaz(["{bozuk", json.dumps({"zaman": "t", "ajan": uzun, "olay": "bitti", "ayrinti": "", "gizli": "SIZINTI",
+                                        "mail": "SIZINTI"}), self.olay(2)])
+        sonuc = self.kopru.olaylar(self.bugun, 0)
+        self.assertEqual(sonuc["ofset"], 3)              # bozuk satır da sayılır; ofset kayması olmaz
+        self.assertEqual(len(sonuc["olaylar"]), 2)
+        ilk = sonuc["olaylar"][0]
+        self.assertEqual(sorted(ilk), ["ajan", "ayrinti", "olay", "zaman"])
+        self.assertEqual(len(ilk["ajan"]), 80)
+        self.assertNotIn("SIZINTI", json.dumps(sonuc))
+
+    def test_sozluk_olmayan_json_satirlari_cokertmez(self):
+        # HATA ofis.py olaylar(): satır geçerli JSON ama sözlük değilse (5, [], null) o.get AttributeError verir
+        self.yaz(["5", "[]", "null", '"metin"', self.olay(1)])
+        sonuc = self.kopru.olaylar(self.bugun, 0)
+        self.assertEqual([o["ajan"] for o in sonuc["olaylar"]], ["a1"])
+
+
+class TelegramHattiTest(unittest.TestCase):
+    def setUp(self):
+        self.yaz = mock.Mock()
+        self.popen = mock.Mock()
+        yamalar = [
+            mock.patch.object(ofis, "aktiflik_yaz", self.yaz),
+            mock.patch.object(ofis, "aktiflik_bitisi", return_value=0.0),
+            mock.patch.object(ofis, "dinleyici_aktif", return_value=False),
+            mock.patch.object(ofis.subprocess, "Popen", self.popen),
+        ]
+        for y in yamalar:
+            y.start()
+            self.addCleanup(y.stop)
+        self.kopru = ofis.Kopru()
+
+    def test_gecersiz_sure_reddedilir(self):
+        for kotu in ("999", "", " 30", "30 ", "0", "-30", "30; calc", "../x", "GUN", None, 30, 1.5, True):
+            with self.subTest(sure=kotu):
+                self.assertEqual(self.kopru.telegram_ac(kotu), {"hata": "geçersiz süre"})
+        self.yaz.assert_not_called()
+        self.popen.assert_not_called()
+
+    def test_gecersiz_tur_yan_etkisiz(self):
+        # JS'den liste/sözlük gelirse sözlük anahtarı olamaz: reddedilmeli, yan etki olmamalı
+        for kotu in (["30"], {"30": 1}):
+            with self.subTest(sure=kotu):
+                try:
+                    sonuc = self.kopru.telegram_ac(kotu)
+                    self.assertEqual(sonuc, {"hata": "geçersiz süre"})
+                except TypeError:
+                    pass
+        self.yaz.assert_not_called()
+        self.popen.assert_not_called()
+
+    def test_gecerli_sureler(self):
+        self.assertEqual(set(ofis.SURELER), {"30", "60", "120", "240", "480", "gun"})
+        for anahtar, saniye in ofis.SURELER.items():
+            if saniye is None:
+                continue
+            with self.subTest(sure=anahtar):
+                self.yaz.reset_mock()
+                once = time.time()
+                self.kopru.telegram_ac(anahtar)
+                bitis = self.yaz.call_args.args[0]
+                self.assertTrue(once + saniye - 1 <= bitis <= time.time() + saniye + 1)
+
+    def test_gun_secenegi_gun_sonu(self):
+        with mock.patch.object(ofis, "_gun_sonu", return_value=1234.5):
+            self.kopru.telegram_ac("gun")
+        self.yaz.assert_called_once_with(1234.5)
+
+    def test_dinleyici_guvenli_baslatilir(self):
+        self.kopru.telegram_ac("60")
+        self.popen.assert_called_once()
+        komut = self.popen.call_args.args[0]
+        self.assertIsInstance(komut, list)
+        self.assertTrue(komut[1].endswith("telegram_dinleyici.py"))
+        self.assertEqual(komut[2:], ["--kayit"])
+        self.assertEqual(self.popen.call_args.kwargs["cwd"], ofis.PROJE)
+        self.assertNotIn("shell", self.popen.call_args.kwargs)
+        self.assertEqual(self.popen.call_args.kwargs["stdin"], ofis.subprocess.DEVNULL)
+
+    def test_dondurulen_durum(self):
+        with mock.patch.object(ofis, "aktiflik_bitisi", return_value=time.time() + 3600), \
+                mock.patch.object(ofis, "dinleyici_aktif", return_value=True):
+            durum = self.kopru.telegram_ac("60")
+        self.assertTrue(durum["acik"])
+        self.assertTrue(durum["baslatiliyor"])
+        self.assertIn(durum["kalan_dk"], (58, 59, 60))
+        self.assertRegex(durum["bitis"], r"^\d\d:\d\d$")
+
+    def test_kapat_bitisi_simdiye_ceker_ve_surec_baslatmaz(self):
+        once = time.time()
+        self.kopru.telegram_kapat()
+        self.assertTrue(once - 1 <= self.yaz.call_args.args[0] <= time.time() + 1)
+        self.popen.assert_not_called()
+
+    def test_durum_kapaliyken(self):
+        self.assertEqual(self.kopru.telegram_durum(), {"acik": False, "baslatiliyor": False, "bitis": "", "kalan_dk": 0})
+
+    def test_gercek_aktiflik_dosyasina_dokunulmadi(self):
+        self.kopru.telegram_ac("30")
+        self.kopru.telegram_kapat()
+        self.assertEqual(self.yaz.call_count, 2)     # tüm yazmalar mock'a gitti
+
+
+if __name__ == "__main__":
+    unittest.main()

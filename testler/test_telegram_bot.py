@@ -1,4 +1,6 @@
+import time
 import unittest
+from datetime import datetime
 from unittest import mock
 
 import yardimci
@@ -194,6 +196,124 @@ class ToplaTest(yardimci.GeciciVeriTest):
 
     def test_mesajsiz_guncelleme(self):
         self._topla([{"update_id": 9, "edited_message": {"chat": {"id": 111}, "text": "x"}}])
+
+
+def guncelleme_t(no, sohbet, metin, tarih):
+    return {"update_id": no, "message": {"chat": {"id": sohbet}, "text": metin, "date": tarih}}
+
+
+class DinleyiciVeAksamTest(yardimci.GeciciVeriTest):
+    """topla: dinleyici aktifken atlar; akşam sorusundan önceki mesaj görev sayılmaz; gorev_tarihi."""
+
+    def _gorev_dosyasi(self, ayar):
+        dosyalar = list((ayar / "gorevler").glob("*.md")) if (ayar / "gorevler").exists() else []
+        return dosyalar[0].read_text(encoding="utf-8") if dosyalar else ""
+
+    def _veri_yaz(self, ad, icerik):
+        yol = self.veri / "telegram" / ad
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        yol.write_text(str(icerik), encoding="utf-8")
+
+    def _topla_api(self, guncellemeler):
+        ayar = self.veri / "ayarlar"
+        gonderilen = []
+        with mock.patch.dict("os.environ", ORTAM),                 mock.patch.object(tb, "VERI", self.veri), mock.patch.object(tb, "AYARLAR", ayar),                 mock.patch.object(tb, "_api", return_value=guncellemeler) as api,                 mock.patch.object(tb, "gonder", side_effect=gonderilen.append),                 mock.patch.object(tb.subprocess, "run"), mock.patch("builtins.print"):
+            kod = tb.topla()
+        return ayar, api, kod
+
+    # --- dinleyici nabzı
+    def test_dinleyici_aktifken_topla_atlar(self):
+        self._veri_yaz("dinleyici.nabiz", time.time())
+        ayar, api, kod = self._topla_api([guncelleme(1, 111, "Görev")])
+        self.assertEqual(kod, 0)
+        api.assert_not_called()                 # getUpdates yok: 409 çakışması olmaz
+        self.assertFalse((self.veri / "telegram_ofset.txt").exists())
+        self.assertEqual(self._gorev_dosyasi(ayar), "")
+
+    def test_eski_veya_bozuk_nabiz_aktif_sayilmaz(self):
+        with mock.patch.object(tb, "VERI", self.veri):
+            self.assertFalse(tb.dinleyici_aktif())                      # dosya yok
+            self._veri_yaz("dinleyici.nabiz", time.time() - tb.NABIZ_SINIRI - 1)
+            self.assertFalse(tb.dinleyici_aktif())
+            self._veri_yaz("dinleyici.nabiz", "bozuk")
+            self.assertFalse(tb.dinleyici_aktif())
+            self._veri_yaz("dinleyici.nabiz", time.time() - 10)
+            self.assertTrue(tb.dinleyici_aktif())
+        self._veri_yaz("dinleyici.nabiz", "bozuk")
+        ayar, api, _ = self._topla_api([guncelleme(1, 111, "Görev")])
+        api.assert_called_once()
+        self.assertIn("Görev", self._gorev_dosyasi(ayar))
+
+    # --- akşam sorusu zamanı
+    def test_soruden_onceki_mesaj_gorev_degil(self):
+        soru = time.time() - 600
+        self._veri_yaz("aksam_sorusu.txt", soru)
+        ayar, _, _ = self._topla_api([guncelleme_t(1, 111, "Gün içi sohbet", soru - 50),
+                                      guncelleme_t(2, 111, "Gerçek görev", soru + 50),
+                                      guncelleme_t(3, 111, "Tam sınır", soru)])
+        metin = self._gorev_dosyasi(ayar)
+        self.assertNotIn("Gün içi sohbet", metin)
+        self.assertIn("- [ ] Gerçek görev", metin)
+        self.assertIn("- [ ] Tam sınır", metin)
+
+    def test_hedef_dosya_sorunun_ertesi_gunu(self):
+        soru = time.time() - 600
+        self._veri_yaz("aksam_sorusu.txt", soru)
+        ayar, _, _ = self._topla_api([guncelleme_t(1, 111, "Görev", soru + 5)])
+        dosya = list((ayar / "gorevler").glob("*.md"))
+        self.assertEqual([d.stem for d in dosya], [tb.gorev_tarihi(soru)])
+
+    def test_soru_yoksa_tarih_filtresi_uygulanmaz(self):
+        ayar, _, _ = self._topla_api([guncelleme_t(1, 111, "Tarihsiz görev", 1)])
+        self.assertIn("Tarihsiz görev", self._gorev_dosyasi(ayar))
+
+    def test_pencere_disi_soru_yok_sayilir(self):
+        with mock.patch.object(tb, "VERI", self.veri):
+            self._veri_yaz("aksam_sorusu.txt", time.time() - tb.AKSAM_PENCERESI - 1)
+            self.assertIsNone(tb.aksam_sorusu_zamani())
+            self._veri_yaz("aksam_sorusu.txt", "bozuk")
+            self.assertIsNone(tb.aksam_sorusu_zamani())
+            self._veri_yaz("aksam_sorusu.txt", time.time() - 60)
+            self.assertIsNotNone(tb.aksam_sorusu_zamani())
+            tb.aksam_sorusunu_kapat()
+            self.assertIsNone(tb.aksam_sorusu_zamani())
+            tb.aksam_sorusunu_kapat()           # ikinci kez hata vermez
+
+    def test_sor_komutu_bayragi_yazar(self):
+        with mock.patch.dict("os.environ", ORTAM), mock.patch.object(tb, "VERI", self.veri),                 mock.patch.object(tb, "gonder") as gonder, mock.patch("sys.argv", ["bot", "sor"]):
+            self.assertEqual(tb.main(), 0)
+        gonder.assert_called_once()
+        with mock.patch.object(tb, "VERI", self.veri):
+            self.assertLess(time.time() - tb.aksam_sorusu_zamani(), 5)
+
+
+class GorevTarihiTest(unittest.TestCase):
+    def test_soru_zamani_ertesi_gun(self):
+        t = datetime(2026, 10, 13, 21, 0).timestamp()
+        self.assertEqual(tb.gorev_tarihi(t), "2026-10-14")
+
+    def test_gece_yarisina_yakin_soru(self):
+        self.assertEqual(tb.gorev_tarihi(datetime(2026, 10, 13, 23, 59).timestamp()), "2026-10-14")
+
+    def test_ay_ve_yil_sonu(self):
+        self.assertEqual(tb.gorev_tarihi(datetime(2026, 10, 31, 21, 0).timestamp()), "2026-11-01")
+        self.assertEqual(tb.gorev_tarihi(datetime(2026, 12, 31, 21, 0).timestamp()), "2027-01-01")
+
+    def test_soru_yoksa_ogleden_once_bugun_sonra_yarin(self):
+        class Sahte(datetime):
+            simdi = None
+
+            @classmethod
+            def now(cls, tz=None):
+                return cls.simdi
+
+        with mock.patch.object(tb, "datetime", Sahte):
+            for saat, dakika, beklenen in ((0, 5, "2026-10-13"), (11, 59, "2026-10-13"), (12, 0, "2026-10-14"),
+                                           (21, 0, "2026-10-14")):
+                with self.subTest(saat=saat, dakika=dakika):
+                    Sahte.simdi = datetime(2026, 10, 13, saat, dakika)
+                    self.assertEqual(tb.gorev_tarihi(), beklenen)
+                    self.assertEqual(tb.gorev_tarihi(None), beklenen)
 
 
 if __name__ == "__main__":
