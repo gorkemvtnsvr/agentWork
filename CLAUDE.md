@@ -77,19 +77,19 @@ Kodla çözülebilen işe model harcama. Girdi boşsa ajanı çağırma.
 | tasarruf-denetcisi | sonnet / low | oturum sonu, kullanım verisi varsa |
 | test-muhendisi | sonnet / high | ara ara: oturum sonunda, kod değiştiyse; çalışırken paralel çalışmaz |
 | kalite-kontrolcu | opus / medium | commit öncesi; Pazar ekip değerlendirmesi |
+| arayuz-tasarimcisi | opus / high | Ajan Ofisi ve arayüz işleri; gerekirse işin tamamı; her iş sonunda ders/not |
+| ogretmen | opus / medium | yeni ajan eklenirken: `ayarlar/ajan_egitimi.md` ile eğitir, sınavdan geçirir |
 
-- Ajan çıktısını dosyaya yazar, şefe en fazla 10 satır döner.
-- Not dosyası: `notlar/ajanlar/<ajan>.md`.
+- Ajan çıktısını dosyaya yazar, şefe en fazla 10 satır döner; not dosyası `notlar/ajanlar/<ajan>.md`.
 - **Kod değişikliği akışı:** şef yazar → kalite-kontrolcu ONAY → commit. Şef kendi testini yapmaz.
 
 ## Dizin
 ```
-ayarlar/       hesaplar.yaml, kaynaklar.yaml, gunluk_gorevler.md, gorevler/<tarih>.md
+ayarlar/       hesaplar.yaml, kaynaklar.yaml, gunluk_gorevler.md, gorevler/<tarih>.md, ajan_egitimi.md
 betikler/      0-token katman (.py) + sabah_rutini.ps1, aksam_rutini.ps1
 istemler/      posta.md (web yok), arastirma.md (mail yok), haftalik.md
 testler/       test-muhendisi'nin birim testleri
-notlar/        ajanlar/, test-raporlari/, kalite-raporlari/
-dersler/       DERSLER.md
+notlar/        ajanlar/, egitim/, test-raporlari/, kalite-raporlari/ · dersler/DERSLER.md
 veri/          kod verisi (posta/haber/etkinlik) + veri/ajan/ ajan çıktıları (gitignore)
 ```
 Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `Mailler/`, `Araştırma/`, `Dersler/`, `Tasarruf/`.

@@ -10,3 +10,4 @@
 - 2026-10-13 doğrulama: 7 üretim hatası düzeltildi, expectedFailure kaldırıldı; 338 test, 337 geçti, 0 kaldı, 1 atlandı.
 
 - 2026-10-13 akşam turu: Telegram kapısı/dinleyici/ofis/olay_kancasi/butunluk/gundem_numarala/bolmeler eşitliği; 143 yeni test, paket 483 test, 480 geçti, 2 kaldı, 1 atlandı. Üretim hatası 2 (düşük): telegram_kapi.py:60 non-hex özet ValueError, ofis.py:55 sözlük olmayan JSON satırı AttributeError. Rapor: 2026-10-13-oturum-sonu.md (ikinci bölüm)
+- 2026-10-13 ofis egitim turu: Kopru.egitim (15 test) ve nesneleri_hazirla (5 test, geçici KOK + sentetik görsel) eklendi; testler/test_ofis.py 38/38 geçti, üretim hatası yok. Not: egitim() klasör adı *.md ise de ad döner (düşük, pratikte önemsiz).

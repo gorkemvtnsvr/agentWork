@@ -24,7 +24,8 @@ HEDEF_BOY = 112        # uygulamadaki kare yüksekliği (px)
 EN_FAZLA_KARE = 6
 KOYU = 70              # dış çizgi parlaklık eşiği
 # Elle elenen bozuk kareler (bulunma sırasına göre): aksesuarı silinmiş ya da modelin bozduğu kareler
-DISLA = {"arastirma-izci": (2,), "tasarruf-denetcisi": (2,)}
+# ogretmen: ilk satır çubuksuz/kitapsız, 5. kare sırttan görünüm; caylak: 3. ve 7. kare sırttan görünüm
+DISLA = {"arastirma-izci": (2,), "tasarruf-denetcisi": (2,), "ogretmen": (0, 1, 5), "caylak": (3, 7)}
 
 
 def karakter_maskesi(g: Image.Image) -> list[list[bool]]:
@@ -148,9 +149,38 @@ def arka_plani_hazirla() -> None:
     ham.resize((1600, 900), Image.LANCZOS).save(KOK / "arayuz" / "arka_plan.png", optimize=True)
 
 
+NESNE_GENISLIK = {"egitim_kosesi": 250}  # sahnedeki genişlik (px)
+
+
+def nesneleri_hazirla() -> None:
+    """varliklar/nesne/*.png: karakterle aynı dış çizgi maskesi; büyük parçaların birleşimi tek nesne olur."""
+    klasor = KOK / "arayuz" / "nesne"
+    klasor.mkdir(parents=True, exist_ok=True)
+    for yol in sorted((KOK / "varliklar" / "nesne").glob("*.png")):
+        asil = Image.open(yol).convert("RGB")
+        kucuk = asil.resize((CALISMA, CALISMA), Image.BOX)
+        maske = karakter_maskesi(kucuk)
+        kutular = bilesenler(maske)
+        en_buyuk = max(k[4] for k in kutular)
+        parcalar = [k for k in kutular if k[4] > en_buyuk * 0.05]
+        tam = Image.new("L", kucuk.size)
+        tam.putdata([255 if v else 0 for satir in maske for v in satir])
+        izin = Image.new("L", kucuk.size)
+        for x0, y0, x1, y1, _ in parcalar:
+            izin.paste(tam.crop((x0, y0, x1 + 1, y1 + 1)), (x0, y0))
+        nesne = asil.convert("RGBA")
+        nesne.putalpha(izin.resize(asil.size, Image.NEAREST))
+        nesne = mor_temizle(nesne)
+        nesne = nesne.crop(nesne.getbbox())
+        en = NESNE_GENISLIK.get(yol.stem, 200)
+        nesne.resize((en, int(nesne.height * en / nesne.width)), Image.LANCZOS).save(klasor / yol.name)
+        print(f"nesne: {yol.stem}")
+
+
 def main() -> int:
     ikonlari_hazirla()
     arka_plani_hazirla()
+    nesneleri_hazirla()
     liste = {}
     for yol in sorted(HAM.glob("*.png")):
         ajan = yol.stem

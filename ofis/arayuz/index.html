@@ -9,20 +9,33 @@
 <body>
 <main class="duzen">
   <section class="sahne-kutu">
-    <canvas id="sahne" width="1600" height="900" aria-label="Ajan ofisi sahnesi"></canvas>
+    <div class="sahne-cerceve">
+      <canvas id="sahne" width="1600" height="900" role="img" aria-label="Ajan ofisi sahnesi"></canvas>
+      <div id="ipucu" class="ipucu" hidden></div>
+    </div>
   </section>
   <aside class="panel">
-    <header>
+    <header class="baslik">
       <h1>Ajan Ofisi</h1>
-      <p id="baglanti" class="baglanti">bağlanıyor...</p>
+      <p class="saat" id="saat">--:--</p>
+      <p id="baglanti" class="baglanti">Bağlanıyor…</p>
+      <label class="ofis-sec">Ofis
+        <select id="sahne-sec">
+          <option value="gokdelen">Gökdelen çatısı</option>
+          <option value="atolye">Hologram atölyesi</option>
+          <option value="klasik">Klasik ofis</option>
+        </select>
+      </label>
     </header>
-    <div class="dugmeler">
-      <button id="oynat" type="button">Bugünü oynat</button>
-      <button id="canli" type="button" class="secili">Canlı</button>
-    </div>
-    <h2>Telegram hattı</h2>
-    <div class="telegram">
-      <p id="tg-durum" class="tg-durum">kapalı</p>
+
+    <section class="kutu simdi" aria-live="polite">
+      <h2>Şu an</h2>
+      <ul id="simdi" class="simdi-liste"></ul>
+    </section>
+
+    <section class="kutu telegram">
+      <h2>Telegram hattı</h2>
+      <p id="tg-durum" class="tg-durum">Kapalı</p>
       <div class="tg-satir">
         <label class="gizli" for="tg-sure">Aktiflik süresi</label>
         <select id="tg-sure">
@@ -36,11 +49,23 @@
         <button id="tg-ac" type="button" class="yesil">Aktif et</button>
       </div>
       <button id="tg-kapat" type="button" class="tg-kapat" hidden>Hattı kapat</button>
-    </div>
-    <h2>Ekip</h2>
-    <ul id="ekip" class="ekip"></ul>
-    <h2>Olaylar</h2>
-    <ol id="gunluk" class="gunluk"></ol>
+    </section>
+
+    <section class="kutu">
+      <h2>Ekip</h2>
+      <ul id="ekip" class="ekip"></ul>
+    </section>
+
+    <section class="kutu olaylar">
+      <div class="olaylar-ust">
+        <h2>Bugün</h2>
+        <div class="dugmeler" role="group" aria-label="Görünüm">
+          <button id="canli" type="button" class="secili">Canlı</button>
+          <button id="oynat" type="button">Baştan oynat</button>
+        </div>
+      </div>
+      <ol id="gunluk" class="gunluk"></ol>
+    </section>
   </aside>
 </main>
 <script src="ofis.js"></script>

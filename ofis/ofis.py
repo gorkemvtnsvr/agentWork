@@ -4,12 +4,13 @@
   ofis/arayuz/index.html?demo=1  → tarayıcıda örnek olaylarla (geliştirme)
 
 Uygulama olay günlüğünü yalnızca OKUR: kim/ne yaptı bilgisini taşır, mail/web/mesaj içeriği taşımaz.
-Arayüze açılan köprü: bugünün olayları + Telegram hattını süreli açma/kapama. Dosya yolu dışarıdan alınmaz;
+Arayüze açılan köprü: bugünün olayları + son eğitim kaydının adı + Telegram hattını süreli açma/kapama. Dosya yolu dışarıdan alınmaz;
 süre yalnızca SURELER listesinden seçilir.
 """
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import time
@@ -26,6 +27,8 @@ from telegram_bot import dinleyici_aktif  # noqa: E402
 from telegram_dinleyici import aktiflik_bitisi, aktiflik_yaz  # noqa: E402
 
 OLAYLAR = PROJE / "veri" / "olaylar"
+EGITIM = PROJE / "notlar" / "egitim"   # öğretmenin eğitim kayıtları (<öğrenci>.md)
+EGITIM_TAZELIK = 6 * 3600
 SURELER = {"30": 30 * 60, "60": 3600, "120": 2 * 3600, "240": 4 * 3600, "480": 8 * 3600, "gun": None}
 
 
@@ -56,6 +59,19 @@ class Kopru:
                 continue
             yeni.append({k: str(o.get(k, ""))[:80] for k in ("zaman", "ajan", "olay", "ayrinti")})
         return {"tarih": tarih, "ofset": len(satirlar), "olaylar": yeni}
+
+    def egitim(self) -> dict:
+        """Eğitim sahnesi için en son eğitim kaydının yalnızca ADI (öğrenci ajan). İçerik okunmaz."""
+        try:
+            kayitlar = [(k.stat().st_mtime, k) for k in EGITIM.glob("*.md")] if EGITIM.is_dir() else []
+        except OSError:
+            kayitlar = []
+        if not kayitlar:
+            return {"ogrenci": ""}
+        zaman, son = max(kayitlar)
+        if time.time() - zaman > EGITIM_TAZELIK:
+            return {"ogrenci": ""}
+        return {"ogrenci": re.sub(r"[^a-z0-9\-]", "", son.stem.lower())[:40]}
 
     def telegram_durum(self) -> dict:
         bitis = aktiflik_bitisi()

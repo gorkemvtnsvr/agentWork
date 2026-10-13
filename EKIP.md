@@ -11,6 +11,8 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
   POSTA BİRİMİ   ARAŞTIRMA BİRİMİ   MALİ KONTROL    MÜHENDİSLİK / KALİTE
   posta-eleyici   arastirma-izci    tasarruf-       test-muhendisi
   posta-analist   sosyal-izci       denetcisi       kalite-kontrolcu
+                                                    arayuz-tasarimcisi
+                                                    ogretmen
 ```
 
 ## Kadro
@@ -24,6 +26,8 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | tasarruf-denetcisi | Sonnet · low | Hazır özeti yorumlar; ağır iş kodda yapılır | Read, Write |
 | test-muhendisi | Sonnet · high | Test yazımı kapsamlı düşünmek ister | Read, Write, Edit, Glob, Grep, Bash, PowerShell |
 | kalite-kontrolcu | Opus · medium | Güvenlik ve anayasa denetimi en yüksek dikkati ister | Read, Glob, Grep, Bash (salt-okuma) |
+| arayuz-tasarimcisi | Opus · high | Tasarım ve animasyon kalitesi Görkem'in doğrudan gördüğü şey (Görkem 2026-10-13) | Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill (Higgsfield yok) |
+| ogretmen | Opus · medium | Ajan tanımı güvenlik sınırıdır; iş nadir (Görkem 2026-10-13) | Read, Write, Edit, Glob, Grep |
 
 ## Çalışma saatleri
 | Saat | Kim çalışır | Koşul |
@@ -98,10 +102,25 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 6. **Profil:** sohbet ajanı öğrendiklerini `veri/ajan/web/profil_onerileri.md` dosyasına ekler; şef Görkem'in onayıyla
    `ayarlar/gorkem_profil.md` dosyasına işler. Ajan hareketleri `veri/olaylar/<tarih>.jsonl` (içerik yok).
 
+### Yeni ajan ekleme
+1. Şef ihtiyacı Görkem'e önerir; Görkem onaylar.
+2. `ogretmen` yeni ajanı `ayarlar/ajan_egitimi.md`'ye göre eğitir: tanım (`.claude/agents/<ad>.md`), model/efor/araç
+   gerekçeleri, beş senaryolu sınav, eğitim kaydı (`notlar/egitim/<ad>.md`).
+3. Şef kaydı okur; EKIP.md / CLAUDE.md satırlarını, gerekiyorsa `bolmeler.json`'u ve ofis avatarını (Higgsfield, onayla) ekler.
+4. kalite-kontrolcu ONAY → commit. Yeni tanım bir sonraki Claude Code oturumunda çağrılabilir olur.
+
 ### Ajan Ofisi (masaüstü uygulaması, `ofis/`)
 - `ofis/ofis.py` (pywebview) `veri/olaylar/<bugün>.jsonl` dosyasını 1,5 sn'de bir okur, ajanları piksel-art ofiste canlandırır.
   Masaüstündeki "Ajan Ofisi" kısayoluyla açılır. Köprü: bugünün olay listesi (salt okuma) + Telegram hattını
   sabit süre listesinden seçerek açma/kapama. Dosya yolu ya da serbest değer dışarıdan alınmaz.
+- Sahneler değişebilir (panelde "Ofis" seçimi): Gökdelen çatısı (varsayılan), Hologram atölyesi, Klasik ofis. Her sahne
+  `ofis.js` → `SAHNELER` içinde kendi görselini, masa konumlarını, kapı ve Telegram lambası yerini taşır.
+- "Şu an" kutusu kimin ne zamandır çalıştığını gösterir; mantıksal durum olay gelir gelmez değişir, animasyon yalnızca süs.
+  60 dk'dır bitişi gelmeyen ajan "ses yok" görünür. Arayüz işlerinin sahibi `arayuz-tasarimcisi`dir.
+- **Eğitim sahnesi:** öğretmen çalışırken öğrencisi tahtanın (atölyede hologram ekranın) önünde not alır; öğrenci adı
+  köprünün `egitim()` işleviyle `notlar/egitim/` içindeki en yeni kaydın yalnızca **adından** okunur (içerik okunmaz).
+  Yeni ajan "çaylak" kostümüyle kapıdan girer, mezun olunca Şef'e uğrayıp çıkar; var olan ajan masasından gelir.
+- İşe özgü bitiş sesleri (YEŞİL!, ONAY!, BULDUM!...). Pencere gizliyken yarıda kalan yürüyüşleri bekçi tamamlar.
 - Olay kaynakları: Telegram dinleyicisi (`olay_yaz`) ve `.claude/settings.json` kancaları (SubagentStart/Stop →
   `betikler/olay_kancasi.py`); sabah rutinindeki alt ajanlar da görünür.
 - Görseller **Higgsfield** üretimidir (Görkem'in tercihi; Claude görsel çizmez). Ham çıktılar `ofis/varliklar/` (gitignore),

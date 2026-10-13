@@ -1,0 +1,83 @@
+# arayuz-tasarimcisi çalışma notları
+<!-- Biçim: YYYY-AA-GG | ne yapıldı | ders/not -->
+
+## 2026-10-13 | Ajan Ofisi canlılık turu (şef yazdı, tasarımcı eleştirip düzeltti)
+
+### Görkem'in istedikleri
+- "Uygulamayla daha çok uğraşalım, fontlar ve animasyonlar gelişsin, sistem daha canlı olsun."
+- "Ajanlar çalışırken onları uygulamada canlı göreyim." (asıl ölçüt: açılınca kim çalışıyor, hemen görünmeli)
+- "Arka planı daha yaratıcı yap."
+- Bu ajan her çalışmadan ders ve not çıkarsın.
+
+### Şefin yaptıkları (commit edilmedi)
+- `ofis.js`, `stil.css`, `index.html` baştan: Bangers + Pixelify Sans (yerel, OFL), çizgi roman kimliği, Şef'ten çalışan
+  ajana ağ ipi ve üzerinde akan veri, THWIP!/TAMAM!/HATA! patlamaları, ajan üstünde geçen süre, işe özgü kıvılcımlar,
+  masa ışığı, boşta gezinme, toz zerreleri, sarsıntı/flaş, fareyle ajan kartı, "Şu an" kutusu, 4×2 ekip, sahne seçimi.
+- Higgsfield Z Image ile 3 arka plan denendi: `arka_plan_gokdelen.png` (ana sahne, 8 masa), `arka_plan_atolye.png`
+  (hologram, roket, robot kol). Masa konumları gözle eşlendi.
+
+### Ne iyi gitti
+- Mantıksal durum ile animasyonun ayrılması: olay gelince durum hemen değişir, animasyon yalnızca süs. Açılışta
+  "Test Mühendisi çalışıyor 03:06" doğru görünüyor (şef gerçek pywebview penceresinde geçici olay klasörüyle doğruladı).
+- Panel güncellemesi `setInterval`'e taşındı: pencere arka plandayken ve başsız tarayıcıda da "Şu an" doğru.
+- İsim etiketlerinin ayrı geçişte çizilmesi önde duran ajanın arkadakinin adını örtmesini çözdü.
+- Gökdelen sahnesinde 8 ajanın hepsi bir sandalyede/masada; konumlar doğru (ızgaralı kaplamayla kontrol edildi).
+- Çizgi roman kimliği tutarlı: başlık Bangers, gövde Pixelify, sarı = çalışıyor her yerde aynı anlamda.
+
+### Ne hata oldu (ve kök neden)
+- Açılışta çalışan ajan görünmüyordu: pywebview `window.pywebview.api` nesnesini önce boş kurar, işlevleri sonra ekler.
+  `api.olaylar` tanımsızken çağrı hata verdi; sonra tüm günün olayları animasyonlu yığın olarak işlendi, gecikmeli
+  geri çağrılar durumu bozdu. Ders: köprüde `typeof api.x === "function"` olana kadar bekle; ilk yüklemede animasyon yok.
+- Kanca, türü bilinmeyen alt ajan bitişlerini "sef bitti" diye yazıyor. Arayüz `gurultu()` ile süzüyor. Kalıcı çözüm
+  kancada (betikler/, şefin alanı): alt ajan türünü doğru yazsın.
+- Panel rAF döngüsüne bağlıydı → arka planda donuyordu. Ders: veri gösteren DOM asla rAF'a bağlanmaz.
+- Higgsfield: ilk istek sunucu hatasıyla düştü (kredi iade edildi); ücretsiz planda paralel istek 429 verdi, sırayla
+  gönderilince geçti. Ders: Higgsfield isteklerini sırayla gönder.
+
+### Bu turda tasarımcının bulduğu ve düzelttiği kusurlar
+1. Geçen süre rozeti iş ikonunun (ampul) altında kalıyordu: tam "işe başladı" anında süre okunmuyordu ("00:" görünüyordu).
+   Rozet başın sağına, çark onun ucuna alındı (`ofis.js` `ajanCiz`). Ders: aynı anda çizilebilecek rozetlere sabit,
+   çakışmayan yuvalar ver (sol: geçici ikon, orta: taşınan, sağ: süre + çark, üst: balon).
+2. Atölye sahnesinde Şef masanın üstünde duruyordu ve etiketi Posta Eleyici'nin kafasına biniyordu: `[560,560]` →
+   `[628,518]` (hologram masasının önü). Ders: konum eşlemeyi gözle değil, arka plana ızgara + nokta kaplayarak yap
+   (PIL ile 100 px ızgara, scratchpad'de). Atölyede yalnızca 5 sandalye var; 3 ajan ayakta duruyor (kabul edilebilir).
+3. 860 px yükseklikte "Bugün" kutusu ezilip tek yarım satıra iniyordu (panel `overflow: hidden`). Panel artık kayıyor,
+   günlük en az 180 px; "Süreyi değiştir" düğmesi tek satır; ekipte "rapor getiriyor" yerine "teslimde" (kutucuklar kısaldı).
+4. "Şu an" `aria-live` bölgesindeki saniyelik sayaç ekran okuyucuyu her saniye konuşturacaktı: sayaç `aria-hidden`.
+   Tuvale `role="img"` eklendi.
+5. Izgara sütunları `minmax(0, 1fr)` yapıldı (uzun içerik sütunu genişletmesin diye sağlamlaştırma).
+
+### Doğrulama dersleri (başsız Edge)
+- Başsız Edge Windows'ta pencereyi en az ~496 px genişlikte kurar: `--window-size=420,...` görüntüsü 496 px düzenin
+  sol 420 px'ini keser ve sahte "mobil taşma" gösterir. Dar ekranı sınamak için `ofis/arayuz/` altında geçici bir sayfada
+  `<iframe style="width:390px">` ile aç, görüntüyü al, geçici sayfayı hemen sil. 390 px'de taşma yok (doğrulandı).
+- Başsız modda rAF düzensiz: yürüme yarıda, balonlar küçük (giriş ölçeği 0.6'da kalıyor), ağ ipi hiç uzamamış görünebilir.
+  Bunlar başsız görüntüyle doğrulanamaz; gerçek pencerede (`python ofis/ofis.py`) bakılmalı.
+- Yazı tipi denemesi `file://` ile yapılınca yazı yüklenmez (CORS): font dosyasını aynı klasöre kopyala.
+- Pixelify Sans'ta 5 ile S, 2 ile Z, 8 ile B birebir aynı glif (büyük boyutta kontrol edildi). Rakam bağlamında okunuyor
+  ama sayaçlar "00:0S" gibi görünüyor.
+
+### Bekleyen öneriler (uygulanmadı, Görkem/şef onayı gerekir)
+- Sayaç ve saat için ayrık rakamlı ikinci bir OFL piksel yazı (ör. Silkscreen ya da Press Start 2P) yalnızca rakamlar
+  için `unicode-range: U+0030-0039, U+003A` ile; ya da sayaçlarda Bangers. Pixelify gövdede kalır.
+- Dar ekranda (<600 px) sahne etiketleri okunmuyor (~6 px). Öneri: dar ekranda tuval etiketlerini gizle, yalnızca çalışan
+  ajanın etiketini ve süresini büyük çiz; "Şu an" kutusu zaten asıl bilgi kaynağı.
+- Balonlar başka ajanın isim etiketini geçici olarak örtüyor (gökdelende Posta Analist balonu → Tasarruf Denetçisi etiketi).
+  Öneri: balon kutusu bir etiketle kesişirse balonu yukarı it (basit dikdörtgen çakışma kontrolü).
+- Ekip kutucukları `li tabIndex=0` ile düğme gibi davranıyor ama rolü yok; `role="button"` + `aria-pressed` ya da
+  içine gerçek `<button>` konmalı.
+- Atölyede 3 ajan ayakta: Higgsfield'den 8 sandalyeli atölye varyantı istenebilir.
+- Ağ ipinin ve teslim yürüyüşünün gerçek pencerede kısa bir video/gif kaydıyla doğrulanması (başsızda görünmüyor).
+
+### Denenen ve vazgeçilen fikirler
+- Klasik ofis (`arka_plan.png`) ana sahne olmaktan çıktı; seçenek olarak duruyor. Gündüz sahnesi akşam kararıyor.
+- Panelin rAF içinde güncellenmesi (vazgeçildi, yukarıdaki hata).
+
+### Higgsfield'den istenecek görseller (şef iletir; kredi harcar, önce maliyet + Görkem onayı)
+1. **Arayüz Tasarımcısı avatarı** (şu an sahnede yok, yalnızca panelde "misafir"): mevcut sprite'larla aynı stil,
+   istem önerisi: "piksel-art, chibi Spider-Man tarzı kahraman, saydam arka plan, elinde çizim kalemi ve renk paleti,
+   başında bere, izometrik 3/4 görünüm, mevcut ajan sprite'larıyla aynı stil; boşta + 4 kareli çalışma animasyonu".
+2. **Arayüz Tasarımcısı masası**: gökdelen ve atölye arka planına uyan, çizim tableti + iki monitör + renk örnekleri
+   olan bir masa; ya ayrı saydam PNG ya da 9 masalı gökdelen varyantı.
+3. **Atölye için 8 sandalyeli varyant** (yukarıdaki öneri).
+4. İsteğe bağlı: Kâşif / Genel ajan / Planlayıcı misafirleri için tek ortak "misafir" sprite'ı (kapıdan girip çıkan).
