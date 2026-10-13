@@ -1,6 +1,8 @@
 """Telegram dinleyicisi: Görkem'in gün içi mesajlarını doğru ajana yönlendirir.
 
-Bilgisayar açıkken arka planda çalışır (Görev Zamanlayıcı, oturum açılınca). Tek kopya çalışır.
+Görkem Ajan Ofisi'ndeki butonla seçtiği süre kadar açar (veri/telegram/aktiflik.json); süre dolunca kendiliğinden
+kapanır ve Görkem'e haber verir. Konsolsuz (pythonw) çalışır, tek kopya çalışır. Kapalıyken akşam cevaplarını
+sabah rutinindeki `telegram_bot.py topla` toplar.
 
 Akış (her adım KODDA; model yalnızca mesajı yorumlar, hangi ajanın çalışacağına izin listesi karar verir):
   1. Kimlik : telegram_kapi.yetkili_mi → yalnızca Görkem'in hesabı, özel sohbet. Diğerleri sessizce yok sayılır.
@@ -23,6 +25,7 @@ import subprocess
 import sys
 import time
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import requests
 
@@ -32,7 +35,7 @@ from ortak import AYARLAR, KOK, VERI, bugun, olay_yaz
 from telegram_bot import (_api, aksam_sorusu_zamani, aksam_sorusunu_kapat, gonder, gorev_satirlari,
                           gorev_tarihi, gorev_yaz, nabiz_dosyasi, takvim_onayi_mi, takvim_onayla)
 
-UZUN_YOKLAMA = 25          # getUpdates bekleme süresi (sn)
+UZUN_YOKLAMA = 20          # getUpdates bekleme süresi (sn); kapatma isteği en geç bu kadar sonra işlenir
 OTURUM_ZAMAN_ASIMI = 600   # bir ajan oturumunun en uzun süresi (sn)
 NIYETLER = ("sohbet", "posta", "gorev", "durum", "bilinmiyor")
 YARDIM = (
@@ -88,8 +91,11 @@ def claude_calistir(girdi: str, *, model: str, araclar: str, izin: str, yasak: s
     if devam:
         komut += ["--resume", devam]
     try:
+        # Ayrı, görünmez konsol: claude kapanırken konsol grubuna CTRL_C yayıp dinleyiciyi öldürüyordu (0xC000013A).
         sonuc = subprocess.run(komut, input=girdi, capture_output=True, text=True, encoding="utf-8",
-                               cwd=KOK, timeout=OTURUM_ZAMAN_ASIMI)
+                               cwd=KOK, timeout=OTURUM_ZAMAN_ASIMI,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                               | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         return json.loads(sonuc.stdout)
     except subprocess.TimeoutExpired:
         return {"is_error": True, "result": "zaman aşımı"}
@@ -234,21 +240,26 @@ def isle(metin: str, durum: dict) -> None:
             sohbet(metin, durum)
 
 
-def mesaj_isle(mesaj: dict) -> None:
-    """Tek bir Telegram mesajı: kimlik → 0 token işler → kapı → yönlendirme."""
+def mesaj_isle(mesaj: dict, hat_kapaliyken: bool = False) -> bool:
+    """Tek bir Telegram mesajı: kimlik → 0 token işler → kapı → yönlendirme.
+
+    hat_kapaliyken: hat açılmadan önce gelmiş (kuyrukta beklemiş) mesaj. Yalnızca 0-token işler ("ekle N",
+    akşam cevabı) yapılır; gerisi kapıya hiç gitmez (eski bir mesaj şifre sanılıp yanlış sayılmasın). Atlanırsa False.
+    """
     if not kapi.yetkili_mi(mesaj):
-        return  # yabancı: cevap bile verilmez
+        return True  # yabancı: cevap bile verilmez
     metin = (mesaj.get("text") or "").strip()
     if not metin:
-        gonder("Yalnızca metin mesajı işlenir.")
-        return
+        if not hat_kapaliyken:
+            gonder("Yalnızca metin mesajı işlenir.")
+        return True
 
     # 0 token, şifresiz (anayasa md. 9): takvim onayı ve akşam sorusunun cevabı
     if takvim_onayi_mi(metin):
         numaralar = takvim_onayla(metin)
         olay_yaz("sef", "takvim_onayi")
         gonder(f"Onaylanan etkinlikler işlendi: {' '.join(numaralar)}")
-        return
+        return True
     soru = aksam_sorusu_zamani()
     # Şifre bekleniyorsa bu mesaj şifre olabilir: asla görev listesine (düz metin dosyaya) düşmemeli.
     if soru is not None and not metin.startswith("/") and float(mesaj.get("date", 0)) >= soru \
@@ -262,7 +273,9 @@ def mesaj_isle(mesaj: dict) -> None:
             gonder(f"{len(gorevler)} görev {tarih} listesine eklendi.")
         else:
             gonder("Tamam, ek görev yok.")
-        return
+        return True
+    if hat_kapaliyken:
+        return False
 
     durum = kapi.durum_oku()
     simdi = time.time()
@@ -335,14 +348,65 @@ def _tek_kopya():
     return tutamak
 
 
+def aktiflik_dosyasi() -> Path:
+    return VERI / "telegram" / "aktiflik.json"
+
+
+def aktiflik_bitisi() -> float:
+    """Görkem'in Ajan Ofisi'nden seçtiği bitiş zamanı (epoch). Dosya yoksa/bozuksa 0: hat kapalı."""
+    try:
+        return float(json.loads(aktiflik_dosyasi().read_text(encoding="utf-8"))["bitis"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.0
+
+
+def aktiflik_yaz(bitis: float) -> None:
+    aktiflik_dosyasi().parent.mkdir(parents=True, exist_ok=True)
+    aktiflik_dosyasi().write_text(json.dumps({"bitis": bitis}), encoding="utf-8")
+
+
+def _kapat() -> None:
+    """Süre doldu ya da Görkem kapattı: açık şifreli oturum da düşer, bir dahaki açılışta şifre yeniden istenir."""
+    durum = kapi.oturumu_kapat(kapi.durum_oku())
+    kapi.durum_yaz(durum)
+    nabiz_dosyasi().unlink(missing_ok=True)
+    olay_yaz("sef", "dinleyici_kapandi")
+    try:
+        gonder("Telegram hattı kapandı. Ajan Ofisi'nden yeniden açabilirsin.")
+    except requests.RequestException:
+        pass
+    print(f"=== {datetime.now():%H:%M:%S} dinleyici kapandı ===")
+
+
 def dongu() -> None:
     kilit = _tek_kopya()  # noqa: F841 (süreç boyunca açık kalmalı)
+    if aktiflik_bitisi() <= time.time():
+        print("Aktiflik süresi yok; Ajan Ofisi'nden aç.")
+        return
     ofset_dosyasi = VERI / "telegram_ofset.txt"
     ofset = int(ofset_dosyasi.read_text()) if ofset_dosyasi.exists() else 0
     bekleme = 5
+    kapi.durum_yaz(kapi.oturumu_kapat(kapi.durum_oku()))  # önceki açılıştan kalan oturum/şifre isteği düşer
     olay_yaz("sef", "dinleyici_basladi")
+    atlanan = 0
+    try:
+        # Hat kapalıyken kuyrukta biriken mesajlar: yalnızca 0-token işler; gerisi atlanır
+        while kuyruk := _api("getUpdates", offset=ofset, timeout=0, allowed_updates=["message"]):  # ≤100'lük sayfalar
+            for g in kuyruk:
+                ofset = g["update_id"] + 1
+                ofset_dosyasi.write_text(str(ofset))
+                if mesaj_isle(g.get("message") or {}, hat_kapaliyken=True) is False:
+                    atlanan += 1
+        bilgi = f" Hat kapalıyken gelen {atlanan} mesajın işlenmedi; yeniden yazabilirsin." if atlanan else ""
+        gonder(f"Telegram hattı açık, {datetime.fromtimestamp(aktiflik_bitisi()):%H:%M}'e kadar. "
+               f"Yazınca şifre isteyeceğim.{bilgi}")
+    except requests.RequestException:
+        pass  # ağ yoksa döngü zaten bekleyip yeniden dener
     print("Dinleyici çalışıyor.")
     while True:
+        if aktiflik_bitisi() <= time.time():
+            _kapat()
+            return
         nabiz_dosyasi().write_text(str(time.time()))
         try:
             guncellemeler = _api("getUpdates", zaman_asimi=UZUN_YOKLAMA + 15, offset=ofset,
@@ -366,5 +430,20 @@ def dongu() -> None:
                     pass
 
 
+def _kayda_yonlendir() -> None:
+    """pythonw ile (konsolsuz) çalışınca stdout/stderr yoktur: çıktı günlük kayıt dosyasına gider.
+
+    Konsolsuz çalışma bilinçlidir: gizli konsol penceresi, terminal kapanınca CTRL_C sinyaliyle ölüyordu (0xC000013A).
+    """
+    # pythonw'da stdout yoktur; uygulama --kayit verir (NUL'a yönlenmiş stdout Windows'ta isatty()=True döner)
+    if sys.stdout is None or sys.stderr is None or "--kayit" in sys.argv:
+        klasor = VERI / "kayitlar"
+        klasor.mkdir(parents=True, exist_ok=True)
+        kayit = open(klasor / f"{bugun()}-dinleyici.log", "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = kayit
+    print(f"=== {datetime.now():%H:%M:%S} dinleyici başlıyor ===")
+
+
 if __name__ == "__main__":
+    _kayda_yonlendir()
     dongu()

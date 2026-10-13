@@ -20,6 +20,23 @@
       <button id="oynat" type="button">Bugünü oynat</button>
       <button id="canli" type="button" class="secili">Canlı</button>
     </div>
+    <h2>Telegram hattı</h2>
+    <div class="telegram">
+      <p id="tg-durum" class="tg-durum">kapalı</p>
+      <div class="tg-satir">
+        <label class="gizli" for="tg-sure">Aktiflik süresi</label>
+        <select id="tg-sure">
+          <option value="30">30 dakika</option>
+          <option value="60" selected>1 saat</option>
+          <option value="120">2 saat</option>
+          <option value="240">4 saat</option>
+          <option value="480">8 saat</option>
+          <option value="gun">Gün sonuna kadar</option>
+        </select>
+        <button id="tg-ac" type="button" class="yesil">Aktif et</button>
+      </div>
+      <button id="tg-kapat" type="button" class="tg-kapat" hidden>Hattı kapat</button>
+    </div>
     <h2>Ekip</h2>
     <ul id="ekip" class="ekip"></ul>
     <h2>Olaylar</h2>

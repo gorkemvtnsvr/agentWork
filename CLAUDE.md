@@ -95,7 +95,7 @@ veri/          kod verisi (posta/haber/etkinlik) + veri/ajan/ ajan çıktıları
 Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `Mailler/`, `Araştırma/`, `Dersler/`, `Tasarruf/`.
 
 ## Gün içi Telegram (detay: EKIP.md)
-- `telegram_dinleyici.py` oturum açılınca başlar. Kapı: hesap → şifre (`telegram_kapi.py`) → 30 dk oturum.
+- `telegram_dinleyici.py` Ajan Ofisi'ndeki butonla süreli açılır. Kapı: hesap → şifre (`telegram_kapi.py`) → 30 dk oturum.
 - Niyet: `/komut` ya da Haiku. sohbet → web bölmesi, posta → posta bölmesi (salt okuma), gorev → kod.
 - İzin listeleri `ayarlar/bolmeler.json`; profil `ayarlar/gorkem_profil.md` (öneriler onaysız işlenmez).
 

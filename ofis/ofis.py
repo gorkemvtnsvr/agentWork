@@ -3,21 +3,34 @@
   python ofis/ofis.py            → pencere açılır, veri/olaylar/<bugün>.jsonl canlı izlenir
   ofis/arayuz/index.html?demo=1  → tarayıcıda örnek olaylarla (geliştirme)
 
-Uygulama yalnızca OKUR: olay günlüğü kim/ne yaptı bilgisini taşır, mail/web/mesaj içeriği taşımaz.
-Arayüze açılan tek köprü `olaylar()`; dosya yolu dışarıdan alınmaz.
+Uygulama olay günlüğünü yalnızca OKUR: kim/ne yaptı bilgisini taşır, mail/web/mesaj içeriği taşımaz.
+Arayüze açılan köprü: bugünün olayları + Telegram hattını süreli açma/kapama. Dosya yolu dışarıdan alınmaz;
+süre yalnızca SURELER listesinden seçilir.
 """
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
-from datetime import date
+import time
+from datetime import date, datetime
 from pathlib import Path
 
 import webview
 
 KOK = Path(__file__).resolve().parent
-OLAYLAR = KOK.parent / "veri" / "olaylar"
-TARIH_KALIBI = "%Y-%m-%d"
+PROJE = KOK.parent
+sys.path.insert(0, str(PROJE / "betikler"))
+
+from telegram_bot import dinleyici_aktif  # noqa: E402
+from telegram_dinleyici import aktiflik_bitisi, aktiflik_yaz  # noqa: E402
+
+OLAYLAR = PROJE / "veri" / "olaylar"
+SURELER = {"30": 30 * 60, "60": 3600, "120": 2 * 3600, "240": 4 * 3600, "480": 8 * 3600, "gun": None}
+
+
+def _gun_sonu() -> float:
+    return datetime.now().replace(hour=23, minute=59, second=0, microsecond=0).timestamp()
 
 
 class Kopru:
@@ -41,6 +54,31 @@ class Kopru:
                 continue
             yeni.append({k: str(o.get(k, ""))[:80] for k in ("zaman", "ajan", "olay", "ayrinti")})
         return {"tarih": tarih, "ofset": len(satirlar), "olaylar": yeni}
+
+    def telegram_durum(self) -> dict:
+        bitis = aktiflik_bitisi()
+        kalan = max(0, int((bitis - time.time()) / 60))
+        return {"acik": bitis > time.time() and dinleyici_aktif(), "baslatiliyor": bitis > time.time(),
+                "bitis": datetime.fromtimestamp(bitis).strftime("%H:%M") if bitis else "", "kalan_dk": kalan}
+
+    def telegram_ac(self, sure: str) -> dict:
+        if sure not in SURELER:
+            return {"hata": "geçersiz süre"}
+        bitis = _gun_sonu() if SURELER[sure] is None else time.time() + SURELER[sure]
+        aktiflik_yaz(bitis)
+        # Her seferinde başlatılır: çalışan kopya varsa yeni süreç tek kopya kilidine takılıp hemen çıkar ve
+        # mevcut kopya yeni süreyi dosyadan okur. (Nabız dosyasına güvenilmez: öldürülen süreç taze nabız bırakır.)
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        calistir = str(pythonw if pythonw.exists() else sys.executable)
+        bayrak = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen([calistir, str(PROJE / "betikler" / "telegram_dinleyici.py"), "--kayit"], cwd=PROJE,
+                         creationflags=bayrak, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, close_fds=True)
+        return self.telegram_durum()
+
+    def telegram_kapat(self) -> dict:
+        aktiflik_yaz(time.time())  # dinleyici en geç bir yoklama sonra (≤20 sn) kapanır
+        return self.telegram_durum()
 
 
 def main() -> int:

@@ -85,6 +85,9 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 | Telegram niyet | Haiku sınıflandırıcı | ❌ | — | Aracı yok |
 
 ### Gün içi Telegram akışı (`betikler/telegram_dinleyici.py`)
+0. **Hat:** Görkem Ajan Ofisi'nde süre seçip "Aktif et" der (30 dk – gün sonu, `veri/telegram/aktiflik.json`).
+   Dinleyici konsolsuz (pythonw) başlar, süre dolunca kendiliğinden kapanır ve oturumu düşürür. Hat kapalıyken
+   gelen mesajlardan yalnızca "ekle N" ve akşam cevabı işlenir; gerisi atlanır ve Görkem'e sayısı bildirilir.
 1. **Hesap:** yalnızca Görkem'in chat id'si, özel sohbet, aynı gönderen; iletilmiş ve bot mesajı reddedilir.
 2. **Şifresiz (0 token):** "ekle N" ve 21:00 sorusunun cevabı. Şifre bekleniyorsa akşam cevabı sayılmaz.
 3. **Kapı (`telegram_kapi.py`):** şifre özeti `secrets/telegram_parola.ozet` (scrypt). Şifre mesajı sohbetten silinir.
@@ -97,7 +100,8 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 
 ### Ajan Ofisi (masaüstü uygulaması, `ofis/`)
 - `ofis/ofis.py` (pywebview) `veri/olaylar/<bugün>.jsonl` dosyasını 1,5 sn'de bir okur, ajanları piksel-art ofiste canlandırır.
-  Masaüstündeki "Ajan Ofisi" kısayoluyla açılır. Yalnızca okur; arayüze açık tek köprü bugünün olay listesidir.
+  Masaüstündeki "Ajan Ofisi" kısayoluyla açılır. Köprü: bugünün olay listesi (salt okuma) + Telegram hattını
+  sabit süre listesinden seçerek açma/kapama. Dosya yolu ya da serbest değer dışarıdan alınmaz.
 - Olay kaynakları: Telegram dinleyicisi (`olay_yaz`) ve `.claude/settings.json` kancaları (SubagentStart/Stop →
   `betikler/olay_kancasi.py`); sabah rutinindeki alt ajanlar da görünür.
 - Görseller **Higgsfield** üretimidir (Görkem'in tercihi; Claude görsel çizmez). Ham çıktılar `ofis/varliklar/` (gitignore),

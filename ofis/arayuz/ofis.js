@@ -89,6 +89,7 @@ const METINLER = {
   yanlis_sifre: () => "Kapıda yanlış şifre denemesi",
   kapi_kilitlendi: () => "Kapı 1 saat kilitlendi",
   dinleyici_basladi: () => "Telegram hattı açıldı",
+  dinleyici_kapandi: () => "Telegram hattı kapandı",
 };
 const UYARILAR = new Set(["hata", "alarm", "yanlis_sifre", "kapi_kilitlendi"]);
 
@@ -155,6 +156,9 @@ function olayIsle(o, animasyon = true) {
       break;
     case "dinleyici_basladi":
       patlat("ucak", KAPI.x, KAPI.y - 60, 2); balon(sef, "Telegram hattı açık", 2.5);
+      break;
+    case "dinleyici_kapandi":
+      patlat("zzz", KAPI.x, KAPI.y - 60, 2.5); balon(sef, "Telegram hattı kapandı", 2.5);
       break;
   }
   ekipCiz();
@@ -368,14 +372,49 @@ function demoBaslat() {
   adim(); setInterval(adim, 1800);
 }
 
+// ---------------------------------------------------------------- Telegram hattı
+const api = () => (window.pywebview && window.pywebview.api) || null;
+
+function telegramGoster(d) {
+  const p = document.getElementById("tg-durum");
+  const kapat = document.getElementById("tg-kapat");
+  const ac = document.getElementById("tg-ac");
+  if (!d) { p.textContent = "yalnızca uygulamada"; ac.disabled = true; return; }
+  if (d.acik) {
+    const saat = Math.floor(d.kalan_dk / 60), dk = d.kalan_dk % 60;
+    p.textContent = `açık · ${d.bitis}'e kadar (${saat ? saat + " sa " : ""}${dk} dk)`;
+    p.className = "tg-durum acik"; ac.textContent = "Süreyi değiştir";
+  } else if (d.baslatiliyor) {
+    p.textContent = "açılıyor..."; p.className = "tg-durum bekliyor"; ac.textContent = "Süreyi değiştir";
+  } else {
+    p.textContent = "kapalı"; p.className = "tg-durum"; ac.textContent = "Aktif et";
+  }
+  kapat.hidden = !(d.acik || d.baslatiliyor);
+}
+
+async function telegramYokla() {
+  const a = api();
+  if (!a) { telegramGoster(null); return; }
+  try { telegramGoster(await a.telegram_durum()); } catch (_) { /* bir sonraki yoklamada tekrar */ }
+}
+
+document.getElementById("tg-ac").addEventListener("click", async () => {
+  const a = api(); if (!a) return;
+  telegramGoster(await a.telegram_ac(document.getElementById("tg-sure").value));
+});
+document.getElementById("tg-kapat").addEventListener("click", async () => {
+  const a = api(); if (!a) return;
+  telegramGoster(await a.telegram_kapat());
+});
+
 // ---------------------------------------------------------------- başlat
 document.getElementById("oynat").addEventListener("click", bugunuOynat);
 document.getElementById("canli").addEventListener("click", canliyaDon);
 
 yukle().then(() => {
   requestAnimationFrame(t => { son = t; dongu(t); });
-  if (DEMO) { demoBaslat(); return; }
-  const basla = () => { yokla(true); setInterval(yokla, 1500); };
+  if (DEMO) { demoBaslat(); telegramGoster(null); return; }
+  const basla = () => { yokla(true); setInterval(yokla, 1500); telegramYokla(); setInterval(telegramYokla, 5000); };
   if (window.pywebview && window.pywebview.api) basla();
   else window.addEventListener("pywebviewready", basla);
 });
