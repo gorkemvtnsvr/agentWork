@@ -3,3 +3,4 @@
 2026-10-12 | Kurulum tamamlandı (3 mail hesabı, Telegram, GitHub, Excel→takvim 24 etkinlik). AÇIK: ilk gerçek sabah rutini, Görev Zamanlayıcı (07:00/21:00), sabit görevler, OAuth 7-gün uyarısı, Ö-4 kararı.
 2026-10-12 | posta orkestrasi calisti
 2026-10-12 | web orkestrasi calisti
+2026-10-13 | web orkestrasi calisti
