@@ -1,0 +1,44 @@
+:root {
+  --zemin: #1b1d26;
+  --panel: #242734;
+  --cizgi: #383c4f;
+  --yazi: #e8e6df;
+  --soluk: #9a9cab;
+  --vurgu: #e2383f;
+  --mavi: #3b6fd8;
+  --yesil: #4caf50;
+  --sari: #f2c14e;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--zemin); color: var(--yazi);
+  font: 14px/1.4 Consolas, "Cascadia Mono", monospace; }
+.duzen { display: grid; grid-template-columns: 1fr 320px; height: 100vh; }
+.sahne-kutu { display: flex; align-items: center; justify-content: center; padding: 12px; min-width: 0; }
+#sahne { width: 100%; max-height: 100%; aspect-ratio: 16 / 9; object-fit: contain;
+  image-rendering: pixelated; border: 3px solid #0d0e13; border-radius: 6px; background: #000; }
+.panel { background: var(--panel); border-left: 3px solid #0d0e13; padding: 14px 16px; overflow: hidden;
+  display: flex; flex-direction: column; min-height: 0; }
+h1 { margin: 0; font-size: 20px; letter-spacing: 1px; color: var(--vurgu); text-shadow: 2px 2px 0 #0d0e13; }
+h2 { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: var(--soluk); }
+.baglanti { margin: 4px 0 0; font-size: 12px; color: var(--soluk); }
+.baglanti.acik::before { content: "● "; color: var(--yesil); }
+.dugmeler { display: flex; gap: 8px; margin-top: 12px; }
+button { flex: 1; font: inherit; color: var(--yazi); background: #31354a; border: 2px solid #0d0e13;
+  border-radius: 4px; padding: 6px 8px; cursor: pointer; box-shadow: 0 3px 0 #0d0e13; }
+button:hover { background: #3b4059; }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0d0e13; }
+button.secili { background: var(--mavi); }
+.ekip { list-style: none; margin: 0; padding: 0; }
+.ekip li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--cizgi); }
+.durum { font-size: 12px; color: var(--soluk); }
+.durum.calisiyor { color: var(--sari); }
+.durum.hata { color: var(--vurgu); }
+.durum.uyuyor { color: #6b7fd6; }
+.gunluk { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+.gunluk li { padding: 5px 0; border-bottom: 1px solid var(--cizgi); font-size: 12.5px; }
+.gunluk time { color: var(--soluk); margin-right: 6px; }
+.gunluk .uyari { color: var(--vurgu); }
+@media (max-width: 900px) {
+  .duzen { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .panel { border-left: 0; border-top: 3px solid #0d0e13; }
+}

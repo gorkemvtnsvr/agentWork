@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajan Ofisi</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main class="duzen">
+  <section class="sahne-kutu">
+    <canvas id="sahne" width="1600" height="900" aria-label="Ajan ofisi sahnesi"></canvas>
+  </section>
+  <aside class="panel">
+    <header>
+      <h1>Ajan Ofisi</h1>
+      <p id="baglanti" class="baglanti">bağlanıyor...</p>
+    </header>
+    <div class="dugmeler">
+      <button id="oynat" type="button">Bugünü oynat</button>
+      <button id="canli" type="button" class="secili">Canlı</button>
+    </div>
+    <h2>Ekip</h2>
+    <ul id="ekip" class="ekip"></ul>
+    <h2>Olaylar</h2>
+    <ol id="gunluk" class="gunluk"></ol>
+  </aside>
+</main>
+<script src="ofis.js"></script>
+</body>
+</html>

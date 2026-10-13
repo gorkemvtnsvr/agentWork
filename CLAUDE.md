@@ -125,6 +125,6 @@ python betikler/haber_cek.py [--deneme] [--kaynak AD]
 python betikler/takvim_ekle.py [dosya] [--deneme] | --onayla 1 2
 python betikler/telegram_bot.py gonder "metin" | sor | topla | kimlik
 python betikler/telegram_kapi.py parola | durum | kilit-ac · python betikler/telegram_dinleyici.py
-python betikler/brifing_olustur.py · python betikler/token_kullanim.py
+python betikler/brifing_olustur.py · python betikler/token_kullanim.py · python ofis/ofis.py (Ajan Ofisi)
 python -m unittest discover -s testler -v
 ```

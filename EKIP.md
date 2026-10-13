@@ -95,6 +95,15 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 6. **Profil:** sohbet ajanı öğrendiklerini `veri/ajan/web/profil_onerileri.md` dosyasına ekler; şef Görkem'in onayıyla
    `ayarlar/gorkem_profil.md` dosyasına işler. Ajan hareketleri `veri/olaylar/<tarih>.jsonl` (içerik yok).
 
+### Ajan Ofisi (masaüstü uygulaması, `ofis/`)
+- `ofis/ofis.py` (pywebview) `veri/olaylar/<bugün>.jsonl` dosyasını 1,5 sn'de bir okur, ajanları piksel-art ofiste canlandırır.
+  Masaüstündeki "Ajan Ofisi" kısayoluyla açılır. Yalnızca okur; arayüze açık tek köprü bugünün olay listesidir.
+- Olay kaynakları: Telegram dinleyicisi (`olay_yaz`) ve `.claude/settings.json` kancaları (SubagentStart/Stop →
+  `betikler/olay_kancasi.py`); sabah rutinindeki alt ajanlar da görünür.
+- Görseller **Higgsfield** üretimidir (Görkem'in tercihi; Claude görsel çizmez). Ham çıktılar `ofis/varliklar/` (gitignore),
+  `python ofis/sprite_hazirla.py` bunları `ofis/arayuz/` altına kare kare ayıklar. Higgsfield kredi harcar:
+  yalnızca etkileşimli oturumda, Görkem'in onayıyla kullanılır.
+
 Tüm headless oturumlar `--strict-mcp-config` ile açılır: Higgsfield gibi MCP araçları (kredi harcar) yalnızca etkileşimli oturumda kullanılır. İzin listelerinin tek kaynağı `ayarlar/bolmeler.json`; sabah_rutini.ps1'deki dizgiler onunla aynı tutulur.
 
 Obsidian'a ajanlar doğrudan yazmaz. Notlar `veri/ajan/<bölme>/kasa/<Klasör>/` altına yazılır ve `kasaya_aktar.py` sabit eşlemeyle taşır:

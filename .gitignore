@@ -20,3 +20,6 @@ __pycache__/
 # Kişisel belgeler (program takvimi vb.) repoya girmez
 *.xlsx
 *.xls
+
+# Higgsfield ham çıktıları (büyük); uygulama ofis/arayuz/ altındaki işlenmiş halini kullanır
+ofis/varliklar/
