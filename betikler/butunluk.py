@@ -18,7 +18,11 @@ from pathlib import Path
 from ortak import KOK, VERI, bugun
 
 KORUNAN = ("SEF.md", "CLAUDE.md", "EKIP.md", ".claude", "betikler", "ayarlar", "istemler", "testler")
+# Görev listelerini gün içinde KOD yazar (Telegram dinleyicisi); headless oturumların ayarlar/'a yazma izni zaten yok.
+# Kilit bunları sayarsa sabah penceresinde gelen bir görev karantinaya düşer ve sahte alarm verir.
+HARIC = ("ayarlar/gorevler/",)
 DEPO = VERI / "butunluk"
+DEPO_TELEGRAM = VERI / "butunluk_telegram"  # dinleyicinin oturumları ayrı depo kullanır: sabah kilidiyle çakışmaz
 
 
 def dosyalar() -> dict[str, str]:
@@ -28,26 +32,29 @@ def dosyalar() -> dict[str, str]:
         kok = KOK / ad
         adaylar = [kok] if kok.is_file() else (kok.rglob("*") if kok.is_dir() else [])
         for yol in adaylar:
-            if yol.is_file() and "__pycache__" not in yol.parts:
-                sonuc[yol.relative_to(KOK).as_posix()] = hashlib.sha256(yol.read_bytes()).hexdigest()
+            goreli = yol.relative_to(KOK).as_posix()
+            if yol.is_file() and "__pycache__" not in yol.parts and not goreli.startswith(HARIC):
+                sonuc[goreli] = hashlib.sha256(yol.read_bytes()).hexdigest()
     return sonuc
 
 
-def kaydet() -> int:
-    if DEPO.exists():
-        shutil.rmtree(DEPO)
+def kaydet(depo: Path | None = None) -> int:
+    depo = depo or DEPO
+    if depo.exists():
+        shutil.rmtree(depo)
     liste = dosyalar()
     for goreli in liste:
-        hedef = DEPO / "kopya" / goreli
+        hedef = depo / "kopya" / goreli
         hedef.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(KOK / goreli, hedef)
-    (DEPO / "liste.json").write_text(json.dumps(liste, ensure_ascii=False, indent=1), encoding="utf-8")
+    (depo / "liste.json").write_text(json.dumps(liste, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(liste)} korunan dosya kaydedildi")
     return 0
 
 
-def denetle(alarm: bool = False) -> int:
-    liste_yolu = DEPO / "liste.json"
+def denetle(alarm: bool = False, depo: Path | None = None) -> int:
+    depo = depo or DEPO
+    liste_yolu = depo / "liste.json"
     if not liste_yolu.exists():
         print("HATA: önce 'kaydet' çalışmalı")
         return 2
@@ -57,7 +64,7 @@ def denetle(alarm: bool = False) -> int:
     for goreli, ozet in eski.items():
         if yeni.get(goreli) != ozet:
             (KOK / goreli).parent.mkdir(parents=True, exist_ok=True)  # klasör tümden silinmiş olabilir
-            shutil.copy2(DEPO / "kopya" / goreli, KOK / goreli)
+            shutil.copy2(depo / "kopya" / goreli, KOK / goreli)
             olaylar.append(f"geri yüklendi: {goreli} ({'silinmişti' if goreli not in yeni else 'değişmişti'})")
     for goreli in sorted(set(yeni) - set(eski)):
         hedef = VERI / "karantina" / bugun() / goreli

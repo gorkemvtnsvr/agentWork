@@ -15,7 +15,11 @@
       "Edit(./notlar/**)",
       "Edit(./dersler/**)",
       "Edit(./.git/**)",
-      "Edit(./veri/butunluk/**)"
+      "Edit(./veri/butunluk/**)",
+      "Edit(./veri/butunluk_telegram/**)",
+      "Edit(./veri/telegram/**)",
+      "Edit(./veri/gundem/**)",
+      "Edit(./veri/olaylar/**)"
     ]
   }
 }

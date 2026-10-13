@@ -54,6 +54,20 @@ def ozet_suz(metin: str, sinir: int) -> str:
     return "\n".join(satirlar)[:sinir]
 
 
+def gundem_numarala(metin: str) -> str:
+    """Altında "Kaynak:" satırı olan her paragrafa sıra numarası verir (Telegram'da "3'ü konuşalım" için).
+
+    Numarayı model değil kod verir; sohbet ajanı aynı numaralı kopyayı veri/gundem/<tarih>.md'den okur.
+    """
+    satirlar, no = metin.splitlines(), 0
+    for i, satir in enumerate(satirlar[:-1]):
+        if satir.strip() and not satir.lstrip().lower().startswith("kaynak:") \
+                and satirlar[i + 1].lstrip().lower().startswith("kaynak:"):
+            no += 1
+            satirlar[i] = f"{no}. {satir}"
+    return "\n".join(satirlar)
+
+
 def gorevler(tarih: str) -> list[str]:
     satirlar = []
     for yol in (AYARLAR / "gunluk_gorevler.md", AYARLAR / "gorevler" / f"{tarih}.md"):
@@ -218,7 +232,10 @@ def main() -> int:
 
     # --- 3. mesaj: gündem ---
     if haber:
-        b += [PARCA, "🤖 Gündem", "", ozet_suz(haber, GUNDEM_SINIRI)]
+        gundem = gundem_numarala(ozet_suz(haber, GUNDEM_SINIRI))
+        b += [PARCA, "🤖 Gündem", "", gundem]
+        (VERI / "gundem").mkdir(parents=True, exist_ok=True)  # sohbet ajanı (web bölmesi) buradan okur
+        (VERI / "gundem" / f"{t}.md").write_text(gundem, encoding="utf-8")
     elif haber_ham.get("ogeler") == []:
         b += [PARCA, "🤖 Gündem: yeni haber yok"]
     haftalik = oku(VERI / "ajan" / "web" / f"{t}-haftalik-ozet.md", "")

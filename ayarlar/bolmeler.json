@@ -1,0 +1,23 @@
+{
+  "_aciklama": "Headless oturumların izin listeleri. telegram_dinleyici.py bu dosyayı okur; sabah_rutini.ps1'deki dizgilerle AYNI tutulur (test eşitliği denetler). Kurallarda boşluk OLMAMALI (CLI listeyi boşluktan da böler). Düz 'Write' izni ASLA verilmez; yazma yalnız Edit(yol) ile sınırlanır.",
+  "ortak_yasak": [
+    "Bash", "PowerShell", "NotebookEdit", "mcp__higgsfield",
+    "Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)", "Read(./veri/telegram/**)"
+  ],
+  "posta": {
+    "izin": ["Read", "Agent", "Task", "Edit(./veri/ajan/posta/**)"],
+    "ek_yasak": [
+      "WebSearch", "WebFetch",
+      "Agent(arastirma-izci)", "Agent(sosyal-izci)", "Task(arastirma-izci)", "Task(sosyal-izci)"
+    ]
+  },
+  "web": {
+    "izin": ["Read", "Glob", "Agent", "Task", "WebSearch", "WebFetch", "Edit(./veri/ajan/web/**)"],
+    "ek_yasak": [
+      "Read(./veri/posta/**)", "Read(./veri/etkinlik/**)", "Read(./veri/ajan/posta/**)",
+      "Read(./notlar/ajanlar/posta-*.md)", "Read(./veri/rapor/**)", "Read(./veri/kayitlar/**)",
+      "Read(./veri/butunluk/**)", "Read(./veri/butunluk_telegram/**)", "Read(./veri/karantina/**)",
+      "Read(./ayarlar/gorevler/**)"
+    ]
+  }
+}

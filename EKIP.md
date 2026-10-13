@@ -37,6 +37,7 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | **21:00 her gün** | betik: Telegram sorusu | 0 token, ajan yok |
 | **Pazar 08:0x** | arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
 | İstek üzerine | sosyal-izci + Chrome (salt-okuma) | Yalnızca Görkem etkileşimli oturumda isterse |
+| Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma) | Şifreyle doğrulanmış Telegram oturumu; niyeti Haiku sınıflandırır |
 | Oturum sonu | tasarruf-denetcisi | Kullanım verisi varsa |
 | Kod değişince | kalite-kontrolcu → commit | Yalnızca değişiklik varsa |
 
@@ -79,6 +80,22 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 |---|---|---|---|---|
 | Posta | posta-eleyici, posta-analist | ❌ | — | `veri/ajan/posta/**`, `notlar/ajanlar/posta-*.md` |
 | Web | arastirma-izci, sosyal-izci, (Pazar) kalite-kontrolcu | ✅ | `veri/posta`, `veri/etkinlik`, `veri/ajan/posta`, posta notları | `veri/ajan/web/**`, kendi not dosyaları |
+| Telegram sohbet | arastirma-izci (alt ajan açamaz) | ✅ | Web bölmesiyle aynı | `veri/ajan/web/**` |
+| Telegram posta | posta sorusu | ❌ | `.env`, `secrets/` | Hiçbir yer (yalnız Read) |
+| Telegram niyet | Haiku sınıflandırıcı | ❌ | — | Aracı yok |
+
+### Gün içi Telegram akışı (`betikler/telegram_dinleyici.py`)
+1. **Hesap:** yalnızca Görkem'in chat id'si, özel sohbet, aynı gönderen; iletilmiş ve bot mesajı reddedilir.
+2. **Şifresiz (0 token):** "ekle N" ve 21:00 sorusunun cevabı. Şifre bekleniyorsa akşam cevabı sayılmaz.
+3. **Kapı (`telegram_kapi.py`):** şifre özeti `secrets/telegram_parola.ozet` (scrypt). Şifre mesajı sohbetten silinir.
+   30 dk hareketsizlikte oturum kapanır; 3 yanlışta 1 saat kilit + alarm; kilit yalnız bilgisayardan açılır.
+4. **Niyet:** `/komut` varsa kod; yoksa araçsız Haiku (`istemler/niyet.md`), çıktı beyaz listeyle süzülür.
+5. **İş:** sohbet → arastirma-izci (`istemler/sohbet.md`, `--resume` ile bağlam); posta → salt okuma
+   (`istemler/posta_soru.md`); görev → kod yazar. Yazma yetkili her oturumda bütünlük kilidi ayrı depoyla çalışır.
+6. **Profil:** sohbet ajanı öğrendiklerini `veri/ajan/web/profil_onerileri.md` dosyasına ekler; şef Görkem'in onayıyla
+   `ayarlar/gorkem_profil.md` dosyasına işler. Ajan hareketleri `veri/olaylar/<tarih>.jsonl` (içerik yok).
+
+Tüm headless oturumlar `--strict-mcp-config` ile açılır: Higgsfield gibi MCP araçları (kredi harcar) yalnızca etkileşimli oturumda kullanılır. İzin listelerinin tek kaynağı `ayarlar/bolmeler.json`; sabah_rutini.ps1'deki dizgiler onunla aynı tutulur.
 
 Obsidian'a ajanlar doğrudan yazmaz. Notlar `veri/ajan/<bölme>/kasa/<Klasör>/` altına yazılır ve `kasaya_aktar.py` sabit eşlemeyle taşır:
 - Posta notları yalnızca `Mailler/` klasörüne gider.

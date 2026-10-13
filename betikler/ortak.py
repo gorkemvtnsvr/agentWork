@@ -60,6 +60,25 @@ def json_oku(yol: Path | str):
     return json.loads(Path(yol).read_text(encoding="utf-8"))
 
 
+def olay_yaz(ajan: str, olay: str, ayrinti: str = "") -> None:
+    """Ajan hareketlerini veri/olaylar/<tarih>.jsonl'e ekler (masaüstü ofis uygulaması canlı izler).
+
+    İçerik taşınmaz: mesaj, mail veya web metni buraya YAZILMAZ; yalnızca kim, ne yaptı, kısa etiket.
+    Günlük yazılamazsa asıl iş durmaz.
+    """
+    from datetime import datetime
+
+    try:
+        klasor = VERI / "olaylar"
+        klasor.mkdir(parents=True, exist_ok=True)
+        satir = {"zaman": datetime.now().isoformat(timespec="seconds"), "ajan": ajan, "olay": olay,
+                 "ayrinti": ayrinti[:80]}
+        with open(klasor / f"{bugun()}.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(satir, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def google_kimlik(hesap: str):
     """Hesap başına token dosyası tutar; ilk seferde tarayıcıdan onay ister."""
     from google.auth.transport.requests import Request

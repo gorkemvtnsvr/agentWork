@@ -21,13 +21,16 @@ function Adim($Ad, [scriptblock]$Is) {
 #   Yazma yalniz Edit(yol) ile, okuma yalniz Read(yol) ile sinirlanir; ikisi de tum ilgili araclari kapsar.
 #   Duz "Write" izni ASLA verilmez: yol sinirsiz yazma demektir (SEF.md/CLAUDE.md zehirlenir).
 #   Talimat dosyalarina (SEF.md, CLAUDE.md, .claude, betikler, ayarlar, istemler) yazma ayrica headless.json'da yasak.
-$OrtakYasak = "Bash,PowerShell,NotebookEdit,Read(./.env),Read(./.env.*),Read(./secrets/**)"
+#   Bu dizgiler ayarlar/bolmeler.json ile AYNI tutulur (telegram_dinleyici.py JSON'u okur; test esitligi denetler).
+#   mcp__higgsfield: gorsel uretimi kredi harcar; yalniz etkilesimli oturumda kullanilir. --strict-mcp-config MCP'yi hic yuklemez.
+$OrtakYasak = "Bash,PowerShell,NotebookEdit,mcp__higgsfield,Read(./.env),Read(./.env.*),Read(./secrets/**),Read(./veri/telegram/**)"
 $PostaIzin = "Read,Agent,Task,Edit(./veri/ajan/posta/**)"
 $PostaYasak = "$OrtakYasak,WebSearch,WebFetch,Agent(arastirma-izci),Agent(sosyal-izci),Task(arastirma-izci),Task(sosyal-izci)"
 $WebIzin = "Read,Glob,Agent,Task,WebSearch,WebFetch,Edit(./veri/ajan/web/**)"
 $WebYasak = "$OrtakYasak,Read(./veri/posta/**),Read(./veri/etkinlik/**),Read(./veri/ajan/posta/**)," +
             "Read(./notlar/ajanlar/posta-*.md),Read(./veri/rapor/**),Read(./veri/kayitlar/**)," +
-            "Read(./veri/butunluk/**),Read(./veri/karantina/**)"
+            "Read(./veri/butunluk/**),Read(./veri/butunluk_telegram/**),Read(./veri/karantina/**)," +
+            "Read(./ayarlar/gorevler/**)"
 New-Item -ItemType Directory -Force "veri\ajan\posta\kasa\Mailler", "veri\ajan\web\kasa\Araştırma", "veri\ajan\web\kasa\Dersler" | Out-Null
 
 # Orkestra oturumu: orkestrator (Sonnet) ajanlari Agent araciyla yonetir.
@@ -35,7 +38,7 @@ New-Item -ItemType Directory -Force "veri\ajan\posta\kasa\Mailler", "veri\ajan\w
 function Orkestra($Ad, $IstemDosya, $Degerler, $Izin, $Yasak, [string[]]$Ajanlar, [switch]$SadeceSayi) {
     $Metin = Get-Content "istemler\$IstemDosya" -Raw -Encoding utf8
     foreach ($k in $Degerler.Keys) { $Metin = $Metin.Replace("{$k}", [string]$Degerler[$k]) }
-    $Cikti = claude -p $Metin --model sonnet --settings .claude/headless.json `
+    $Cikti = claude -p $Metin --model sonnet --settings .claude/headless.json --strict-mcp-config `
         --allowedTools $Izin --disallowedTools $Yasak 2>&1 | Out-String
     # BOLME: her orkestra YALNIZ kendi ajanlarinin not dosyasina yazabilir.
     # Posta bolmesinde (-SadeceSayi) serbest metin ASLA nota/GitHub'a gecmez; yalniz sayilar yazilir.
