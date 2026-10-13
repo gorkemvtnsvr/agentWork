@@ -37,3 +37,12 @@ Bir ders ≥2 kez tekrar ederse `.claude/skills/` altında skill'e dönüştür�
 - **Kuyrukta birikmiş eski mesajlar canlı gibi işlenmez:** hat kapalıyken yazılan mesaj açılışta şifre sanıldı. Açılışta yalnız 0-token işler; gerisi atlanıp bildirilir.
 - **Oturum ortasında eklenen MCP sunucusu görünmez** → `/exit` + `claude --continue`, sonra `/mcp`.
 - **Yan bulgu:** akşam görevleri sabah toplanırken bir gün sonrasına yazılıyordu; düzeltildi.
+
+## 2026-10-13 gece (Ajan Ofisi tasarımı + öğretmen oturumu)
+- **Görünmeyen pencerede çalışması gereken mantık requestAnimationFrame'e bağlanmaz** (2 kez: panel, yürüyüş geri çağrıları). Durum/panel/sıra setInterval'de; rAF yalnızca çizim. Gizli pencerede deneme gerçek hatayı yakaladı.
+- **pywebview `api` nesnesi önce boş gelir;** işlev tipine bakarak bekle. Açılışta durum animasyonsuz kurulur, mantık olayda hemen değişir.
+- **Ekran görüntüsüz doğrulama:** başsız Edge + gerçek pencerede `evaluate_js` + geçici veri klasörü (gerçek günlüğe yazma yok).
+- **Oturum ortasında eklenen ajan/MCP görünmez** (2. tekrar) → skill: `.claude/skills/oturum-ortasi-ekleme`.
+- **Higgsfield ücretsiz plan:** paralel istek 429; tek tek gönder. Düşen iş kredi iade eder.
+- **Görkem ofiste göreve özgü aksiyonları benden bekliyor** (eğitim sahnesi); README görseli yalnızca genel yapı bölümlerinde.
+- **Ders adımı commit'ten önce yapılır;** Görkem "Obsidian yapıldı mı" diye sordu.
