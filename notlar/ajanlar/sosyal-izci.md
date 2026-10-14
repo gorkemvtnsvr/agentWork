@@ -1,3 +1,4 @@
 # sosyal-izci çalışma notları
 <!-- Biçim: YYYY-AA-GG | ne yapıldı | sorun/not -->
 2026-10-12 | 6 arama, 0 doğrulanmış paylaşım (5 üçüncü taraf haber maddesi), öneri: takibe ekle Rohit Prasad (Boston Dynamics CEO) ve Humanoid (UK).
+2026-10-14 | 1 gÂnderi incelendi, 0 seğildi (Farsğa makine unutma makalesi tantm, proje deşil).
