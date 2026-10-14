@@ -45,6 +45,7 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | İstek üzerine | sosyal-izci + Chrome (salt-okuma) | Yalnızca Görkem etkileşimli oturumda isterse |
 | Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma) | Şifreyle doğrulanmış Telegram oturumu; niyeti Haiku sınıflandırır |
 | Gün içi (Şef paneli) | Şef + işe göre her ajan | Ajan Ofisi açılışında bir kez şifre; tam Claude Code oturumu |
+| **22:30 her gün** + istek | ekip toplantısı (`betikler/toplanti.py`) | Kartlar kodla; Şef özeti tek araçsız Sonnet çağrısı |
 | Bağlam %60 | temizlikçi | Her Claude Code oturumunda otomatik compact (şef dersleri %55'te çıkarır) |
 | Oturum sonu | tasarruf-denetcisi | Kullanım verisi varsa |
 | Kod değişince | kalite-kontrolcu → commit | Yalnızca değişiklik varsa |
@@ -117,6 +118,17 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 5. **Sesli cevap:** Microsoft nöral erkek Türkçe ses (edge-tts, internet ister, 15 sn zaman aşımı). Okunan cevap metni
    (mail özeti de olabilir) Microsoft servisine gider; Görkem bunu kabul etti (2026-10-14), ileride kendi ses dosyası
    gelecek. Ağ yoksa Windows'un çevrimdışı Türkçe sesi. "Sesle: Direkt gönder" varsayılan.
+
+### Ekip toplantısı (`betikler/toplanti.py`, Görkem 2026-10-14)
+Görkem'in muhatabı Şef'tir: ajanlar Şef'le toplanır, Şef Görkem'e sunar. Her gün 22:30 (Görev Zamanlayıcı
+`agentWork\Ekip toplantisi`; bilgisayar kapalıysa o gün atlanır) ve Şef panelindeki düğmeyle.
+1. **Kartlar (0 token):** ekip (olay günlüğünden iş/dakika), tasarruf (`token_kullanim.py`, alt ajan türleri meta
+   dosyasından), posta (aksiyonlar), araştırma (yalnız başlıklar), kalite ve test (bugünkü raporların kararı).
+2. **Şef özeti:** tek ARAÇSIZ Sonnet (low) çağrısı; sesli özet, ajan başına tek cümle yorum, en fazla 5 karar.
+   Bölme: modelin aracı yok, web kaynaklı kart modele hiç gitmez (gündem cümlesini kod ekler); çıktıdan yalnız
+   beklenen alanlar sınırlı uzunlukta alınır.
+3. Çıktı `veri/toplanti/<tarih>-<SSDD>.json`; sahnede katılımcılar Şef'in yanında toplanır (`toplantida` olayı).
+   Görkem soruları panelde sorar; Şef dosyayı okur, gerekirse ilgili ajanı çağırır.
 
 ### Yeni ajan ekleme
 1. Şef ihtiyacı Görkem'e önerir; Görkem onaylar.

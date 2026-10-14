@@ -26,7 +26,10 @@ sys.path.insert(0, str(PROJE / "betikler"))
 sys.path.insert(0, str(KOK))   # ekip_denetle (testler ofis.py'yi dosya yolundan yükler)
 
 from ekip_denetle import denetle  # noqa: E402  (ofis/ klasöründe; betik olarak da çalışır)
-from sef_paneli import Kapi, Ses, Seslendirici, Sohbet  # noqa: E402
+from sef_paneli import Kapi, Ses, Seslendirici, Sohbet, _json_oku  # noqa: E402
+from toplanti import KLASOR as TOPLANTILAR, calisiyor_mu as toplanti_calisiyor  # noqa: E402
+
+TOPLANTI_DESENI = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}$")   # dışarıdan gelen toplantı kimliği yalnız bu biçimde
 from telegram_bot import dinleyici_aktif  # noqa: E402
 from telegram_dinleyici import aktiflik_bitisi, aktiflik_yaz  # noqa: E402
 
@@ -95,6 +98,41 @@ class Kopru:
 
     def ses_iptal(self) -> dict:
         return self._kapali() or self._ses.iptal()
+
+    # --- ekip toplantısı (betikler/toplanti.py; her gün 22:30 + istek üzerine) ----------------------
+    def toplanti_listesi(self) -> dict:
+        if self._kapali():
+            return self._kapali()
+        liste = []
+        for yol in sorted(TOPLANTILAR.glob("*.json"), reverse=True)[:30]:
+            if TOPLANTI_DESENI.match(yol.stem):
+                liste.append({"kimlik": yol.stem, "kaynak": (_json_oku(yol, {}) or {}).get("kaynak", "")})
+        return {"toplantilar": liste, "hazirlaniyor": toplanti_calisiyor() or self._toplanti_sureci_acik()}
+
+    def toplanti_ac(self, kimlik: str) -> dict:
+        if self._kapali():
+            return self._kapali()
+        if not isinstance(kimlik, str) or not TOPLANTI_DESENI.match(kimlik):
+            return {"hata": "Toplantı bulunamadı."}
+        veri = _json_oku(TOPLANTILAR / f"{kimlik}.json", {})
+        return veri if isinstance(veri, dict) and veri else {"hata": "Toplantı bulunamadı."}
+
+    def toplanti_baslat(self) -> dict:
+        """Panelden 'Toplantı yap': betik arka planda çalışır (konsolsuz); arayüz toplanti_listesi ile bekler."""
+        if self._kapali():
+            return self._kapali()
+        if toplanti_calisiyor() or self._toplanti_sureci_acik():
+            return {"hata": "Toplantı zaten hazırlanıyor."}
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        self._toplanti_sureci = subprocess.Popen(
+            [str(pythonw if pythonw.exists() else sys.executable), str(PROJE / "betikler" / "toplanti.py"),
+             "--kaynak", "panel"], cwd=PROJE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return {"tamam": True}
+
+    def _toplanti_sureci_acik(self) -> bool:
+        s = getattr(self, "_toplanti_sureci", None)
+        return bool(s and s.poll() is None)
 
     def sef_seslendir(self, metin: str) -> dict:
         """Şef'in cevabı doğal sesle: {ses: data-URL} ya da {hata, yedek} (yedek: Windows'un çevrimdışı sesi)."""
