@@ -99,6 +99,39 @@ class Kopru:
     def ses_iptal(self) -> dict:
         return self._kapali() or self._ses.iptal()
 
+    # --- sabah rutinini elle bir tur (Görkem 2026-10-14: "gün içinde bir buton, tüm döngü 1 tur") --------
+    def rutin_durum(self) -> dict:
+        s = getattr(self, "_rutin", None)
+        kayit = PROJE / "veri" / "kayitlar" / f"{date.today().isoformat()}-sabah.log"
+        try:
+            son = datetime.fromtimestamp(kayit.stat().st_mtime).strftime("%H:%M")
+        except OSError:
+            son = ""
+        # 08:00 zamanlı tur da sayılır: rutinin kilit dosyası tazeyse (60 dk) çalışıyor kabul edilir
+        kilit = PROJE / "veri" / "rutin.kilit"
+        try:
+            kilit_an = kilit.stat().st_mtime
+        except OSError:
+            kilit_an = 0
+        benimki = bool(s and s.poll() is None)
+        zamanli = time.time() - kilit_an < 3600
+        basladi = getattr(self, "_rutin_baslangic", "") if benimki else \
+            datetime.fromtimestamp(kilit_an).strftime("%H:%M") if zamanli else ""
+        return {"calisiyor": benimki or zamanli, "basladi": basladi, "son": son}
+
+    def rutin_calistir(self) -> dict:
+        """Aynı sabah_rutini.ps1 (mail, haber, ajanlar, takvim, brifing, Telegram, git) gizli konsolda çalışır."""
+        if self.rutin_durum()["calisiyor"]:
+            return {**self.rutin_durum(), "hata": "Rutin zaten çalışıyor."}
+        # Ayrı, görünmez konsol + yeni süreç grubu: claude kapanırken CTRL_C yayıp rutini öldürmesin (0xC000013A)
+        self._rutin = subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+             "-File", str(PROJE / "betikler" / "sabah_rutini.ps1")], cwd=PROJE,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        self._rutin_baslangic = datetime.now().strftime("%H:%M")
+        return self.rutin_durum()
+
     # --- ekip toplantısı (betikler/toplanti.py; her gün 22:30 + istek üzerine) ----------------------
     def toplanti_listesi(self) -> dict:
         if self._kapali():

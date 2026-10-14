@@ -355,6 +355,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--sari); out
 button.yesil { background: #22813f; }
 button.yesil:hover { background: #2a9a4c; }
 .tg-kapat { width: 100%; margin-top: 8px; background: #8c1f2c; }
+.rutin-dugme { width: 100%; }
 .tg-kapat:hover { background: #a82636; }
 button:disabled { opacity: .5; cursor: default; }
 .gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

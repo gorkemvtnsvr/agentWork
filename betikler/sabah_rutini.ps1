@@ -9,6 +9,16 @@ $Kayit = Join-Path $Kok "veri\kayitlar\$Tarih-sabah.log"
 New-Item -ItemType Directory -Force (Split-Path $Kayit) | Out-Null
 $env:PYTHONIOENCODING = "utf-8"
 
+# Tek tur kilidi: 08:00 zamanli tur ile Ajan Ofisi'ndeki "Rutini simdi calistir" ayni anda calismasin.
+# 60 dk'dan eski kilit olu sayilir (yarida kalan tur kilidi sonsuza dek tutmasin).
+$Kilit = Join-Path $Kok "veri\rutin.kilit"
+if ((Test-Path $Kilit) -and ((Get-Date) - (Get-Item $Kilit).LastWriteTime).TotalMinutes -lt 60) {
+    "=== $(Get-Date -Format HH:mm:ss) atlandi: baska bir tur calisiyor ===" | Out-File $Kayit -Append -Encoding utf8
+    exit 0
+}
+New-Item -ItemType Directory -Force (Split-Path $Kilit) | Out-Null
+Set-Content -Path $Kilit -Value (Get-Date -Format o) -Encoding ascii
+
 function Adim($Ad, [scriptblock]$Is) {
     "=== $(Get-Date -Format HH:mm:ss) $Ad ===" | Out-File $Kayit -Append -Encoding utf8
     & $Is *>&1 | Out-File $Kayit -Append -Encoding utf8
@@ -126,3 +136,5 @@ Adim "git" {
         git push
     }
 }
+
+Remove-Item $Kilit -ErrorAction SilentlyContinue

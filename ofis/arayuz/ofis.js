@@ -2109,6 +2109,24 @@ document.getElementById("tg-kapat").addEventListener("click", async () => {
   telegramGoster(await a.telegram_kapat());
 });
 
+// Sabah rutinini elle bir tur: mail, haber, ajanlar, takvim, brifing, Telegram, git (aynı sabah_rutini.ps1)
+function rutinGoster(d) {
+  const p = document.getElementById("rutin-durum"), b = document.getElementById("rutin-calistir");
+  if (!d) { p.textContent = "Uygulama köprüsü yok"; b.disabled = true; return; }
+  b.disabled = !!d.calisiyor;
+  p.className = `tg-durum ${d.calisiyor ? "bekliyor" : ""}`;
+  p.textContent = d.hata || (d.calisiyor ? `Çalışıyor (${d.basladi}'den beri)…`
+    : d.son ? `Son tur bugün ${d.son}'de bitti` : "Bugün henüz çalışmadı");
+}
+async function rutinYokla() {
+  const a = api(); if (!a || typeof a.rutin_durum !== "function") return;
+  try { rutinGoster(await a.rutin_durum()); } catch (_) { /* bir sonraki yoklamada tekrar */ }
+}
+document.getElementById("rutin-calistir").addEventListener("click", async () => {
+  const a = api(); if (!a || typeof a.rutin_calistir !== "function") return;
+  try { rutinGoster(await a.rutin_calistir()); } catch (_) { rutinGoster({ hata: "Rutin başlatılamadı." }); }
+});
+
 // ---------------------------------------------------------------- demo: sahte Şef köprüsü (?demo=1, kapı için &kapi=1)
 // Gerçek veri yok; yalnızca arayüzün tüm hallerini (kapı, akış, alt ajan, ses) örnekler. Demo şifresi: ag
 function demoZamani() {
@@ -2372,6 +2390,7 @@ yukle().then(() => {
       clearInterval(bekle);
       yokla(); setInterval(yokla, 1500);
       telegramYokla(); setInterval(telegramYokla, 5000);
+      rutinYokla(); setInterval(rutinYokla, 5000);
       ekipDenetle();
     } else if (++beklenen === 40) {  // 4 sn: köprü yok (tarayıcıda açıldı)
       baglantiYaz("Uygulama köprüsü yok. Örnek görmek için adrese ?demo=1 ekle.", "hatali");
