@@ -6,36 +6,17 @@ const GEN = 1600, YUK = 900;
 
 // Sahneler: her arka plan kendi masa konumlarını taşır. Yeni ofis = yeni görsel + konum listesi.
 const SAHNELER = {
-  gokdelen: {
-    ad: "Gökdelen çatısı", resim: "arka_plan_gokdelen.png", gece: true,
-    kapi: { x: 158, y: 560 }, lamba: { x: 152, y: 425 },
-    konum: {
-      "sef": [672, 600], "posta-eleyici": [392, 600], "posta-analist": [488, 700], "arastirma-izci": [1016, 690],
-      "sosyal-izci": [1236, 615], "tasarruf-denetcisi": [564, 500], "test-muhendisi": [848, 500],
-      "kalite-kontrolcu": [848, 805], "ogretmen": [945, 535],
-    },
-    // eğitim köşesi: tahta (alt orta noktası) + öğrencinin durduğu yer
-    egitim: { pano: { x: 1075, y: 525 }, ogrenci: [1112, 580] },
-  },
+  // Ana ofis (Görkem 2026-10-13): geniş hologram atölyesi; öğretmenin tahtası ve masası görselin içinde.
   atolye: {
     ad: "Hologram atölyesi", resim: "arka_plan_atolye.png", gece: true,
-    kapi: { x: 248, y: 575 }, lamba: { x: 246, y: 382 },
+    kapi: { x: 255, y: 690 }, lamba: { x: 180, y: 592 },
     konum: {
-      "sef": [628, 518], "posta-eleyici": [528, 690], "posta-analist": [736, 590], "arastirma-izci": [872, 540],
-      "sosyal-izci": [1290, 655], "tasarruf-denetcisi": [400, 610], "test-muhendisi": [1024, 715],
-      "kalite-kontrolcu": [1184, 675], "ogretmen": [1075, 530],
+      "sef": [790, 480], "posta-eleyici": [408, 720], "posta-analist": [580, 808], "arastirma-izci": [472, 560],
+      "sosyal-izci": [376, 498], "tasarruf-denetcisi": [628, 632], "test-muhendisi": [772, 712],
+      "kalite-kontrolcu": [908, 788], "ogretmen": [1158, 588],
     },
-    // atölyede ayrı tahta yok: öğretmen duvardaki hologram ekranın önünde ders verir, ekran parlar
-    egitim: { pano: null, parlama: { x: 1100, y: 290 }, ogrenci: [1180, 565] },
-  },
-  klasik: {
-    ad: "Klasik ofis", resim: "arka_plan.png", gece: false, kapi: { x: 150, y: 470 }, lamba: { x: 152, y: 200 },
-    konum: {
-      "sef": [470, 565], "posta-eleyici": [220, 815], "posta-analist": [530, 815], "arastirma-izci": [1055, 815],
-      "sosyal-izci": [1360, 815], "tasarruf-denetcisi": [335, 500], "test-muhendisi": [1300, 505],
-      "kalite-kontrolcu": [790, 715], "ogretmen": [870, 505],
-    },
-    egitim: { pano: { x: 905, y: 478 }, ogrenci: [985, 540] },
+    // ders sırasında tahta parlar; öğrenci öğretmen masasının önünde, öğretmene dönük
+    egitim: { parlama: { x: 1088, y: 432 }, ogrenci: [1010, 660] },
   },
 };
 
@@ -67,7 +48,7 @@ const RENK = { murekkep: "#05070f", kagit: "#eef2ff", sari: "#ffd447", kirmizi: 
 const tuval = document.getElementById("sahne");
 const c = tuval.getContext("2d");
 
-let sahne = SAHNELER.gokdelen;
+let sahne = SAHNELER.atolye;
 const resimler = { ikon: {}, arka: {} };
 const ajanlar = {};
 const misafirler = {};   // tanımsız ajan türleri (Explore, general-purpose...): yalnızca panelde
@@ -93,7 +74,6 @@ async function yukle() {
   try { await Promise.all([document.fonts.load(`20px ${YAZI}`), document.fonts.load(`40px ${BASLIK}`)]); } catch (_) { /* yedek yazı */ }
   for (const [anahtar, s] of Object.entries(SAHNELER)) resimler.arka[anahtar] = await resimYukle(s.resim);
   for (const ad of IKONLAR) resimler.ikon[ad] = await resimYukle(`ikon/${ad}.png`);
-  resimler.pano = await resimYukle("nesne/egitim_kosesi.png");
   let liste = {};
   try { liste = await (await fetch("sprite/liste.json")).json(); } catch (_) { liste = {}; }
   for (const [anahtar, tanim] of Object.entries(AJANLAR)) {
@@ -111,8 +91,8 @@ async function yukle() {
   }
   for (let i = 0; i < (liste.caylak || 0); i++) { const r = await resimYukle(`sprite/caylak/${i}.png`); if (r) caylakKareleri.push(r); }
   let kayitli = new URLSearchParams(location.search).get("sahne");
-  try { kayitli = kayitli || localStorage.getItem("ofis-sahne"); } catch (_) { /* yerel depo kapalı */ }
-  sahneSec(SAHNELER[kayitli] && resimler.arka[kayitli] ? kayitli : (resimler.arka.gokdelen ? "gokdelen" : "klasik"));
+  try { kayitli = kayitli || localStorage.getItem("ofis-sahne-2"); } catch (_) { /* yerel depo kapalı */ }
+  sahneSec(SAHNELER[kayitli] && resimler.arka[kayitli] ? kayitli : "atolye");
   for (let i = 0; i < 34; i++) tozlar.push({ x: rastgele(0, GEN), y: rastgele(0, YUK), v: rastgele(4, 14), b: rastgele(1.5, 3.5), f: rastgele(0, 6) });
   ekipKur();
 }
@@ -124,9 +104,7 @@ function sahneSec(anahtar) {
     a.ev = { x, y }; a.x = x; a.y = y; a.yol = []; a.yolSonu = null; a.teslimde = false; a.tasinan = null;
   }
   if (ogrenci) { const [x, y] = sahne.egitim.ogrenci; ogrenci.x = x; ogrenci.y = y; ogrenci.yol = []; }
-  try { localStorage.setItem("ofis-sahne", anahtar); } catch (_) { /* yerel depo kapalı */ }
-  const s = document.getElementById("sahne-sec");
-  if (s) s.value = anahtar;
+  try { localStorage.setItem("ofis-sahne-2", anahtar); } catch (_) { /* yerel depo kapalı */ }
 }
 
 // ---------------------------------------------------------------- durum
@@ -339,7 +317,7 @@ async function egitimDenetle(animasyon = true) {
       ip: 0, faz: Math.random() * 6, sonrakiHal: Infinity, izSayac: 0, egitimde: true, caylak: true,
     };
   }
-  const yerlestir = () => { ogrenci.ayna = true; ogrenci.yaziyor = true; };
+  const yerlestir = () => { ogrenci.ayna = ogrenci.x > og.x; og.ayna = og.x > ogrenci.x; ogrenci.yaziyor = true; };
   if (!animasyon || HAREKET_AZ) { ogrenci.x = ox; ogrenci.y = oy; yerlestir(); return; }
   balon(og, `Hoş geldin ${guzelAd(ad).split(" ")[0]}!`, 2.4);
   yuru(ogrenci, [{ x: ox, y: oy }], () => { yerlestir(); balon(ogrenci, "Derse hazırım", 1.8); });
@@ -358,7 +336,11 @@ function mezuniyet() {
 // Öğrenci yerine döner: var olan ajan masasına; çaylak Şef'e kendini tanıtıp kapıdan çıkar (masası henüz yok)
 function ogrenciGonder(animasyon) {
   const o = ogrenci; if (!o) return;
-  const bitir = () => { o.egitimde = false; o.yaziyor = false; o.mezun = false; o.ayna = false; if (ogrenci === o) ogrenci = null; };
+  const bitir = () => {
+    o.egitimde = false; o.yaziyor = false; o.mezun = false; o.ayna = false;
+    if (ajanlar.ogretmen) ajanlar.ogretmen.ayna = false;
+    if (ogrenci === o) ogrenci = null;
+  };
   if (!animasyon || HAREKET_AZ) { if (!o.caylak) { o.x = o.ev.x; o.y = o.ev.y; o.yol = []; } bitir(); return; }
   o.yaziyor = false;
   if (!o.caylak) { yuru(o, [{ ...o.ev }], bitir); return; }
@@ -495,9 +477,9 @@ function guncelle(dt) {
         a.dersSayac = 0; balon(a, sec(DERS), 2.4);
         setTimeout(() => { if (ogrenci && ogrenci.yaziyor) balon(ogrenci, sec(OGRENCI_CEVAP), 1.8); }, 2600);
       }
-      const p = sahne.egitim.pano;
-      if (p && Math.random() < dt * 1.6) {
-        kivilcimlar.push({ metin: sec(["·", "+", "*"]), x: p.x + rastgele(-90, 90), y: p.y - rastgele(110, 230), t0: simdi, sure: 1.4, v: -18, renk: RENK.kagit });
+      const p = sahne.egitim.parlama;
+      if (Math.random() < dt * 1.6) {
+        kivilcimlar.push({ metin: sec(["·", "+", "*"]), x: p.x + rastgele(-90, 90), y: p.y + rastgele(-60, 60), t0: simdi, sure: 1.4, v: -18, renk: RENK.kagit });
       }
     }
     // çalışırken işine özgü kıvılcımlar
@@ -666,20 +648,13 @@ function etiketCiz(a) {
   c.textAlign = "start";
 }
 
-// Eğitim köşesi: tahta (varsa) her zaman durur; ders sırasında tahta ya da hologram ekran parlar
+// Eğitim köşesi (tahta arka plan görselinin içinde): ders sırasında tahta/ekran parlar
 function egitimAlaniCiz(t) {
-  const e = sahne.egitim; if (!e) return;
-  const dersVar = !!(ogrenci && ogrenci.yaziyor);
-  if (e.pano && resimler.pano) {
-    const r = resimler.pano;
-    c.drawImage(r, Math.round(e.pano.x - r.width / 2), Math.round(e.pano.y - r.height), r.width, r.height);
-  }
-  if (!dersVar) return;
-  const m = e.pano ? { x: e.pano.x - 10, y: e.pano.y - 190 } : e.parlama;
-  const yari = (e.pano ? 150 : 260) + Math.sin(t * 2.5) * 14;
+  const e = sahne.egitim; if (!e || !(ogrenci && ogrenci.yaziyor)) return;
+  const m = e.parlama, yari = 200 + Math.sin(t * 2.5) * 14;
   c.save(); c.globalCompositeOperation = "lighter";
   const gr = c.createRadialGradient(m.x, m.y, 10, m.x, m.y, yari);
-  gr.addColorStop(0, e.pano ? "rgba(160,255,200,0.22)" : "rgba(90,220,255,0.30)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  gr.addColorStop(0, "rgba(140,230,255,0.26)"); gr.addColorStop(1, "rgba(0,0,0,0)");
   c.fillStyle = gr; c.fillRect(m.x - yari, m.y - yari, yari * 2, yari * 2);
   c.restore();
 }
@@ -930,8 +905,6 @@ document.getElementById("tg-kapat").addEventListener("click", async () => {
 // ---------------------------------------------------------------- başlat
 document.getElementById("oynat").addEventListener("click", bugunuOynat);
 document.getElementById("canli").addEventListener("click", canliyaDon);
-const sahneSecici = document.getElementById("sahne-sec");
-if (sahneSecici) sahneSecici.addEventListener("change", () => sahneSec(sahneSecici.value));
 
 saatGuncelle(); setInterval(saatGuncelle, 1000);
 yukle().then(() => {

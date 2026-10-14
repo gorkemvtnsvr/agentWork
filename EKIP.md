@@ -113,8 +113,9 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 - `ofis/ofis.py` (pywebview) `veri/olaylar/<bugün>.jsonl` dosyasını 1,5 sn'de bir okur, ajanları piksel-art ofiste canlandırır.
   Masaüstündeki "Ajan Ofisi" kısayoluyla açılır. Köprü: bugünün olay listesi (salt okuma) + Telegram hattını
   sabit süre listesinden seçerek açma/kapama. Dosya yolu ya da serbest değer dışarıdan alınmaz.
-- Sahneler değişebilir (panelde "Ofis" seçimi): Gökdelen çatısı (varsayılan), Hologram atölyesi, Klasik ofis. Her sahne
-  `ofis.js` → `SAHNELER` içinde kendi görselini, masa konumlarını, kapı ve Telegram lambası yerini taşır.
+- Sahne: geniş hologram atölyesi (`ofis.js` → `SAHNELER`: görsel, masa konumları, kapı, Telegram lambası, eğitim köşesi).
+  Yeni ofis eklemek = Higgsfield görseli + konum listesi.
+- İkon: `ofis/ajan_ofisi.ico` (Higgsfield); masaüstü kısayolu, pencere ve görev çubuğu (AppUserModelID) bunu kullanır.
 - "Şu an" kutusu kimin ne zamandır çalıştığını gösterir; mantıksal durum olay gelir gelmez değişir, animasyon yalnızca süs.
   60 dk'dır bitişi gelmeyen ajan "ses yok" görünür. Arayüz işlerinin sahibi `arayuz-tasarimcisi`dir.
 - **Eğitim sahnesi:** öğretmen çalışırken öğrencisi tahtanın (atölyede hologram ekranın) önünde not alır; öğrenci adı

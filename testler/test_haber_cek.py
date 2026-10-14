@@ -83,7 +83,148 @@ class SayfaTest(unittest.TestCase):
         self.assertEqual(o[0]["ozet"], "s")
 
 
+class HfTrendTest(unittest.TestCase):
+    def _cek(self, veri):
+        with mock.patch.object(hc.requests, "get", return_value=yanit(json_veri=veri)):
+            return hc.hf_trend_cek({"url": "u"})
+
+    def test_link_baslik_ve_ozet(self):
+        veri = [{"id": "org/model-1.5", "pipeline_tag": "robotics", "likes": 42, "createdAt": "t",
+                 "tags": [f"e{i}" for i in range(12)]}]
+        o = self._cek(veri)
+        self.assertEqual(o[0]["link"], "https://huggingface.co/org/model-1.5")
+        self.assertIn("robotics", o[0]["baslik"])
+        self.assertIn("42", o[0]["baslik"])
+        self.assertEqual(o[0]["ozet"], ", ".join(f"e{i}" for i in range(8)))  # ilk 8 etiket
+
+    def test_pipeline_yoksa_model_yazar(self):
+        o = self._cek([{"id": "a/b"}])
+        self.assertIn("model", o[0]["baslik"])
+        self.assertIn("0", o[0]["baslik"])
+
+    def test_kotu_kimlikler_atlanir(self):
+        kotu = ["a b/c", "a/b/c", "tek", "", "a/b c", "https://evil.com/x/y", "a/../b", "a\n/b", "a/b?x=1"]
+        veri = [{"id": k} for k in kotu] + [{"id": None}, {}] + [{"id": "iyi/model"}]
+        o = self._cek(veri)
+        self.assertEqual([x["link"] for x in o], ["https://huggingface.co/iyi/model"])
+
+    def test_nokta_dizinli_kimlik_atlanir(self):
+        """HATA (bilinen): regex "." karakterine izin verdiği için "../x" geçiyor; link .../../x olur."""
+        o = self._cek([{"id": "../x"}, {"id": "./x"}, {"id": "a/.."}, {"id": "../.."}])
+        self.assertEqual(o, [])
+
+
+class KaggleTest(unittest.TestCase):
+    def _kaggle(self, veri, alan="yarisma", kod=200, kimlik=("kul", "GIZLI-ANAHTAR-123")):
+        sozluk = {"KAGGLE_USERNAME": kimlik[0], "KAGGLE_KEY": kimlik[1]}
+        r = yanit(json_veri=veri)
+        r.status_code = kod
+        with mock.patch.object(hc, "ortam", side_effect=lambda ad, v=None: sozluk.get(ad, v)), \
+                mock.patch.object(hc.requests, "get", return_value=r) as g:
+            try:
+                return hc.kaggle_cek({"url": "https://k/api", "alan": alan}), g
+            except RuntimeError as e:
+                return e, g
+
+    def test_anahtar_yoksa_hata_ve_istek_yok(self):
+        for kimlik in ((None, None), ("kul", None), (None, "anahtar"), ("", "")):
+            sozluk = {"KAGGLE_USERNAME": kimlik[0], "KAGGLE_KEY": kimlik[1]}
+            with mock.patch.object(hc, "ortam", side_effect=lambda ad, v=None: sozluk.get(ad, v)), \
+                    mock.patch.object(hc.requests, "get") as g:
+                with self.assertRaises(RuntimeError) as bag:
+                    hc.kaggle_cek({"url": "u", "alan": "yarisma"})
+            g.assert_not_called()
+            for deger in kimlik:
+                if deger:
+                    self.assertNotIn(deger, str(bag.exception))
+
+    def test_auth_iletilir(self):
+        _, g = self._kaggle([])
+        self.assertEqual(g.call_args.kwargs["auth"], ("kul", "GIZLI-ANAHTAR-123"))
+
+    def test_401_hata_metni_anahtar_icermez(self):
+        hata, _ = self._kaggle([], kod=401)
+        self.assertIsInstance(hata, RuntimeError)
+        self.assertEqual(str(hata), "Kaggle HTTP 401")
+        self.assertNotIn("GIZLI-ANAHTAR-123", str(hata))
+        self.assertNotIn("kul", str(hata))
+
+    def test_200_disi_her_kod_hata(self):
+        for kod in (403, 404, 429, 500, 204):
+            hata, _ = self._kaggle([], kod=kod)
+            self.assertIsInstance(hata, RuntimeError, kod)
+
+    def test_yarisma_ref_ve_tam_url(self):
+        veri = [{"ref": "https://www.kaggle.com/competitions/titanic", "title": "T", "deadline": "2026-12-01"},
+                {"ref": "house-prices", "title": "H"}]
+        o, _ = self._kaggle(veri, "yarisma")
+        self.assertEqual([x["link"] for x in o], ["https://www.kaggle.com/competitions/titanic",
+                                                   "https://www.kaggle.com/competitions/house-prices"])
+        self.assertEqual(o[0]["tarih"], "2026-12-01")
+
+    def test_veri_seti_ref_ve_tam_url(self):
+        veri = [{"ref": "https://www.kaggle.com/datasets/sahip/robot-verisi", "title": "R", "subtitle": "alt"},
+                {"ref": "sahip2/veri.v2", "title": "V", "lastUpdated": "2026-10-01"}]
+        o, _ = self._kaggle(veri, "veri")
+        self.assertEqual([x["link"] for x in o], ["https://www.kaggle.com/datasets/sahip/robot-verisi",
+                                                   "https://www.kaggle.com/datasets/sahip2/veri.v2"])
+        self.assertEqual(o[0]["ozet"], "alt")
+        self.assertEqual(o[1]["tarih"], "2026-10-01")
+
+    def test_kotu_ref_atlanir(self):
+        kotu = ["a b", "a/b/c", "", "x?y=1", "a/../b", "javascript:alert(1)", "https://evil.com/x"]
+        veri = [{"ref": k, "title": "k"} for k in kotu] + [{}, {"ref": None}] + [{"ref": "sahip/iyi", "title": "i"}]
+        for alan in ("yarisma", "veri"):
+            o, _ = self._kaggle(veri, alan)
+            self.assertEqual(len(o), 1, (alan, [x["link"] for x in o]))
+            self.assertTrue(o[0]["link"].endswith("/sahip/iyi"))
+
+    def test_nokta_dizinli_ref_atlanir(self):
+        """HATA (bilinen): KAGGLE_REF "." karakterine izin veriyor; "../x" geçip .../competitions/../x oluyor."""
+        for alan in ("yarisma", "veri"):
+            o, _ = self._kaggle([{"ref": "../x", "title": "k"}, {"ref": "..", "title": "k"}], alan)
+            self.assertEqual(o, [], alan)
+
+
+class GithubTrendingDesenTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from ortak import yaml_oku
+        k = next(x for x in yaml_oku("kaynaklar.yaml")["kaynaklar"] if x["ad"] == "GitHub Trending")
+        cls.k = k
+
+    def test_menu_linkleri_dislanir_depo_kabul(self):
+        import re
+        for kotu in ("/features/copilot", "/trending/developers", "/sponsors/explore", "/login?return_to=x",
+                     "/topics/python", "/about", "/pricing", "/owner/repo/issues", "/"):
+            self.assertIsNone(re.search(self.k["desen"], kotu), kotu)
+        for iyi in ("/owner/repo", "/owner-x/repo.name", "/a/b_c"):
+            self.assertIsNotNone(re.search(self.k["desen"], iyi), iyi)
+
+    def test_sayfa_cek_ile_uctan_uca(self):
+        html = ('<a href="/features/copilot">c</a><a href="/trending/developers">d</a>'
+                '<a href="/sponsors/explore">s</a><a href="/login?return_to=x">l</a>'
+                '<a href="/owner/repo">owner / repo</a>')
+        with mock.patch.object(hc.requests, "get", return_value=yanit(html)):
+            o = hc.sayfa_cek(self.k)
+        self.assertEqual([x["link"] for x in o], ["https://github.com/owner/repo"])
+
+
 class KaynakListesiTest(unittest.TestCase):
+    def test_yeni_kaynaklar_kayitli(self):
+        from ortak import yaml_oku
+        ad = {x["ad"]: x for x in yaml_oku("kaynaklar.yaml")["kaynaklar"]}
+        for a in ("GitHub Trending", "HF trend modeller", "HF robotik modeller", "Hugging Face Blog"):
+            self.assertIn(a, ad)
+        kaggle = [x for x in ad.values() if x["tur"] == "kaggle"]
+        self.assertEqual(len(kaggle), 3)
+        for x in kaggle:
+            self.assertIn(x.get("alan"), ("yarisma", "veri"), x["ad"])
+            self.assertTrue(x["url"].startswith("https://www.kaggle.com/api/"), x["ad"])
+        for x in ad.values():
+            if x["tur"] == "hf_trend":
+                self.assertTrue(x["url"].startswith("https://huggingface.co/api/models"), x["ad"])
+
     def test_kapatilan_kaynak_listede_yok_ve_yaml_gecerli(self):
         from ortak import yaml_oku
         k = yaml_oku("kaynaklar.yaml")["kaynaklar"]

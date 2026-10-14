@@ -1,4 +1,4 @@
-# Haber/araştırma kaynakları. haber_cek.py "rss", "sayfa" ve "hf_api" türlerini 0 token ile çeker.
+# Haber/araştırma kaynakları. haber_cek.py "rss", "sayfa", "hf_api", "hf_trend" ve "kaggle" türlerini 0 token ile çeker.
 # "sosyal" bölümü betikle çekilmez; sosyal-izci ajanı web aramasıyla takip eder.
 # Kaynak: takipKaynaklari.md (Görkem) + uzay eklemeleri. URL'ler test-muhendisi tarafından doğrulanır.
 
@@ -18,6 +18,8 @@ kaynaklar:
   - {ad: r/LocalLLaMA, kategori: ai, tur: rss, url: "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=day", sinir: 5}
   - {ad: The Batch, kategori: ai, tur: sayfa, url: "https://www.deeplearning.ai/the-batch/", desen: "/the-batch/[a-z0-9-]+"}
   - {ad: Trendshift, kategori: trend, tur: sayfa, url: "https://trendshift.io/", desen: "^/repositories/\\d+$", sinir: 15}
+  # GitHub günlük trend depoları (Görkem 2026-10-13). Desen menü linklerini dışlar, yalnızca /sahip/depo.
+  - {ad: GitHub Trending, kategori: trend, tur: sayfa, url: "https://github.com/trending?since=daily", desen: "^/(?!features|solutions|resources|sponsors|trending|topics|collections|enterprise|customer-stories|security|marketplace|pricing|login|signup|readme|events|team|about|site|github-copilot|why-github|apps|orgs|mcp|newsroom|partners)[\\w.-]+/[\\w.-]+$", sinir: 10}
 
   # --- Derin analiz ---
   - {ad: Import AI, kategori: analiz, tur: rss, url: "https://importai.substack.com/feed", sinir: 2}
@@ -29,6 +31,14 @@ kaynaklar:
 
   # --- Akademik ---
   - {ad: HF Daily Papers, kategori: akademik, tur: hf_api, url: "https://huggingface.co/api/daily_papers", sinir: 10}
+  # Hugging Face (Görkem 2026-10-13): trend modeller, robotik trend modeller, blog. Trend Space'ler eklenmedi (gürültülü).
+  - {ad: HF trend modeller, kategori: trend, tur: hf_trend, url: "https://huggingface.co/api/models?sort=trendingScore&limit=10", sinir: 8}
+  - {ad: HF robotik modeller, kategori: robotik, tur: hf_trend, url: "https://huggingface.co/api/models?sort=trendingScore&limit=10&pipeline_tag=robotics", sinir: 6}
+  - {ad: Hugging Face Blog, kategori: ai, tur: rss, url: "https://huggingface.co/blog/feed.xml", sinir: 4}
+  # Kaggle (Görkem 2026-10-13): açık akış yok; kimlik .env'de KAGGLE_USERNAME / KAGGLE_KEY. Yoksa yalnızca hata satırı düşer.
+  - {ad: Kaggle yarışmaları, kategori: trend, tur: kaggle, alan: yarisma, url: "https://www.kaggle.com/api/v1/competitions/list?sortBy=recentlyCreated", sinir: 5}
+  - {ad: Kaggle robotik veri setleri, kategori: robotik, tur: kaggle, alan: veri, url: "https://www.kaggle.com/api/v1/datasets/list?sortBy=hottest&search=robotics", sinir: 4}
+  - {ad: Kaggle AI veri setleri, kategori: trend, tur: kaggle, alan: veri, url: "https://www.kaggle.com/api/v1/datasets/list?sortBy=hottest&search=llm", sinir: 4}
   - {ad: arXiv cs.RO, kategori: akademik, tur: rss, url: "https://rss.arxiv.org/rss/cs.RO", sinir: 8}
   - {ad: arXiv cs.AI, kategori: akademik, tur: rss, url: "https://rss.arxiv.org/rss/cs.AI", sinir: 5}
 

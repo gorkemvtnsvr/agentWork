@@ -58,9 +58,6 @@ h1 { margin: 0; font: 46px/0.9 var(--baslik); letter-spacing: 1.5px; color: var(
 .baglanti.acik::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
   background: var(--yesil); box-shadow: 0 0 0 2px var(--murekkep); animation: nabiz 1.6s ease-in-out infinite; }
 .baglanti.hatali { color: var(--hata); }
-.ofis-sec { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 8px;
-  font-size: 13px; color: var(--soluk); }
-.ofis-sec select { flex: 1; }
 
 .kutu { background: var(--gece-2); border: 3px solid var(--murekkep); box-shadow: 4px 4px 0 var(--murekkep);
   padding: 9px 11px 11px; }

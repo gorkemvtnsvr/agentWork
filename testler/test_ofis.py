@@ -6,7 +6,6 @@ import importlib.util
 import json
 import os
 import sys
-import tempfile
 import time
 import unittest
 from datetime import date
@@ -305,60 +304,12 @@ sprite = sprite_yukle()
 
 
 @unittest.skipIf(sprite is None, "numpy/PIL yok")
-class NesneHazirlaTest(unittest.TestCase):
-    """nesneleri_hazirla: geçici KOK ile, sentetik görselle; gerçek ofis/arayuz'a yazılmaz."""
+class DislaTest(unittest.TestCase):
+    """sprite_hazirla.DISLA: atlanan kare haritası."""
 
-    def setUp(self):
-        self._g = tempfile.TemporaryDirectory()
-        self.addCleanup(self._g.cleanup)
-        self.kok = Path(self._g.name)
-        (self.kok / "varliklar" / "nesne").mkdir(parents=True)
-        y = mock.patch.object(sprite, "KOK", self.kok)
-        y.start()
-        self.addCleanup(y.stop)
-
-    def sentetik(self, ad):
-        # beyaz zemin, siyah çerçeveli kırmızı dikdörtgen
-        img = sprite.Image.new("RGB", (400, 400), (255, 255, 255))
-        d = sprite.ImageDraw.Draw(img)
-        d.rectangle([100, 100, 300, 300], fill=(200, 30, 30), outline=(0, 0, 0), width=6)
-        img.save(self.kok / "varliklar" / "nesne" / ad)
-
-    def calistir(self):
-        with mock.patch("builtins.print"):
-            sprite.nesneleri_hazirla()
-
-    def test_disla_ve_genislik_haritasi(self):
+    def test_disla_haritasi(self):
         self.assertEqual(sprite.DISLA["ogretmen"], (0, 1, 5))
         self.assertEqual(sprite.DISLA["caylak"], (3, 7))
-        self.assertEqual(sprite.NESNE_GENISLIK["egitim_kosesi"], 250)
-
-    def test_varsayilan_genislik_200_ve_arka_plan_saydam(self):
-        self.sentetik("masa.png")
-        self.calistir()
-        cikti = self.kok / "arayuz" / "nesne" / "masa.png"
-        self.assertTrue(cikti.exists())
-        im = sprite.Image.open(cikti)
-        self.assertEqual(im.mode, "RGBA")
-        self.assertEqual(im.width, 200)
-        self.assertEqual(im.getpixel((100, im.height // 2))[3], 255)   # gövde opak
-
-    def test_ozel_genislik_egitim_kosesi(self):
-        self.sentetik("egitim_kosesi.png")
-        self.calistir()
-        im = sprite.Image.open(self.kok / "arayuz" / "nesne" / "egitim_kosesi.png")
-        self.assertEqual(im.width, 250)
-
-    def test_gercek_arayuze_yazilmadi(self):
-        self.sentetik("masa.png")
-        gercek = yardimci.KOK / "ofis" / "arayuz" / "nesne" / "masa.png"
-        self.assertFalse(gercek.exists())
-        self.calistir()
-        self.assertFalse(gercek.exists())
-
-    def test_nesne_klasoru_bossa_hata_vermez(self):
-        self.calistir()
-        self.assertTrue((self.kok / "arayuz" / "nesne").is_dir())
 
 
 if __name__ == "__main__":

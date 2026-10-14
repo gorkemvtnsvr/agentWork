@@ -99,10 +99,38 @@ class Kopru:
         return self.telegram_durum()
 
 
+IKON = KOK / "ajan_ofisi.ico"   # Higgsfield üretimi (ofis/varliklar/ikon), kısayol da bunu kullanır
+
+
+def _windows_kimligi() -> None:
+    """Görev çubuğu uygulamayı pythonw olarak değil "Ajan Ofisi" olarak gruplasın ve pencere ikonunu göstersin."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Gorkem.AjanOfisi")
+        except (AttributeError, OSError):
+            pass
+
+
+def _pencere_ikonu(pencere) -> None:
+    """pywebview Windows'ta (WinForms) icon parametresini kullanmaz; ikon formun kendisine verilir."""
+    if sys.platform != "win32" or not IKON.exists():
+        return
+    try:
+        from System import Action  # pythonnet: pywebview'in WinForms arka ucuyla gelir
+        from System.Drawing import Icon
+        form = pencere.native
+        form.Invoke(Action(lambda: setattr(form, "Icon", Icon(str(IKON)))))
+    except Exception:  # noqa: BLE001 — ikon süs; pencereyi asla düşürmemeli
+        pass
+
+
 def main() -> int:
-    webview.create_window("Ajan Ofisi", str(KOK / "arayuz" / "index.html"), js_api=Kopru(),
-                          width=1360, height=800, min_size=(960, 600), background_color="#1b1d26")
-    webview.start()
+    _windows_kimligi()
+    pencere = webview.create_window("Ajan Ofisi", str(KOK / "arayuz" / "index.html"), js_api=Kopru(),
+                                    width=1360, height=800, min_size=(960, 600), background_color="#0f1630")
+    pencere.events.shown += lambda: _pencere_ikonu(pencere)
+    webview.start(icon=str(IKON))
     return 0
 
 

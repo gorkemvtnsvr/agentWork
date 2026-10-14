@@ -9,7 +9,7 @@ Görkem'in kişisel asistanı. Her gün otomatik olarak şunları yapar:
 Gün içinde Görkem Telegram'dan şifreyle bağlanıp iş verebilir. Ajanların o an ne yaptığı **Ajan Ofisi** masaüstü
 uygulamasında canlı görünür.
 
-![Ajan Ofisi: gökdelen çatısı](belgeler/gorseller/ofis-gokdelen.png)
+![Ajan Ofisi](belgeler/gorseller/ofis-atolye.png)
 
 ## Nasıl çalışır
 ```mermaid
@@ -78,10 +78,8 @@ Spider-Man'dir; avatarlar ve ofisler Higgsfield ile üretildi.
 - **Şu an** kutusu kimin, ne zamandır çalıştığını gösterir. Şef iş verince ajana bir ağ ipi uzanır; iş bitince ajan
   raporunu Şef'e yürüyerek götürür.
 - Öğretmen yeni bir ajanı eğitirken öğrencisi tahtanın önünde not alır; sınavı geçince "MEZUN!" olur ve göreve başlar.
-- Ofis değiştirilebilir: Gökdelen çatısı, Hologram atölyesi, Klasik ofis.
+- Ofis: geniş hologram atölyesi; öğretmenin masası ve kara tahtası sağ köşede.
 - Uygulama yalnızca olay günlüğünü okur (kim, ne zaman, ne yaptı); mail, mesaj ya da web içeriği taşımaz.
-
-![Ajan Ofisi: hologram atölyesi](belgeler/gorseller/ofis-atolye.png)
 
 ## Güvenlik ilkeleri
 - **Yetkiler dar tutulur.** Mail için yalnızca okuma izni var (Gmail: `gmail.readonly`, okul: salt-okunur IMAP). Takvime yalnızca **ekleme** yapılır.

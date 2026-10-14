@@ -19,7 +19,7 @@ import feedparser
 import requests
 
 from guvenlik import html_temizle, metin_temizle, supheli_tespit
-from ortak import VERI, bugun, json_yaz, yaml_oku
+from ortak import VERI, bugun, json_yaz, ortam, yaml_oku
 
 BASLIK = {"User-Agent": "Mozilla/5.0 (agentWork kisisel haber okuyucu)"}
 ZAMAN_ASIMI = 20
@@ -75,7 +75,50 @@ def hf_cek(k: dict) -> list[dict]:
             for p in yanit.json()]
 
 
-CEKICILER = {"rss": rss_cek, "sayfa": sayfa_cek, "hf_api": hf_cek}
+HF_KIMLIK = re.compile(r"^\w[\w.-]*/\w[\w.-]*$")   # her parça harf/rakamla başlar: "../x" geçmez
+
+
+def hf_trend_cek(k: dict) -> list[dict]:
+    """Hugging Face trend modelleri (API, JSON). Kimliği "sahip/ad" biçiminde olmayan kayıt atlanır."""
+    yanit = requests.get(k["url"], headers=BASLIK, timeout=ZAMAN_ASIMI)
+    yanit.raise_for_status()
+    ogeler = []
+    for m in yanit.json():
+        kimlik = str(m.get("id") or "")
+        if not HF_KIMLIK.match(kimlik):
+            continue
+        tur = m.get("pipeline_tag") or "model"
+        ogeler.append({"baslik": kisa(f"{kimlik} ({tur}, {m.get('likes', 0)} beğeni)", 200),
+                       "link": f"https://huggingface.co/{kimlik}", "tarih": m.get("createdAt", ""),
+                       "ozet": kisa(", ".join(str(e) for e in (m.get("tags") or [])[:8]))})
+    return ogeler
+
+
+KAGGLE_REF = re.compile(r"^\w[\w.-]*(/\w[\w.-]*)?$")
+
+
+def kaggle_cek(k: dict) -> list[dict]:
+    """Kaggle API (salt okuma: yalnızca liste). k["alan"]: "yarisma" ya da "veri".
+    Kimlik .env'deki KAGGLE_USERNAME / KAGGLE_KEY; hiçbir çıktıya ya da hata mesajına yazılmaz."""
+    kullanici, anahtar = ortam("KAGGLE_USERNAME"), ortam("KAGGLE_KEY")
+    if not kullanici or not anahtar:
+        raise RuntimeError(".env'de KAGGLE_USERNAME / KAGGLE_KEY yok")
+    yanit = requests.get(k["url"], headers=BASLIK, timeout=ZAMAN_ASIMI, auth=(kullanici, anahtar))
+    if yanit.status_code != 200:
+        raise RuntimeError(f"Kaggle HTTP {yanit.status_code}")
+    alan = "competitions" if k.get("alan") == "yarisma" else "datasets"
+    ogeler = []
+    for o in yanit.json():
+        ref = str(o.get("ref") or "").rstrip("/").rsplit(f"/{alan}/", 1)[-1]
+        if not KAGGLE_REF.match(ref):
+            continue
+        ek = o.get("deadline") or o.get("lastUpdated") or ""
+        ogeler.append({"baslik": kisa(o.get("title", ""), 200), "link": f"https://www.kaggle.com/{alan}/{ref}",
+                       "tarih": str(ek), "ozet": kisa(o.get("description") or o.get("subtitle") or "")})
+    return ogeler
+
+
+CEKICILER = {"rss": rss_cek, "sayfa": sayfa_cek, "hf_api": hf_cek, "hf_trend": hf_trend_cek, "kaggle": kaggle_cek}
 
 
 def main() -> int:
