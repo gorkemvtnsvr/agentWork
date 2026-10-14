@@ -46,3 +46,14 @@ Bir ders ≥2 kez tekrar ederse `.claude/skills/` altında skill'e dönüştür�
 - **Higgsfield ücretsiz plan:** paralel istek 429; tek tek gönder. Düşen iş kredi iade eder.
 - **Görkem ofiste göreve özgü aksiyonları benden bekliyor** (eğitim sahnesi); README görseli yalnızca genel yapı bölümlerinde.
 - **Ders adımı commit'ten önce yapılır;** Görkem "Obsidian yapıldı mı" diye sordu.
+
+## 2026-10-14 (Şef paneli, toplantı, Kaggle, Apify X/LinkedIn, tek ajan turu)
+- **Günlük veri dosyası üzerine yazılmaz, birleştirilir; kalıcı yazım ekrana yazmadan önce gelir.** Gün içi ikinci sosyal turu 47 gönderiyi 1'e indirdi; konsol kodlama hatası (cp1254) dosya yazılmadan programı düşürdü ama "görülen" listesi yazılmıştı → gönderiler kayboldu. 2 tekrar → skill: `.claude/skills/veri-kaybi-onle`.
+- **"Boş sonuç" ≠ "içerik yok":** apidojo X aktörü ücretsiz Apify planında her sorguya `noResults` döndü; kod bunu sessizce atıyordu. Yeni kaynağı tek bir ham çağrıyla doğrula; atlanan öğeyi say (`atlanan`).
+- **Tahmini adres doğrulanmadan bırakılmaz:** LinkedIn `figureai` yanlıştı (`figure-ai`), 1X hiç bulunamadı.
+- **Görkem'in süzgeç tercihi:** konu dışı içerik istemiyor ("saçma sapan veri çekme"); Tesla serbest, futbol yok. Çevre hesapları (takip edilenlerin takip ettikleri) yalnız ilgi süzgeciyle.
+- **Rutin sırasında korumalı dosya düzenlenmez** (butunluk sessizce geri aldı; 2. tekrar, `guvenli-duzenleme` skill'ine yazıldı).
+- **PowerShell yerel komuta çift tırnaklı argüman bozulur** → istem stdin'den, commit mesajı `-F` dosyasından.
+- **Arka planda Python çıktısı tamponlanır;** `timeout` ile öldürülünce hiçbir şey görünmez → `python -u`.
+- **Görkem: "gereksiz test/doğrulama yapma"** — doğrulamayı yalnız riskli yerde ve tek çağrıyla yap.
+- **Sır sızıntısı kayıtta da olur:** Telegram hatası bot token'lı URL'yi loga yazdı → hata metni maskelenir, zincir kesilir (`from None`).

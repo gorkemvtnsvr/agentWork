@@ -38,10 +38,11 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | 08:0x | posta-eleyici | `belirsiz` mail varsa |
 | 08:0x | posta-analist | `persona`/`onemli` mail varsa |
 | 08:0x | arastirma-izci | yeni haber varsa (yoksa web oturumu hiç açılmaz) |
-| 08:0x | `sosyal_cek.py` (0 token, Apify) → sosyal-izci | yeni gönderi varsa; yalnız `kaynaklar.yaml > sosyal` hesapları/aramaları, kod süzgeci, harcama tavanı |
+| 08:0x | `sosyal_cek.py` (0 token, Apify) → sosyal-izci | yeni gönderi varsa; yalnız `kaynaklar.yaml > sosyal` hesapları/aramaları ve X çevresi (@selmaaii ve takip ettikleri, liste haftalık), kod süzgeci, harcama tavanı |
 | 08:1x | betikler: bütünlük denetimi, takvim, brifing; Telegram tam **08:15**, git | Her zaman |
 | **21:00 her gün** | betik: Telegram sorusu | 0 token, ajan yok |
 | **Pazar 08:0x** | arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
+| İstek üzerine | tek ajan turu: Ajan Ofisi'nde kartta "Çalıştır" (`sabah_rutini.ps1 -Yalniz posta\|arastirma\|sosyal`) | Yalnız o ajanın verisi ve ajanı; Telegram'a yalnız o bölüm |
 | İstek üzerine | sosyal-izci (`/incele` hesap ya da gönderi) | Şifreli Telegram oturumu ya da Şef paneli; Görkem'in hesabına bağlanılmaz |
 | Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma) | Şifreyle doğrulanmış Telegram oturumu; niyeti Haiku sınıflandırır |
 | Gün içi (Şef paneli) | Şef + işe göre her ajan | Ajan Ofisi açılışında bir kez şifre; tam Claude Code oturumu |

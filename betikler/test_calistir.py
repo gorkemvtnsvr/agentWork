@@ -38,4 +38,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # cp1254 konsolda emoji çökertmesin
     sys.exit(main())

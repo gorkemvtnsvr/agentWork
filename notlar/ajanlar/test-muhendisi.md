@@ -16,3 +16,8 @@
 - testler/test_haber_cek.py: +12 test (HfTrendTest, KaggleTest, GithubTrendingDesenTest, yeni kaynak kaydı). Ağ yok; hc.ortam ve requests.get yamalı, .env okunmadı.
 - Sonuç: 30 test, 28 geçti, 2 kaldı. Kalan ikisi gerçek üretim hatası: HF_KIMLIK ve KAGGLE_REF "." karakterine izin verdiği için "../x", "./x", "a/.." geçiyor (link .../../x). Düşük risk (aynı alan adı), regex'e nokta dizini reddi eklenmeli.
 - Ders: kimlik süzme regex'lerinde karakter sınıfına "." koyunca yalnızca nokta içeren dizinler de geçer; reddi ayrıca test et.
+
+## 2026-10-14 · sosyal_cek, brifing --bolum, sabah_rutini -Yalniz, ofis rutin_calistir
+- +73 test (test_sosyal_cek.py yeni; BolumTest, TekAjanTuruTest, RutinTurTest). 589 test geçti, 1 bilinen hata işaretli. Apify/Popen mock.
+- Bulgular: --tumu görülen listesine yinelenen yazıyor; test_calistir.py emojili hatada UnicodeEncodeError ile çöküyor.
+- Ders: kodlama ve kaçış sorunlarında (heredoc içinde \n) test dosyalarını Write/Edit ile yaz; Python heredoc'ta ters bölü dizileri bozulabiliyor.

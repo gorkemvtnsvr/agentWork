@@ -202,6 +202,7 @@ def gunluk(deneme: bool = False, tumu: bool = False) -> int:
             print(f"{ad} → {aktor}: {json.dumps(girdi, ensure_ascii=False)[:300]}")
         return 0
     gorulen = _gorulen()
+    gorulen_eski = set(gorulen)
     gunluk_dosya = VERI / "sosyal" / f"{bugun()}.json"
     try:
         onceki = json.loads(gunluk_dosya.read_text(encoding="utf-8"))
@@ -209,7 +210,7 @@ def gunluk(deneme: bool = False, tumu: bool = False) -> int:
         onceki = {}
     eski = [o for o in (onceki.get("ogeler") or []) if isinstance(o, dict) and o.get("link")]
     gorulen_kume = {o["link"] for o in eski} if tumu else set(gorulen) | {o["link"] for o in eski}
-    ogeler, elenen = [], 0
+    ogeler, elenen, atlanan = [], 0, 0
     for aktor, ad, girdi, cevir in isler:
         try:
             ham = apify(aktor, girdi, tavan)
@@ -218,10 +219,14 @@ def gunluk(deneme: bool = False, tumu: bool = False) -> int:
             continue
         for o in ham:
             oge = cevir(o, ad)
-            if not oge or not oge["link"] or oge["link"] in gorulen_kume:
+            if not oge or not oge["link"]:   # retweet, boş sonuç ya da tanınmayan tip: sessizce kaybolmasın
+                atlanan += 1
+                continue
+            if oge["link"] in gorulen_kume:
                 continue
             gorulen_kume.add(oge["link"])
-            gorulen.append(oge["link"])
+            if oge["link"] not in gorulen_eski:   # --tumu: zaten görülen bağlantı ikinci kez yazılmasın
+                gorulen.append(oge["link"])
             if ilgili(oge, ayar):
                 ogeler.append(oge)
             else:
@@ -231,7 +236,7 @@ def gunluk(deneme: bool = False, tumu: bool = False) -> int:
     yol = json_yaz("sosyal", {"hatalar": hatalar, "yeni": len(ogeler), "ogeler": eski + ogeler})
     GORULEN.write_text(json.dumps(gorulen[-GORULEN_SINIRI:], ensure_ascii=False), encoding="utf-8")
     print(f"{len(ogeler)} yeni gönderi → x {sum(o['platform'] == 'x' for o in ogeler)}, "
-          f"linkedin {sum(o['platform'] == 'linkedin' for o in ogeler)} · süzgeçte elenen {elenen} · "
+          f"linkedin {sum(o['platform'] == 'linkedin' for o in ogeler)} · süzgeçte elenen {elenen} · atlanan {atlanan} · "
           f"günde toplam {len(eski) + len(ogeler)}")
     for h in hatalar:
         print("HATA", h, file=sys.stderr)

@@ -192,6 +192,79 @@ class TelegramHattiTest(unittest.TestCase):
         self.assertEqual(self.yaz.call_count, 2)     # tüm yazmalar mock'a gitti
 
 
+class RutinTurTest(unittest.TestCase):
+    """Kopru.rutin_calistir: tam tur ve tek ajan turu (-Yalniz). Popen mock; gerçek süreç/rutin yok."""
+
+    def setUp(self):
+        self.popen = mock.Mock()
+        self.durum = {"calisiyor": False, "basladi": "", "son": ""}
+        for y in (mock.patch.object(ofis.subprocess, "Popen", self.popen),
+                  mock.patch.object(ofis.Kopru, "rutin_durum", side_effect=lambda: dict(self.durum))):
+            y.start()
+            self.addCleanup(y.stop)
+        self.kopru = ofis.Kopru()
+
+    def _komut(self):
+        return self.popen.call_args.args[0]
+
+    def test_tam_tur_yalniz_parametresiz(self):
+        sonuc = self.kopru.rutin_calistir()
+        self.popen.assert_called_once()
+        self.assertNotIn("-Yalniz", self._komut())
+        self.assertTrue(self._komut()[-1].endswith("sabah_rutini.ps1"))
+        self.assertNotIn("hata", sonuc)
+
+    def test_izinli_ajanlar_dogru_yalniz_degeri(self):
+        beklenen = {"posta-analist": "posta", "posta-eleyici": "posta", "arastirma-izci": "arastirma", "sosyal-izci": "sosyal"}
+        self.assertEqual(ofis.TEK_AJAN_TURU, beklenen)
+        for ajan, tur in beklenen.items():
+            with self.subTest(ajan=ajan):
+                self.popen.reset_mock()
+                self.kopru.rutin_calistir(ajan)
+                self.assertEqual(self._komut()[-2:], ["-Yalniz", tur])
+
+    def test_izin_disi_ajan_hata_surec_baslamaz(self):
+        for kotu in ("kalite-kontrolcu", "test-muhendisi", "sef", "posta", "POSTA-ANALIST", "posta-analist ",
+                     "posta-analist; calc", "../x", "-Yalniz", "tam", "__class__", "0"):
+            with self.subTest(ajan=kotu):
+                sonuc = self.kopru.rutin_calistir(kotu)
+                self.assertIn("hata", sonuc)
+        self.popen.assert_not_called()
+
+    def test_ajan_degeri_komuta_dogrudan_gecmez(self):
+        """Kullanıcı metni değil, izin listesindeki sabit değer iletilir."""
+        self.kopru.rutin_calistir("sosyal-izci")
+        self.assertNotIn("sosyal-izci", self._komut())
+
+    def test_calisirken_ikinci_tur_baslamaz(self):
+        self.durum["calisiyor"] = True
+        for ajan in ("", "sosyal-izci"):
+            sonuc = self.kopru.rutin_calistir(ajan)
+            self.assertIn("zaten çalışıyor", sonuc["hata"])
+        self.popen.assert_not_called()
+
+    def test_popen_guvenli_arguman_ve_gizli_konsol(self):
+        self.kopru.rutin_calistir("arastirma-izci")
+        komut, kw = self.popen.call_args.args[0], self.popen.call_args.kwargs
+        self.assertEqual(komut[0], "powershell.exe")
+        self.assertIn("-NoProfile", komut)
+        self.assertIs(kw.get("shell", False), False)
+        self.assertEqual(kw["stdin"], ofis.subprocess.DEVNULL)
+
+    def test_izin_listesi_ajan_dosyalari_ve_ps1_validateset_ile_tutarli(self):
+        ajanlar = {p.stem for p in (yardimci.KOK / ".claude" / "agents").glob("*.md")}
+        ps1 = (yardimci.BETIKLER / "sabah_rutini.ps1").read_text(encoding="utf-8-sig")
+        izinli = set(__import__("re").search(r'ValidateSet\(([^)]*)\)', ps1).group(1).replace('"', "").replace(" ", "").split(","))
+        for ajan, tur in ofis.TEK_AJAN_TURU.items():
+            self.assertIn(ajan, ajanlar)
+            self.assertIn(tur, izinli)
+
+    def test_arayuz_tek_ajan_kumesi_izin_listesiyle_ayni(self):
+        js = (yardimci.KOK / "ofis" / "arayuz" / "ofis.js").read_text(encoding="utf-8")
+        kume = __import__("re").search(r'const TEK_AJAN = new Set\(\[([^\]]*)\]\)', js).group(1)
+        self.assertEqual(set(__import__("re").findall(r'"([^"]+)"', kume)), set(ofis.TEK_AJAN_TURU))
+
+
 class EgitimTest(yardimci.GeciciVeriTest):
     """Kopru.egitim: en yeni eğitim kaydının yalnızca adı; içerik okunmaz; ad süzülür."""
 

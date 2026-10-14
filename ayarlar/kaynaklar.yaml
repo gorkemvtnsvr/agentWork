@@ -127,11 +127,11 @@ sosyal:
       - {ad: Anthropic, url: "https://www.linkedin.com/company/anthropicresearch/"}
       - {ad: Physical Intelligence, url: "https://www.linkedin.com/company/physical-intelligence/"}
       - {ad: NVIDIA, url: "https://www.linkedin.com/company/nvidia/"}
-      - {ad: Figure AI, url: "https://www.linkedin.com/company/figureai/"}
+      - {ad: Figure AI, url: "https://www.linkedin.com/company/figure-ai/"}
       - {ad: Boston Dynamics, url: "https://www.linkedin.com/company/boston-dynamics/"}
       - {ad: Unitree, url: "https://www.linkedin.com/company/unitree-robotics/"}
       - {ad: Agility Robotics, url: "https://www.linkedin.com/company/agility-robotics/"}
-      - {ad: 1X, url: "https://www.linkedin.com/company/1x-technologies/"}
+      # 1X: LinkedIn sayfası bulunamadı (5 adres denendi, 2026-10-14); X'te @1x_tech takipte
     aramalar:   # herkese açık gönderi araması (insanların projeleri), son 24 saat, ilgiye göre
       - robotics project
       - embedded systems project

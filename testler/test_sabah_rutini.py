@@ -113,7 +113,7 @@ class SabahRutiniTest(unittest.TestCase):
     def test_web_orkestrasi_yalniz_haber_ya_da_sosyal_varsa_veya_pazar(self):
         m = re.sub(r"`\s*\n\s*", " ", self.metin)
         self.assertRegex(m, r"if \(\$Pazar -or \$HaberSayi -gt 0 -or \$SosyalSayi -gt 0\) \{\s*Adim \"web-orkestrasi\"")
-        self.assertRegex(m, r"\$Pazar = \(Get-Date\)\.DayOfWeek -eq \"Sunday\"")
+        self.assertRegex(m, r"\$Pazar = \$Tam -and \(Get-Date\)\.DayOfWeek -eq \"Sunday\"")   # haftalık yalnız tam turda
         # sosyal-izci (2026-10-14'ten beri aktif) web ekibinde; posta ekibinde asla
         web = re.search(r'Adim "web-orkestrasi".*', m).group(0)
         self.assertIn("sosyal-izci", web)
@@ -224,6 +224,83 @@ class SabahRutiniTest(unittest.TestCase):
         # dinleyici yasağı, sabah yasağının yerini tutar (hiçbir sabah yasağı eksilmemeli)
         self.assertTrue(set(self.ogeler("WebYasak")) <= set(web_yasak.split(",")))
         self.assertTrue(set(self.ogeler("PostaYasak")) <= set(posta_yasak.split(",")))
+
+
+class TekAjanTuruTest(unittest.TestCase):
+    """-Yalniz posta|arastirma|sosyal (Ajan Ofisi tek ajan turu): parametre, adım kapıları, çıktı dosyası. Betik çalıştırılmaz."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.metin = YOL.read_text(encoding="utf-8-sig")
+        cls.m = re.sub(r"`\s*\n\s*", " ", cls.metin)
+
+    def _adim_kapisi(self, adim, kapi):
+        self.assertRegex(self.m, r"if \(\$%s\) \{ Adim \"%s\" \{" % (re.escape(kapi), re.escape(adim)), f"{adim} -> ${kapi}")
+
+    def test_param_validateset_ve_bos_varsayilan(self):
+        # PowerShell ayrıştırıcısıyla: ValidateSet değerleri tam bu üçü + boş; varsayılan ""
+        komut = ("$h=$null;$t=$null;$a=[System.Management.Automation.Language.Parser]::ParseFile("
+                 f"'{YOL}',[ref]$t,[ref]$h);$p=$a.ParamBlock.Parameters[0];"
+                 "$p.Name.VariablePath.UserPath;$p.DefaultValue.Value;"
+                 "($p.Attributes|%{$_.TypeName.Name});"
+                 "($p.Attributes|?{$_.TypeName.Name -eq 'ValidateSet'}|%{$_.PositionalArguments|%{$_.Value}}) -join '|'")
+        c = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", komut],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
+        satirlar = c.stdout.splitlines()
+        self.assertEqual(satirlar[0], "Yalniz")
+        self.assertIn("ValidateSet", satirlar)
+        self.assertEqual(satirlar[-1], "|posta|arastirma|sosyal")
+        self.assertEqual(len(re.findall(r"^param\(", self.metin, re.M)), 1)
+
+    def test_tam_yalniz_bosken(self):
+        self.assertIn('$Tam = $Yalniz -eq ""', self.m)
+        for ad, anahtar in (("Posta", "posta"), ("Arastirma", "arastirma"), ("Sosyal", "sosyal")):
+            self.assertIn(f'${ad} = $Tam -or $Yalniz -eq "{anahtar}"', self.m)
+
+    def test_veri_cekme_adimlari_kendi_kapisinda(self):
+        for adim, kapi in (("mail_cek", "Posta"), ("davet_ayikla", "Posta"), ("haber_cek", "Arastirma"),
+                           ("sosyal_cek", "Sosyal"), ("takvim_ekle", "Posta")):
+            with self.subTest(adim=adim):
+                self._adim_kapisi(adim, kapi)
+
+    def test_telegram_topla_yalniz_tam_turda(self):
+        self._adim_kapisi("telegram_topla", "Tam")
+
+    def test_posta_hazirlama_yalniz_posta_kapisinda(self):
+        self.assertRegex(self.m, r"\$Belirsiz = 0; \$Kesin = 0\s*if \(\$Posta\) \{ try \{")
+
+    def test_haber_ve_sosyal_sayilari_kendi_kapisinda(self):
+        self.assertRegex(self.m, r"if \(\$Arastirma -and \(Test-Path \"veri.haber.\$Tarih\.json\"\)\)")
+        self.assertRegex(self.m, r"if \(\$Sosyal -and \(Test-Path \"veri.sosyal.\$Tarih\.json\"\)\)")
+
+    def test_sosyal_sayisi_yeni_alanindan_eski_dosyada_hepsi(self):
+        self.assertIn("if ($null -ne $SosyalVeri.yeni) { [int]$SosyalVeri.yeni } else { @($SosyalVeri.ogeler).Count }", self.m)
+
+    def test_pazar_haftaligi_yalniz_tam_turda(self):
+        self.assertIn('$Pazar = $Tam -and (Get-Date).DayOfWeek -eq "Sunday"', self.m)
+
+    def test_brifing_ve_telegram_tam_ve_tek_ajan_dallari(self):
+        tam, tek = self.m.split("if ($Tam) {", 2)[-1].split("} else {", 1)
+        self.assertIn("brifing_olustur.py", tam)
+        self.assertNotIn("--bolum", tam)
+        self.assertRegex(tam, r"--dosya \"veri.rapor.\$Tarih-telegram\.md\"")
+        self.assertIn("Start-Sleep", tam)   # 08:15 beklemesi yalnız tam turda
+        self.assertIn("brifing_olustur.py --bolum $Yalniz", tek)
+        self.assertRegex(tek, r"--dosya \"veri.rapor.\$Tarih-\$Yalniz\.md\"")
+        self.assertNotIn("Start-Sleep", tek)   # tek ajan turu 08:15 beklemez
+
+    def test_tek_ajan_turunda_kilit_ve_butunluk_adimlari_korunur(self):
+        # kapısız adımlar tek ajan turunda da çalışır: bütünlük kaydı/denetimi, kasa, git, kilit temizliği
+        for adim in ('Adim "butunluk_kaydet"', 'Adim "butunluk_denetle"', 'Adim "kasaya_aktar"', 'Adim "git"'):
+            with self.subTest(adim=adim):
+                self.assertNotRegex(self.m, r"if \(\$\w+\) \{ " + re.escape(adim))
+        self.assertIn("Remove-Item $Kilit", self.m)
+
+    def test_ajan_oturumlari_kendi_degerlerinden_baslar(self):
+        # posta orkestrası yalnız Belirsiz/Kesin>0 ise; Posta kapalıysa ikisi de 0 kalır
+        self.assertIn("if ($Belirsiz -gt 0 -or $Kesin -gt 0) {", self.m)
+        self.assertIn("$HaberSayi = 0; $SosyalSayi = 0", self.m)
 
 
 if __name__ == "__main__":

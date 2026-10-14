@@ -103,7 +103,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
 - **08:00** `sabah_rutini.ps1` (Telegram brifingi **08:15**; bilgisayar geç açılırsa açılınca çalışır): betikler → `claude -p` (iki ayrı oturum: istemler/posta.md web'siz, istemler/arastirma.md mail'siz) → takvim → brifing → Telegram → git.
 - **21:00** `aksam_rutini.ps1 -Mod sor`: "Yarın için ekstra görev?" sorusu. Cevapları dinleyici anında işler; dinleyici kapalıysa sabah `topla` toplar.
 - **22:30** `toplanti.py`: ekip toplantısı (kartlar kodla, Şef özeti araçsız Sonnet) → panelde kartlar + sesli; panelden istekle de.
-- **Pazar** sabah rutinine ek olarak `istemler/haftalik.md` çalışır.
+- **Pazar** ek olarak `istemler/haftalik.md`. Gün içi tek ajan: ofiste kartta "Çalıştır" → `sabah_rutini.ps1 -Yalniz posta|arastirma|sosyal`.
 
 ## Oturum sonu ders döngüsü (zorunlu)
 1. `python betikler/token_kullanim.py` çalıştır, ardından tasarruf-denetcisi'ni çağır.
@@ -122,7 +122,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
 ```
 python betikler/mail_cek.py [--deneme] [--hesap ADRES] · python betikler/haber_cek.py [--deneme] [--kaynak AD]
 python betikler/takvim_ekle.py [dosya] [--deneme] | --onayla 1 2 · python betikler/toplanti.py [--deneme]
-python betikler/telegram_bot.py gonder "metin" | sor | topla | kimlik · python betikler/sosyal_cek.py [--deneme] [--incele HEDEF]
+python betikler/telegram_bot.py gonder "metin" | sor | topla | kimlik · python betikler/sosyal_cek.py [--deneme] [--tumu] [--incele HEDEF]
 python betikler/telegram_kapi.py parola | durum | kilit-ac · python betikler/telegram_dinleyici.py
 python betikler/brifing_olustur.py · python betikler/token_kullanim.py · python ofis/ofis.py (Ajan Ofisi) · python ofis/ekip_denetle.py (her ajanın görseli/kartı/masası; açılışta da çalışır)
 python -m unittest discover -s testler -v
