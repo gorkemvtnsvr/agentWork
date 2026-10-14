@@ -75,6 +75,15 @@ class Kopru:
     def sef_yeni(self) -> dict:
         return self._kapali() or self._sohbet.yeni()
 
+    def sef_sohbetler(self) -> dict:
+        return self._kapali() or {"sohbetler": self._sohbet.sohbetler(), "aktif": self._sohbet.aktif}
+
+    def sef_sohbet_ac(self, kimlik: str) -> dict:
+        return self._kapali() or self._sohbet.ac(kimlik)
+
+    def sef_sohbet_sil(self, kimlik: str) -> dict:
+        return self._kapali() or self._sohbet.sil(kimlik)
+
     def ses_durum(self) -> dict:
         return self._kapali() or self._ses.durum()
 

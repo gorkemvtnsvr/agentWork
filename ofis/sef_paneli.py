@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 import types
+import uuid
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent
@@ -33,9 +34,14 @@ from ortak import VERI, olay_yaz  # noqa: E402
 
 DURUM = VERI / "ofis"
 KAPI_DOSYASI = DURUM / "panel_kapi.json"     # yalnız yanlış sayacı ve kilit (oturum bellekte)
-OTURUM_DOSYASI = DURUM / "sef_oturum.json"   # Claude oturum kimliği: sohbet uygulama kapansa da sürer
-GECMIS_DOSYASI = DURUM / "sef_gecmis.json"   # panelde gösterilen son mesajlar
-GECMIS_SINIRI = 120
+SOHBETLER = DURUM / "sohbetler"              # her sohbet: <kimlik>.json {baslik, oturum, mesajlar, ...}
+AKTIF_DOSYASI = DURUM / "sef_aktif.json"     # açık sohbetin kimliği (uygulama kapansa da sürer)
+OTURUM_DOSYASI = DURUM / "sef_oturum.json"   # eski tek-sohbet düzeni: ilk açılışta sohbetler/'e taşınır
+GECMIS_DOSYASI = DURUM / "sef_gecmis.json"
+GECMIS_SINIRI = 300                          # sohbet başına saklanan mesaj
+KIMLIK_DESENI = re.compile(r"^[0-9a-f]{12}$")                 # dışarıdan gelen sohbet kimliği yalnız bu biçimde
+OTURUM_DESENI = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+CLAUDE_DOKUMLERI = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(PROJE))
 EN_UZUN_MESAJ = 8000
 EN_UZUN_KAYIT = 120          # sn
 ORNEK_HIZI = 16000
@@ -117,26 +123,122 @@ class Kapi:
         return {**self.durum(), "sonuc": sonuc}
 
 
+def _simdi() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
 class Sohbet:
-    """Tek Claude Code oturumu; mesajlar sırayla işlenir. Akış olayları bellekte birikir, arayüz ofsetle çeker."""
+    """Şef'le sohbetler. Her sohbet kendi Claude Code oturumunu --resume ile sürdürür; aynı anda tek mesaj işlenir.
+
+    Akış olayları bellekte birikir, arayüz ofsetle çeker. Silinen sohbetin Claude dökümü de silinir.
+    """
 
     def __init__(self) -> None:
         self.kilit = threading.Lock()
         self.olaylar: list[dict] = []
         self.surec: subprocess.Popen | None = None
         self.calisiyor = False
-        self.oturum = _json_oku(OTURUM_DOSYASI, {}).get("kimlik")
+        self.oturum: str | None = None
+        self.aktif: str | None = self._aktif_yukle()
+
+    # --- sohbet dosyaları -------------------------------------------------------------------------
+    @staticmethod
+    def _yol(kimlik: str) -> Path:
+        return SOHBETLER / f"{kimlik}.json"
+
+    def _oku(self, kimlik: str | None) -> dict:
+        d = _json_oku(self._yol(kimlik), {}) if kimlik else {}
+        return d if isinstance(d, dict) else {}
+
+    def _aktif_yaz(self, kimlik: str | None) -> None:
+        self.aktif = kimlik
+        _json_yaz(AKTIF_DOSYASI, {"kimlik": kimlik} if kimlik else {})
+
+    def _aktif_yukle(self) -> str | None:
+        k = _json_oku(AKTIF_DOSYASI, {}).get("kimlik")
+        if isinstance(k, str) and KIMLIK_DESENI.match(k) and self._yol(k).exists():
+            self.oturum = self._oku(k).get("oturum")
+            return k
+        eski = _json_oku(GECMIS_DOSYASI, [])
+        eski = [m for m in eski if isinstance(m, dict)] if isinstance(eski, list) else []
+        if eski:   # eski tek-sohbet düzeni → listedeki ilk sohbet olur
+            k = uuid.uuid4().hex[:12]
+            ilk = next((m.get("metin", "") for m in eski if m.get("kim") == "gorkem"), "")
+            _json_yaz(self._yol(k), {"kimlik": k, "baslik": str(ilk).split("\n")[0][:60] or "Sohbet",
+                                     "olusturma": eski[0].get("zaman") or _simdi(),
+                                     "guncelleme": eski[-1].get("zaman") or _simdi(),
+                                     "oturum": _json_oku(OTURUM_DOSYASI, {}).get("kimlik"), "mesajlar": eski})
+            for y in (GECMIS_DOSYASI, OTURUM_DOSYASI):
+                y.unlink(missing_ok=True)
+            self.oturum = self._oku(k).get("oturum")
+            _json_yaz(AKTIF_DOSYASI, {"kimlik": k})
+            return k
+        return None   # henüz sohbet yok; ilk mesajda açılır
+
+    def _oturum_kaydet(self, oturum: str | None) -> None:
+        self.oturum = oturum
+        if self.aktif:
+            d = self._oku(self.aktif)
+            d["oturum"] = oturum
+            _json_yaz(self._yol(self.aktif), d)
 
     # --- geçmiş ---------------------------------------------------------------------------------
     def gecmis(self) -> list[dict]:
-        g = _json_oku(GECMIS_DOSYASI, [])
-        return g if isinstance(g, list) else []
+        m = self._oku(self.aktif).get("mesajlar")
+        return m if isinstance(m, list) else []
 
     def _gecmise_ekle(self, kim: str, metin: str, araclar: list[str] | None = None) -> None:
-        g = self.gecmis()
-        g.append({"kim": kim, "metin": metin, "zaman": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                  **({"araclar": araclar} if araclar else {})})
-        _json_yaz(GECMIS_DOSYASI, g[-GECMIS_SINIRI:])
+        if not self.aktif:
+            k = uuid.uuid4().hex[:12]
+            _json_yaz(self._yol(k), {"kimlik": k, "baslik": "", "olusturma": _simdi(), "oturum": None, "mesajlar": []})
+            self._aktif_yaz(k)
+        d = self._oku(self.aktif)
+        mesajlar = d.get("mesajlar") if isinstance(d.get("mesajlar"), list) else []
+        mesajlar.append({"kim": kim, "metin": metin, "zaman": _simdi(), **({"araclar": araclar} if araclar else {})})
+        if not d.get("baslik") and kim == "gorkem":
+            d["baslik"] = metin.strip().split("\n")[0][:60]
+        d.update(mesajlar=mesajlar[-GECMIS_SINIRI:], guncelleme=_simdi())
+        _json_yaz(self._yol(self.aktif), d)
+
+    def sohbetler(self) -> list[dict]:
+        liste = []
+        for y in SOHBETLER.glob("*.json") if SOHBETLER.is_dir() else []:
+            if not KIMLIK_DESENI.match(y.stem):
+                continue
+            d = self._oku(y.stem)
+            liste.append({"kimlik": y.stem, "baslik": str(d.get("baslik") or "Yeni sohbet")[:60],
+                          "guncelleme": str(d.get("guncelleme") or d.get("olusturma") or ""),
+                          "adet": len(d.get("mesajlar") or []), "aktif": y.stem == self.aktif})
+        return sorted(liste, key=lambda s: s["guncelleme"], reverse=True)
+
+    def ac(self, kimlik: str) -> dict:
+        if not isinstance(kimlik, str) or not KIMLIK_DESENI.match(kimlik) or not self._yol(kimlik).exists():
+            return {"hata": "Sohbet bulunamadı."}
+        if self.calisiyor:
+            return {"hata": "Şef çalışırken sohbet değiştirilemez. Bitmesini bekle ya da durdur."}
+        self._aktif_yaz(kimlik)
+        self.oturum = self._oku(kimlik).get("oturum")
+        with self.kilit:
+            self.olaylar.clear()
+        return {"mesajlar": self.gecmis(), "kimlik": kimlik}
+
+    def sil(self, kimlik: str) -> dict:
+        """Sohbet dosyası ve Claude Code'un o oturuma ait dökümü (alt ajan dökümleri dahil) silinir."""
+        if not isinstance(kimlik, str) or not KIMLIK_DESENI.match(kimlik) or not self._yol(kimlik).exists():
+            return {"hata": "Sohbet bulunamadı."}
+        if self.calisiyor and kimlik == self.aktif:
+            return {"hata": "Şef bu sohbette çalışıyor. Önce durdur."}
+        oturum = self._oku(kimlik).get("oturum")
+        self._yol(kimlik).unlink(missing_ok=True)
+        if isinstance(oturum, str) and OTURUM_DESENI.match(oturum):
+            (CLAUDE_DOKUMLERI / f"{oturum}.jsonl").unlink(missing_ok=True)
+            shutil.rmtree(CLAUDE_DOKUMLERI / oturum, ignore_errors=True)
+        if kimlik == self.aktif:
+            self._aktif_yaz(None)
+            self.oturum = None
+            with self.kilit:
+                self.olaylar.clear()
+        return {"tamam": True, "sohbetler": self.sohbetler()}
 
     def _olay(self, **o) -> None:
         with self.kilit:
@@ -186,8 +288,7 @@ class Sohbet:
             self.surec = None
             son = "".join(yanit).strip()
             if hata and self.oturum and not son:   # eski oturum bulunamadıysa bir sonraki mesaj sıfırdan başlar
-                self.oturum = None
-                _json_yaz(OTURUM_DOSYASI, {})
+                self._oturum_kaydet(None)
             self._gecmise_ekle("sef", son or f"(hata) {hata}", araclar)
             self._olay(tur="bitti", metin=son, hata=hata)
             olay_yaz("sef", "panel_cevapladi" if not hata else "hata", "panel")
@@ -213,8 +314,7 @@ class Sohbet:
             return yanit, araclar, hata
         tur = v.get("type")
         if v.get("session_id") and v.get("session_id") != self.oturum:
-            self.oturum = v["session_id"]
-            _json_yaz(OTURUM_DOSYASI, {"kimlik": self.oturum})
+            self._oturum_kaydet(str(v["session_id"]))
         if v.get("parent_tool_use_id"):          # alt ajanın kendi akışı: panelde gösterilmez (ofiste görünür)
             return yanit, araclar, hata
         if tur == "stream_event":
@@ -251,11 +351,11 @@ class Sohbet:
         return {"calisiyor": self.calisiyor}
 
     def yeni(self) -> dict:
+        """Yeni sohbet: eskisi geçmişte kalır (silinmez); yeni sohbet ilk mesajla oluşur."""
         if self.calisiyor:
             return {"hata": "Önce çalışan işi durdur."}
+        self._aktif_yaz(None)
         self.oturum = None
-        _json_yaz(OTURUM_DOSYASI, {})
-        _json_yaz(GECMIS_DOSYASI, [])
         with self.kilit:
             self.olaylar.clear()
         return {"tamam": True}

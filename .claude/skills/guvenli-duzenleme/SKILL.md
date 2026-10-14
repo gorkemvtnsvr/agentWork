@@ -27,4 +27,8 @@ Bu projede kabuk üzerinden yapılan düzenlemeler ters eğik çizgileri **sessi
   `AraÅŸtÄ±rma` klasörü). Türkçe içeren `.ps1` dosyaları **UTF-8 BOM'lu** kaydedilir.
 - **`Set-Content -Encoding utf8`** PowerShell 5.1'de BOM ekler; `.py`/`.md` dosyalarında kullanma.
   Gerekirse `[IO.File]::WriteAllText(yol, metin, (New-Object Text.UTF8Encoding $false))`.
+- **Çift tırnak argümanı böler (2026-10-14, 2 kez):** PS 5.1 bir native programa (claude, git) verilen metindeki
+  `"` karakterini kaçırmaz; metin orada kesilir ya da bölünür. Posta istemi "Bugünün…"te kesildi; commit mesajındaki
+  `"Sesle: ... / ..."` git'e `/` diye ayrı argüman gitti. Uzun metin **stdin** (`$Metin | claude -p`, `$OutputEncoding`
+  UTF-8) ya da **dosya** (`git commit -F dosya`) ile verilir; argüman olarak asla.
 - Düzenleme sonrası hızlı doğrulama: değişmemesi gereken karakter sayısı (`-`, `\`) HEAD ile karşılaştırılır.
