@@ -100,3 +100,12 @@
   son `basladi`dan sonrası akan balona yeniden oynatılır.
 - Vazgeçilen: mikrofon için çizilmiş ikon (görsel üretmeme kuralı); yerine Bangers "SES" yazısı + halka.
 - Öneri (Higgsfield, isteğe bağlı): piksel-art mikrofon ikonu (saydam, 64 px, mevcut ikon setiyle aynı stil).
+
+2026-10-14 | Şef paneli: sesle direkt gönderme + Şef'in sesli cevabı | İki anahtar (localStorage, try/catch): "Sesle: Direkt gönder/Enter ile", "Sesli cevap: Açık/Kapalı".
+- Direkt modda Whisper metni kutuya uğramadan `sefeGonder` ile gider; Şef meşgulse kutuya düşer. Görkem balonu köprü
+  cevabını beklemeden eklenir, reddedilirse geri alınır ve metin kutuya döner (`gonderiliyor` bayrağı çift gönderimi keser).
+- Sesli cevap: `bitti` gelince `sef_seslendir` (beklenmez, akış sürer); `konusma.kimlik` sayacı yalnız en son cevabı
+  çaldırır. Yedek speechSynthesis (tr, Tolga) 4 sn içinde başlamazsa kendiliğinden kesilir. Esc/kayıt/yeni mesaj keser;
+  Sustur hem çekmecede hem kenar çubuğunda. Sahnede Şef'in ağzından sola sarı ses dalgaları, panelde halka nabzı.
+- `panel_cevapladi` olayı artık "konuşuyor" halini silmiyor (ses 2-4 sn sonra başlayabiliyor, olay arada gelebilir).
+- Doğrulanan yalnız `node --check`; ses ve görünüm gerçek pencerede denenmedi (Görkem: gereksiz test yok).

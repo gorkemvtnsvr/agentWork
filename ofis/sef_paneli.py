@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -39,6 +40,11 @@ EN_UZUN_MESAJ = 8000
 EN_UZUN_KAYIT = 120          # sn
 ORNEK_HIZI = 16000
 WHISPER_MODELI = "small"
+# Sesli cevap (Görkem 2026-10-14: "şimdilik doğal ses, sonra kendimiz ses dosyası buluruz").
+# Motor değişirse yalnızca Seslendirici değişir; arayüz {ses: data-URL} ya da {hata, yedek} bekler.
+SES_ADI = "tr-TR-AhmetNeural"     # Microsoft'un erkek Türkçe sesinin teknik kimliği (Görkem 2026-10-14)
+EN_UZUN_OKUMA = 3000              # karakter; daha uzun cevabın başı okunur
+SES_ZAMAN_ASIMI = 15              # sn
 PANEL_ISTEMI = (
     "Bu mesaj Görkem'den, Ajan Ofisi'ndeki Şef panelinden geliyor: şifreyle doğrulanmış, etkileşimli oturumla "
     "eşdeğer (anayasa md. 9). Cevabın panelde sohbet balonu olarak görünür: Türkçe, kısa, emojisiz, en fazla 10 madde. "
@@ -253,6 +259,49 @@ class Sohbet:
         with self.kilit:
             self.olaylar.clear()
         return {"tamam": True}
+
+
+def okunacak_metin(metin: str) -> str:
+    """Biçim işaretleri, bağlantılar ve kod okunmaz; çok uzun cevabın başı okunur."""
+    m = re.sub(r"```.*?```", " kod bloğu. ", str(metin or ""), flags=re.S)
+    m = re.sub(r"https?://\S+", "bağlantı", m)
+    m = re.sub(r"[*_`#>|]+", "", m)
+    m = re.sub(r"^\s*[-•▫️]\s*", "", m, flags=re.M)
+    m = re.sub(r"\s+\n", "\n", m).strip()
+    return m[:EN_UZUN_OKUMA]
+
+
+class Seslendirici:
+    """Şef'in cevabını doğal sesle okur (Microsoft nöral ses, edge-tts; internet ister).
+
+    Başarısızsa {hata, yedek: True} döner; arayüz bu durumda Windows'un çevrimdışı Türkçe sesine düşer.
+    Ses diske yazılmaz, data-URL olarak arayüze gider.
+    """
+
+    def seslendir(self, metin: str) -> dict:
+        metin = okunacak_metin(metin)
+        if not metin:
+            return {"hata": "Okunacak metin yok."}
+        try:
+            import asyncio
+            import base64
+
+            import edge_tts
+
+            async def uret() -> bytes:
+                ses = bytearray()
+                async for parca in edge_tts.Communicate(metin, SES_ADI).stream():
+                    if parca.get("type") == "audio":
+                        ses += parca["data"]
+                return bytes(ses)
+
+            # Ağ takılırsa arayüz "Sesleniyor…"da kalmasın: süre dolunca çevrimdışı sese düşülür
+            ses = asyncio.run(asyncio.wait_for(uret(), SES_ZAMAN_ASIMI))
+            if not ses:
+                return {"hata": "Ses üretilemedi.", "yedek": True}
+            return {"ses": "data:audio/mpeg;base64," + base64.b64encode(ses).decode("ascii")}
+        except Exception as h:  # noqa: BLE001 — internet yoksa/servis düşükse çevrimdışı sese düşülür
+            return {"hata": f"Doğal ses alınamadı ({type(h).__name__}).", "yedek": True}
 
 
 class Ses:

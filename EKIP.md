@@ -114,6 +114,9 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 3. **Ses:** bas-konuş; kayıt yalnızca bellekte, yerel Whisper (`small`, CPU int8) Türkçe yazıya döker. Metin önce kutuya
    gelir, Görkem bakıp gönderir. Akıllı Uygulama Denetimi PyAV DLL'ini engellediği için `av` boş modülle atlanır.
 4. Panelde Şef'in cevapları ve araç etiketleri görünür (içerik değil: dosya adı, alt ajan türü, komut açıklaması).
+5. **Sesli cevap:** Microsoft nöral erkek Türkçe ses (edge-tts, internet ister, 15 sn zaman aşımı). Okunan cevap metni
+   (mail özeti de olabilir) Microsoft servisine gider; Görkem bunu kabul etti (2026-10-14), ileride kendi ses dosyası
+   gelecek. Ağ yoksa Windows'un çevrimdışı Türkçe sesi. "Sesle: Direkt gönder" varsayılan.
 
 ### Yeni ajan ekleme
 1. Şef ihtiyacı Görkem'e önerir; Görkem onaylar.

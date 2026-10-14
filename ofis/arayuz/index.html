@@ -39,6 +39,7 @@
         <ol id="mesajlar" class="mesajlar" aria-live="polite"></ol>
         <div class="sohbet-arac">
           <p id="sef-hal" class="sef-hal" aria-live="polite"></p>
+          <button id="sef-sustur" type="button" class="sustur" hidden>Sustur</button>
           <button id="sef-durdur" type="button" class="kirmizi" hidden>Durdur</button>
           <button id="sef-yeni" type="button">Yeni sohbet</button>
         </div>
@@ -49,6 +50,10 @@
           <textarea id="istem" rows="2" placeholder="Şef'e görev ver… (Enter gönder, Shift+Enter satır)"></textarea>
           <button id="gonder" type="submit" class="gonder">Gönder</button>
         </form>
+        <div class="ses-ayar" role="group" aria-label="Ses ayarları">
+          <button id="sesle-mod" type="button" class="anahtar acik">Sesle: Direkt gönder</button>
+          <button id="sesli-cevap" type="button" class="anahtar acik">Sesli cevap: Açık</button>
+        </div>
         <p id="ses-hal" class="ses-hal" aria-live="polite"></p>
       </div>
     </section>
@@ -63,6 +68,7 @@
     <button id="sef-konus" type="button" class="sef-konus" aria-controls="sohbet" aria-expanded="false">
       <img src="sprite/sef/0.png" alt=""><span>Şef'le konuş</span><small id="sef-konus-not">görev ver, sesli ya da yazılı</small>
     </button>
+    <button id="sef-sustur-yan" type="button" class="sustur sustur-yan" hidden>Sustur · Şef konuşuyor</button>
 
     <section class="kutu simdi" aria-live="polite">
       <h2>Şu an</h2>

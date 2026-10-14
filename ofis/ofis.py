@@ -26,7 +26,7 @@ sys.path.insert(0, str(PROJE / "betikler"))
 sys.path.insert(0, str(KOK))   # ekip_denetle (testler ofis.py'yi dosya yolundan yükler)
 
 from ekip_denetle import denetle  # noqa: E402  (ofis/ klasöründe; betik olarak da çalışır)
-from sef_paneli import Kapi, Ses, Sohbet  # noqa: E402
+from sef_paneli import Kapi, Ses, Seslendirici, Sohbet  # noqa: E402
 from telegram_bot import dinleyici_aktif  # noqa: E402
 from telegram_dinleyici import aktiflik_bitisi, aktiflik_yaz  # noqa: E402
 
@@ -45,7 +45,7 @@ class Kopru:
 
     def __init__(self) -> None:
         # Alt çizgili alanlar pywebview'a açılmaz (yalnızca yöntemler köprüdür)
-        self._kapi, self._sohbet, self._ses = Kapi(), Sohbet(), Ses()
+        self._kapi, self._sohbet, self._ses, self._okuyucu = Kapi(), Sohbet(), Ses(), Seslendirici()
 
     # --- Şef paneli: kapı kapalıyken yalnızca kapı yöntemleri çalışır ------------------------------
     def sef_kapi_durum(self) -> dict:
@@ -86,6 +86,10 @@ class Kopru:
 
     def ses_iptal(self) -> dict:
         return self._kapali() or self._ses.iptal()
+
+    def sef_seslendir(self, metin: str) -> dict:
+        """Şef'in cevabı doğal sesle: {ses: data-URL} ya da {hata, yedek} (yedek: Windows'un çevrimdışı sesi)."""
+        return self._kapali() or self._okuyucu.seslendir(metin)
 
     def olaylar(self, tarih: str | None = None, ofset: int = 0) -> dict:
         bugun = date.today().isoformat()

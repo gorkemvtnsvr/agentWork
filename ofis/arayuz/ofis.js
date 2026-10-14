@@ -14,7 +14,8 @@ const SAHNELER = {
       "sef": [790, 480], "posta-eleyici": [408, 720], "posta-analist": [580, 808], "arastirma-izci": [472, 560],
       "sosyal-izci": [376, 498], "tasarruf-denetcisi": [628, 632], "test-muhendisi": [772, 712],
       "kalite-kontrolcu": [908, 788], "ogretmen": [1158, 588],
-      "arayuz-tasarimcisi": [1310, 660], "temizlikci": [1130, 790],
+      // temizlikçi kapının yanında: sağdaki Şef çekmecesi açıkken de görünür
+      "arayuz-tasarimcisi": [1310, 660], "temizlikci": [318, 628],
     },
     // ders sırasında tahta parlar; öğrenci öğretmen masasının önünde, öğretmene dönük
     egitim: { parlama: { x: 1088, y: 432 }, ogrenci: [1010, 660] },
@@ -307,7 +308,7 @@ function canlandir(o, ajan) {
       sefHalKur("dusunuyor", o.ayrinti === "sesli");
       break;
     case "panel_cevapladi":
-      sefHalKur(null);
+      if (!sefHal || sefHal.tur !== "konusuyor") sefHalKur(null);   // sesli cevap başladıysa dalgalar kalır
       patlat("CEVAP!", sef.x, basUstu(sef).y - 46, RENK.kagit, 1.1); ikonGoster(sef, "onay", 2);
       break;
   }
@@ -316,7 +317,7 @@ function canlandir(o, ajan) {
 // ---------------------------------------------------------------- Şef'in panel hali
 // Şef panelde dinlerken/düşünürken başının üstünde kalıcı balon ve ikon taşır; cevap gelince kalkar.
 // Bekçi süre aşımı: cevap olayı kaçarsa (uygulama yeniden açıldı vb.) 10 dk sonra kendiliğinden kalkar.
-let sefHal = null;   // { tur: "dinliyor" | "dusunuyor", sesli, bitis }
+let sefHal = null;   // { tur: "dinliyor" | "dusunuyor" | "konusuyor", sesli, bitis }
 function sefHalKur(tur, sesli = false) {
   const sef = ajanlar.sef;
   if (!tur) { sefHal = null; if (sef) sef.yaziyor = false; return; }
@@ -324,7 +325,7 @@ function sefHalKur(tur, sesli = false) {
   sefHal = { tur, sesli, bitis: zaman() + 600, t0: zaman() };
   if (sef) sef.yaziyor = tur === "dusunuyor";   // düşünürken kareler oynar
 }
-const SEF_HAL_METNI = { dinliyor: "Dinliyorum", dusunuyor: "Düşünüyorum" };
+const SEF_HAL_METNI = { dinliyor: "Dinliyorum", dusunuyor: "Düşünüyorum", konusuyor: "♪ Anlatıyorum" };
 
 // ---------------------------------------------------------------- eğitim sahnesi
 const guzelAd = k => MISAFIR_ADLARI[k] || (AJANLAR[k] ? AJANLAR[k].ad
@@ -768,6 +769,19 @@ function sefHalCiz(a, ust, t, balonlar) {
       }
     }
     c.restore();
+  } else if (sefHal.tur === "konusuyor") {
+    // konuşurken ağzın önünden dışa yayılan sarı ses dalgaları (sola, dinleme yaylarının tersi)
+    const kx = ust.x - 26;
+    c.save(); c.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const k = HAREKET_AZ ? 0.5 : (t * 1.8 + i / 3) % 1;
+      c.globalAlpha = HAREKET_AZ ? 0.9 : 1 - k;
+      for (const [renk, kalin] of [[RENK.murekkep, 6], [RENK.sari, 3]]) {
+        c.strokeStyle = renk; c.lineWidth = kalin; c.beginPath();
+        c.arc(kx, y, 8 + (HAREKET_AZ ? i * 9 : k * 28), Math.PI - 0.8, Math.PI + 0.8); c.stroke();
+      }
+    }
+    c.restore();
   } else ikonCiz("cark", x + 4, y - 4, 32, HAREKET_AZ ? 0 : t * 3);
   if (!a.balon) {
     const metin = sefHal.tur === "dusunuyor" && sefHal.sesli ? "Sesli görev: düşünüyorum…" : `${SEF_HAL_METNI[sefHal.tur]}…`;
@@ -1021,6 +1035,7 @@ const sohbet = {
   sesMetni: null,      // sesten gelen metin; kutu değişmeden gönderilirse sesli=true
   ses: "yok",          // yok | hazirlaniyor | hazir | kayit | isliyor | hata
   yeniOnay: 0,         // "Yeni sohbet" iki basışta: ilk basış onay ister
+  gonderiliyor: false, // köprü sef_gonder cevabı beklenirken çift gönderim olmasın
 };
 // pywebview işlevleri sonradan ekler: istenen işlev gelene kadar null döner. Demoda sahte köprü.
 const sefApi = ad => {
@@ -1222,7 +1237,12 @@ function akisOlayi(o) {
       break;
     }
     case "durduruldu": if (m) aracEkle(m.araclarEl, "Durduruldu", ""); sefHalYaz("Durduruluyor"); break;
-    case "bitti": calismaBitti(o); break;
+    case "bitti": {
+      const son = o.metin || (m ? m.metin : "");
+      calismaBitti(o);
+      if (!o.hata && son.trim()) cevabiSeslendir(son);   // beklenmez: akış ve olaylar sürer
+      break;
+    }
   }
 }
 
@@ -1241,19 +1261,33 @@ async function akisYokla() {
   if (sohbet.calisiyor) setTimeout(akisYokla, 300);
 }
 
+// Görkem balonu köprü cevabını beklemeden görünür; gönderim reddedilirse balon geri alınır.
+// Yeni mesaj Şef'in süren konuşmasını keser.
+async function sefeGonder(metin, sesli) {
+  if (sohbet.gonderiliyor) return false;
+  sohbet.gonderiliyor = true; konusmaKes();
+  $("gonder").disabled = true;
+  const li = mesajOgesi("gorkem", metin, { sesli }).li;
+  mesajlaraEkle(li); dibeKaydir(true);
+  const r = await sefCagir("sef_gonder", metin, sesli);
+  sohbet.gonderiliyor = false;
+  if (r.hata) {
+    li.remove(); if (!$("mesajlar").children.length) bosSohbet();
+    $("gonder").disabled = false; sefHalYaz(r.hata, "hata"); return false;
+  }
+  calismaBasla(sesli);
+  akisYokla();
+  return true;
+}
+
 async function gonder(e) {
   if (e) e.preventDefault();
   const kutu = $("istem"), metin = kutu.value.trim();
-  if (!metin || sohbet.calisiyor || !sohbet.kapiAcik) return;
+  if (!metin || sohbet.calisiyor || sohbet.gonderiliyor || !sohbet.kapiAcik) return;
   if (sohbet.ses === "kayit" || sohbet.ses === "isliyor") return;
   const sesli = sohbet.sesMetni !== null && kutu.value === sohbet.sesMetni;
-  $("gonder").disabled = true;
-  const r = await sefCagir("sef_gonder", metin, sesli);
-  if (r.hata) { $("gonder").disabled = false; sefHalYaz(r.hata, "hata"); return; }
-  mesajlaraEkle(mesajOgesi("gorkem", metin, { sesli }).li); dibeKaydir(true);
   kutu.value = ""; kutu.classList.remove("sesten"); sohbet.sesMetni = null; kutuBoyu();
-  calismaBasla(sesli);
-  akisYokla();
+  if (!(await sefeGonder(metin, sesli))) { kutu.value = metin; kutuBoyu(); }   // reddedilirse metin kaybolmaz
 }
 
 // metin kutusu içeriğe göre büyür (en çok 140 px, CSS)
@@ -1274,12 +1308,16 @@ function sesGoster(hal, metin = "", sinif = "") {
 async function sesYokla() {
   const d = await sefCagir("ses_durum");
   if (d.hata && !d.yukleniyor) { sesGoster("hata", `Ses kullanılamıyor: ${d.hata}`, "hatali"); return; }
-  if (d.hazir) { if (sohbet.ses === "yok" || sohbet.ses === "hazirlaniyor") sesGoster("hazir", "Mikrofona bas, konuş, tekrar bas."); return; }
+  if (d.hazir) { if (sohbet.ses === "yok" || sohbet.ses === "hazirlaniyor") sesGoster("hazir", sesIpucu()); return; }
   sesGoster("hazirlaniyor", "Ses modeli hazırlanıyor…");
   setTimeout(sesYokla, 1000);
 }
 
+const sesIpucu = () => sesAyar.direkt ? "Mikrofona bas, konuş, tekrar bas: Şef'e direkt gider."
+  : "Mikrofona bas, konuş, tekrar bas; metne bakıp Enter ile gönder.";
+
 async function sesBasla() {
+  konusmaKes();   // Görkem konuşmaya başladıysa Şef susar
   const r = await sefCagir("ses_basla");
   if (r.hata) { sesGoster("hazir", r.hata, "hatali"); return; }
   sesGoster("kayit", "Dinliyorum · 00:00", "kayit");
@@ -1304,10 +1342,20 @@ async function sesBitir() {
   const r = await sefCagir("ses_bitir");
   if (!sohbet.calisiyor) sefHalKur(null);
   if (!r.metin) { sesGoster("hazir", r.hata ? `Anlaşılamadı: ${r.hata}` : "Ses algılanmadı, tekrar dene.", "hatali"); return; }
+  // Direkt mod: metin kutuya uğramadan gider (kutudaki yazılı taslağa dokunulmaz). Şef meşgulse kutuya düşer.
+  if (sesAyar.direkt && !sohbet.calisiyor && !sohbet.gonderiliyor) {
+    sesGoster("hazir", "Sesle gönderildi.");
+    if (!(await sefeGonder(r.metin, true))) sestenKutuya(r.metin, "Gönderilemedi, metin kutuda.");
+    return;
+  }
+  sestenKutuya(r.metin, sesAyar.direkt ? "Şef meşgul, metin kutuda." : "Metne bak, uygunsa Enter ile gönder.");
+}
+
+function sestenKutuya(metin, ipucu) {
   const kutu = $("istem");
-  kutu.value = kutu.value.trim() ? `${kutu.value.trim()} ${r.metin}` : r.metin;
+  kutu.value = kutu.value.trim() ? `${kutu.value.trim()} ${metin}` : metin;
   sohbet.sesMetni = kutu.value; kutu.classList.add("sesten"); kutuBoyu();
-  sesGoster("hazir", "Metne bak, uygunsa Enter ile gönder.");
+  sesGoster("hazir", ipucu);
   kutu.focus(); kutu.setSelectionRange(kutu.value.length, kutu.value.length);
 }
 
@@ -1321,6 +1369,89 @@ async function sesIptal() {
 function mikrofonaBas() {
   if (sohbet.ses === "hazir") sesBasla();
   else if (sohbet.ses === "kayit") sesBitir();
+}
+
+// ---------------------------------------------------------------- ses ayarları ve Şef'in sesli cevabı
+// İki anahtar localStorage'da: sesle gönderme (direkt | enter) ve sesli cevap (acik | kapali). Okunamazsa varsayılan.
+function ayarOku(ad, varsayilan) { try { return localStorage.getItem(ad) ?? varsayilan; } catch (_) { return varsayilan; } }
+function ayarYaz(ad, deger) { try { localStorage.setItem(ad, deger); } catch (_) { /* depolama yoksa yalnız bu oturum */ } }
+const sesAyar = {
+  direkt: ayarOku("ofis.sesle_gonder", "direkt") !== "enter",
+  sesliCevap: ayarOku("ofis.sesli_cevap", "acik") !== "kapali",
+};
+function ayarDugmeleriGoster() {
+  const d = $("sesle-mod"), s = $("sesli-cevap");
+  d.textContent = `Sesle: ${sesAyar.direkt ? "Direkt gönder" : "Enter ile"}`; d.classList.toggle("acik", sesAyar.direkt);
+  d.title = sesAyar.direkt ? "Ses yazıya dökülünce Şef'e hemen gider" : "Ses metin kutusuna düşer, Enter ile gönderirsin";
+  s.textContent = `Sesli cevap: ${sesAyar.sesliCevap ? "Açık" : "Kapalı"}`; s.classList.toggle("acik", sesAyar.sesliCevap);
+  s.title = "Şef'in son cevabı Türkçe sesle okunur";
+}
+
+// Yalnız en son cevap okunur: her yeni seslendirme ya da kesme kimliği artırır, eski üretim/çalma sessizce düşer
+const konusma = { kimlik: 0, ses: null, hal: "yok" };   // hal: yok | hazirlaniyor | caliyor
+
+function konusmaGoster(hal) {
+  konusma.hal = hal;
+  const caliyor = hal === "caliyor";
+  $("sohbet").classList.toggle("konusuyor", caliyor); $("sef-konus").classList.toggle("konusuyor", caliyor);
+  $("sef-sustur").hidden = $("sef-sustur-yan").hidden = hal === "yok";
+  $("sef-sustur-yan").textContent = caliyor ? "Sustur · Şef konuşuyor" : "Sustur · ses hazırlanıyor";
+  if (hal === "hazirlaniyor") sefHalYaz("Sesleniyor…", "dusunuyor");
+  else if (caliyor) { sefHalYaz("Şef konuşuyor", "konusuyor"); sefHalKur("konusuyor"); }
+  else {
+    if (sefHal && sefHal.tur === "konusuyor") sefHalKur(null);
+    if (!sohbet.calisiyor && /^(Sesleniyor|Şef konuşuyor)/.test($("sef-hal").textContent)) sefHalYaz("Hazır");
+  }
+}
+
+function konusmaKes() {
+  konusma.kimlik++;
+  if (konusma.ses) { konusma.ses.pause(); konusma.ses = null; }
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (_) { /* yedek ses yok */ }
+  if (konusma.hal !== "yok") konusmaGoster("yok");
+}
+
+async function cevabiSeslendir(metin) {
+  konusmaKes();
+  if (!sesAyar.sesliCevap || !String(metin || "").trim()) return;
+  const kimlik = konusma.kimlik;
+  konusmaGoster("hazirlaniyor");
+  const r = await sefCagir("sef_seslendir", metin);   // 2-4 sn; bu sırada akış ve olay yoklaması sürer
+  if (kimlik !== konusma.kimlik) return;              // bu arada susturuldu ya da yeni cevap geldi
+  if (r.ses) { sesCal(r.ses, kimlik); return; }
+  if (r.yedek && yedekSeslendir(metin, kimlik)) return;
+  konusmaGoster("yok");
+  if (!sohbet.calisiyor) sefHalYaz(`Hazır · ses üretilemedi${r.hata ? ": " + r.hata : ""}`);
+}
+
+function sesCal(kaynak, kimlik) {
+  const a = new Audio(kaynak); konusma.ses = a;
+  const bitti = () => { if (kimlik === konusma.kimlik) { konusma.ses = null; konusmaGoster("yok"); } };
+  a.addEventListener("playing", () => { if (kimlik === konusma.kimlik) konusmaGoster("caliyor"); });
+  a.addEventListener("ended", bitti); a.addEventListener("error", bitti);
+  a.play().catch(bitti);
+}
+
+// Çevrimdışı yedek: Windows'un Türkçe sesi; biçim işaretleri ve bağlantılar okunmaz
+const yedekTemizle = m => String(m)
+  .replace(/```[\s\S]*?```/g, " ")
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+  .replace(/https?:\/\/\S+/g, " ")
+  .replace(/[*#`]/g, "")
+  .replace(/\s+/g, " ").trim();
+
+function yedekSeslendir(metin, kimlik) {
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return false;
+  const s = new SpeechSynthesisUtterance(yedekTemizle(metin));
+  s.lang = "tr-TR";
+  const turkce = speechSynthesis.getVoices().filter(v => /^tr([-_]|$)/i.test(v.lang));
+  s.voice = turkce.find(v => /tolga/i.test(v.name)) || turkce[0] || null;
+  s.onstart = () => { if (kimlik === konusma.kimlik) konusmaGoster("caliyor"); };
+  s.onend = s.onerror = () => { if (kimlik === konusma.kimlik) konusmaGoster("yok"); };
+  speechSynthesis.cancel(); speechSynthesis.speak(s);
+  // ses motoru hiç başlamazsa (ses yüklü değil) "Sesleniyor" asılı kalmasın
+  setTimeout(() => { if (kimlik === konusma.kimlik && konusma.hal === "hazirlaniyor") konusmaKes(); }, 4000);
+  return true;
 }
 
 // ---------------------------------------------------------------- Telegram hattı
@@ -1449,6 +1580,8 @@ const DEMO_SEF = {
     return { metin: "Kalite kontrolcüye son değişiklikleri denetlet" };
   },
   async ses_iptal() { demoSef.kayitT0 = 0; return { tamam: true }; },
+  // demoda doğal ses yok: çevrimdışı yedek ses örneklenir
+  async sef_seslendir() { await new Promise(r => setTimeout(r, 900)); return { hata: "demo", yedek: true }; },
 };
 
 // Demo senaryosu: çekmece açılır, yazılı görev akar; sonra sesli komut örneklenir
@@ -1491,11 +1624,27 @@ $("sef-yeni").addEventListener("click", async () => {
   sohbet.ofset = 0; sohbet.akan = null; bosSohbet(); sefHalYaz("Yeni sohbet: bağlam temiz");
   if (ajanlar.sef) balon(ajanlar.sef, "Temiz sayfa", 1.6);
 });
-// Esc: kayıt sürüyorsa iptal, yoksa çekmeceyi kapat
+// ses anahtarları ve Sustur (çekmece kapalıyken kenar çubuğundaki Sustur da çalışır)
+ayarDugmeleriGoster();
+try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (_) { /* sesler ilk çağrıda yüklenir */ }
+$("sesle-mod").addEventListener("click", () => {
+  sesAyar.direkt = !sesAyar.direkt; ayarYaz("ofis.sesle_gonder", sesAyar.direkt ? "direkt" : "enter");
+  ayarDugmeleriGoster(); if (sohbet.ses === "hazir") sesGoster("hazir", sesIpucu());
+});
+$("sesli-cevap").addEventListener("click", () => {
+  sesAyar.sesliCevap = !sesAyar.sesliCevap; ayarYaz("ofis.sesli_cevap", sesAyar.sesliCevap ? "acik" : "kapali");
+  ayarDugmeleriGoster(); if (!sesAyar.sesliCevap) konusmaKes();
+});
+// Sustur gizlenince odak boşa düşmesin
+$("sef-sustur").addEventListener("click", () => { konusmaKes(); $("istem").focus(); });
+$("sef-sustur-yan").addEventListener("click", () => { konusmaKes(); $("sef-konus").focus(); });
+// Esc: kayıt sürüyorsa iptal; Şef konuşuyorsa sustur (çekmece kapalıyken de); yoksa çekmeceyi kapat
 document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || !sohbet.acik) return;
-  e.preventDefault();
-  if (sohbet.ses === "kayit") sesIptal(); else cekmeceAc(false);
+  if (e.key !== "Escape") return;
+  if (sohbet.acik && sohbet.ses === "kayit") { e.preventDefault(); sesIptal(); return; }
+  if (konusma.hal !== "yok") { e.preventDefault(); konusmaKes(); return; }
+  if (!sohbet.acik) return;
+  e.preventDefault(); cekmeceAc(false);
 });
 
 // ---------------------------------------------------------------- başlat

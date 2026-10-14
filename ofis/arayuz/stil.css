@@ -146,6 +146,24 @@ button.kirmizi:hover { background: #ea3a51; }
 .mikrofon.isliyor .mik-yazi { color: var(--murekkep); animation: nabiz .8s ease-in-out infinite; }
 .mikrofon.hazirlaniyor .mik-yazi { opacity: .45; }
 
+/* ses anahtarları: mikrofonun altında küçük iki konumlu düğmeler; açıkken sarı */
+.ses-ayar { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 5px; }
+.anahtar { flex: none; padding: 2px 8px; font-size: 12px; color: var(--soluk); background: var(--murekkep);
+  border: 2px solid #34407a; box-shadow: none; }
+.anahtar:hover { background: #10183a; }
+.anahtar.acik { color: var(--murekkep); background: var(--sari); border-color: var(--murekkep); }
+.anahtar.acik:hover { background: #ffe07a; }
+
+/* Şef konuşurken: Sustur sarı, başlıktaki ve kenar çubuğundaki Şef'in çevresinde ses halkası nabzı */
+button.sustur { background: var(--sari); color: var(--murekkep); }
+button.sustur:hover { background: #ffe07a; }
+button.sustur[hidden] { display: none; }
+.sustur-yan { flex: none; margin-top: -4px; padding: 5px 10px; font-weight: 700; transform: rotate(-1deg); }
+.sef-hal.konusuyor { color: var(--sari); font-weight: 700; }
+.sef-hal.konusuyor::before { content: "♪ "; }
+.sohbet.konusuyor .sohbet-sef, .sef-konus.konusuyor img { animation: konus .9s ease-out infinite; }
+.sef-konus.konusuyor small::after { content: " · Şef konuşuyor"; font-weight: 700; }
+
 /* ------------------------------------------------------------- panel */
 /* kısa pencerede "Bugün" ezilmesin: panel kayar, günlük en az birkaç satır gösterir */
 .panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; overflow-y: auto;
@@ -269,6 +287,8 @@ button.secili { background: var(--kirmizi); }
 @keyframes carp { from { transform: scale(.6) rotate(-3deg); opacity: 0; } }
 @keyframes belir { from { background: rgba(255, 212, 71, .28); } to { background: transparent; } }
 @keyframes sarsil { 20%, 60% { transform: translateX(-10px) rotate(-1deg); } 40%, 80% { transform: translateX(10px) rotate(1deg); } }
+@keyframes konus { from { box-shadow: 0 0 0 0 rgba(255, 212, 71, .95), 0 0 0 0 var(--murekkep); }
+  to { box-shadow: 0 0 0 9px rgba(255, 212, 71, 0), 0 0 0 0 var(--murekkep); } }
 @keyframes dalga { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes dugum {
   0%   { transform: translateY(-4px); box-shadow: 9px 4px 0 var(--sari), 18px 4px 0 var(--sari); }
@@ -286,4 +306,5 @@ button.secili { background: var(--kirmizi); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .sohbet.konusuyor .sohbet-sef, .sef-konus.konusuyor img { box-shadow: 0 0 0 4px var(--sari); }   /* durağan halka */
 }

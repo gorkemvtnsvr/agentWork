@@ -6,3 +6,7 @@ requests>=2.32
 python-dotenv>=1.0
 pyyaml>=6.0
 tzdata>=2024.1
+# Ajan Ofisi Şef paneli: bas-konuş (yerel Whisper), mikrofon, sesli cevap
+faster-whisper>=1.2
+sounddevice>=0.5
+edge-tts>=7.0
