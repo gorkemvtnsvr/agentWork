@@ -38,7 +38,10 @@ New-Item -ItemType Directory -Force "veri\ajan\posta\kasa\Mailler", "veri\ajan\w
 function Orkestra($Ad, $IstemDosya, $Degerler, $Izin, $Yasak, [string[]]$Ajanlar, [switch]$SadeceSayi) {
     $Metin = Get-Content "istemler\$IstemDosya" -Raw -Encoding utf8
     foreach ($k in $Degerler.Keys) { $Metin = $Metin.Replace("{$k}", [string]$Degerler[$k]) }
-    $Cikti = claude -p $Metin --model sonnet --settings .claude/headless.json --strict-mcp-config `
+    # Istem STDIN'den gider: PS 5.1 argumandaki cift tirnakta metni keser (2026-10-14, posta istemi yarim gitti).
+    # STDIN kodlamasi UTF-8 olmali, yoksa PS 5.1 ASCII gonderir ve Turkce harfler "?" olur.
+    $OutputEncoding = New-Object Text.UTF8Encoding $false
+    $Cikti = $Metin | claude -p --model sonnet --settings .claude/headless.json --strict-mcp-config `
         --allowedTools $Izin --disallowedTools $Yasak 2>&1 | Out-String
     # BOLME: her orkestra YALNIZ kendi ajanlarinin not dosyasina yazabilir.
     # Posta bolmesinde (-SadeceSayi) serbest metin ASLA nota/GitHub'a gecmez; yalniz sayilar yazilir.
