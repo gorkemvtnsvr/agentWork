@@ -11,3 +11,8 @@
 
 - 2026-10-13 akşam turu: Telegram kapısı/dinleyici/ofis/olay_kancasi/butunluk/gundem_numarala/bolmeler eşitliği; 143 yeni test, paket 483 test, 480 geçti, 2 kaldı, 1 atlandı. Üretim hatası 2 (düşük): telegram_kapi.py:60 non-hex özet ValueError, ofis.py:55 sözlük olmayan JSON satırı AttributeError. Rapor: 2026-10-13-oturum-sonu.md (ikinci bölüm)
 - 2026-10-13 ofis egitim turu: Kopru.egitim (15 test) ve nesneleri_hazirla (5 test, geçici KOK + sentetik görsel) eklendi; testler/test_ofis.py 38/38 geçti, üretim hatası yok. Not: egitim() klasör adı *.md ise de ad döner (düşük, pratikte önemsiz).
+
+## 2026-10-13 · haber_cek: hf_trend_cek, kaggle_cek, yeni kaynaklar
+- testler/test_haber_cek.py: +12 test (HfTrendTest, KaggleTest, GithubTrendingDesenTest, yeni kaynak kaydı). Ağ yok; hc.ortam ve requests.get yamalı, .env okunmadı.
+- Sonuç: 30 test, 28 geçti, 2 kaldı. Kalan ikisi gerçek üretim hatası: HF_KIMLIK ve KAGGLE_REF "." karakterine izin verdiği için "../x", "./x", "a/.." geçiyor (link .../../x). Düşük risk (aynı alan adı), regex'e nokta dizini reddi eklenmeli.
+- Ders: kimlik süzme regex'lerinde karakter sınıfına "." koyunca yalnızca nokta içeren dizinler de geçer; reddi ayrıca test et.
