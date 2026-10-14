@@ -31,8 +31,13 @@ def _api(metot: str, zaman_asimi: int = 30, **param):
     token = ortam("TELEGRAM_BOT_TOKEN")
     if not token:
         raise SystemExit("HATA: .env içinde TELEGRAM_BOT_TOKEN yok.")
-    yanit = requests.post(f"https://api.telegram.org/bot{token}/{metot}", json=param, timeout=zaman_asimi)
-    yanit.raise_for_status()
+    try:
+        yanit = requests.post(f"https://api.telegram.org/bot{token}/{metot}", json=param, timeout=zaman_asimi)
+        yanit.raise_for_status()
+    except requests.RequestException as hata:
+        # Anayasa md. 6: istisna metinleri istek URL'sini (dolayısıyla token'ı) taşır ve kayıtlara düşer.
+        # Aynı tür korunur (yakalayan kod bozulmaz); token maskelenir, URL'li hata zinciri bastırılır.
+        raise type(hata)(str(hata).replace(token, "<GIZLI>")) from None
     return yanit.json()["result"]
 
 

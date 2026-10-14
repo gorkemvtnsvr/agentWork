@@ -81,3 +81,22 @@
    olan bir masa; ya ayrı saydam PNG ya da 9 masalı gökdelen varyantı.
 3. **Atölye için 8 sandalyeli varyant** (yukarıdaki öneri).
 4. İsteğe bağlı: Kâşif / Genel ajan / Planlayıcı misafirleri için tek ortak "misafir" sprite'ı (kapıdan girip çıkan).
+
+## 2026-10-14 | Şef'le konuş çekmecesi + temizlikçi süpürme turu
+- Yapılan: kenar çubuğunda kırmızı "Şef'le konuş" düğmesi; sahnenin sağından kayan çekmece (kapı: şifre, kalan hak,
+  kilit, yanlışta sarsıntı; Görkem/Şef balonları, akan cevap + imleç, araç etiketleri, alt ajan "THWIP!" etiketi,
+  Durdur, iki basışlı "Yeni sohbet", Enter/Shift+Enter, Esc). Mikrofon bas-konuş: `--seviye` ile büyüyen halka + dalga,
+  süre, "yazıya dökülüyor", metin kutuya gelir (sarımsı zemin = sesten; değişmeden gönderilirse `sesli=true`).
+  Sahne: `panel_acildi` (GİZLİ HAT!), `dinliyor` (ses yayları), `panel_dusunuyor` (kalıcı "Düşünüyorum…" + çark),
+  `panel_cevapladi` (CEVAP!). Temizlikçi: masaları x sırasıyla dolaşır, her masada 1.7 sn süpürür (toz), bitince
+  TERTEMİZ! ve eve döner; ip çizilmez (onu Şef değil kanca çalıştırır). `?demo=1` sahte köprüyle her hali örnekler
+  (`&kapi=1` kapı ekranı, demo şifresi `ag`).
+- Ders: ilk deneme tek büyük yazımda 10 dk ilerlemesiz düştü; küçük Edit adımlarıyla (HTML → CSS blokları → JS işlevleri)
+  iş tek oturumda bitti. Büyük arayüz işinde planı kafada tut, dosyaya parça parça yaz.
+- Ders: `file://` ile `sprite/liste.json` fetch edilemez (sprite'sız sahne); başsız Edge doğrulaması yerel http
+  sunucusuyla yapılmalı (`python -m http.server` + `--virtual-time-budget=9000` ile demonun ortası yakalanır).
+- Doğrulanmayan: temizlikçinin turu (masası çekmecenin altında kaldı, tek görüntü hakkı), gerçek köprüyle kapı/akış/ses
+  (gerçek pencerede `python ofis/ofis.py` ile bakılmalı). Akış ofseti açılışta `sef_akis(0)` ile alınır; süren iş varsa
+  son `basladi`dan sonrası akan balona yeniden oynatılır.
+- Vazgeçilen: mikrofon için çizilmiş ikon (görsel üretmeme kuralı); yerine Bangers "SES" yazısı + halka.
+- Öneri (Higgsfield, isteğe bağlı): piksel-art mikrofon ikonu (saydam, 64 px, mevcut ikon setiyle aynı stil).

@@ -14,6 +14,44 @@
       <canvas id="sahne" width="1600" height="900" role="img" aria-label="Ajan ofisi sahnesi"></canvas>
       <div id="ipucu" class="ipucu" hidden></div>
     </div>
+
+    <!-- Şef'le özel konuşma: sahnenin üzerine sağdan kayan çekmece; sahne solda görünür kalır -->
+    <section id="sohbet" class="sohbet" role="dialog" aria-labelledby="sohbet-baslik" aria-hidden="true" inert>
+      <header class="sohbet-ust">
+        <img class="sohbet-sef" src="sprite/sef/0.png" alt="">
+        <div class="sohbet-kim">
+          <h2 id="sohbet-baslik">Şef'le konuş</h2>
+          <p id="sohbet-durum" class="sohbet-durum">Kapı kapalı</p>
+        </div>
+        <button id="sohbet-kapat" type="button" class="sohbet-x" aria-label="Paneli kapat">X</button>
+      </header>
+
+      <form id="kapi" class="kapi" autocomplete="off">
+        <p class="kapi-damga">GİZLİ HAT</p>
+        <p id="kapi-bilgi" class="kapi-bilgi">Şef'le konuşmak için şifreni gir. Uygulama açık kaldıkça bir kez sorulur.</p>
+        <label class="gizli" for="kapi-parola">Şifre</label>
+        <input id="kapi-parola" type="password" placeholder="Şifre" autocomplete="current-password">
+        <button id="kapi-ac" type="submit" class="yesil">Kapıyı aç</button>
+        <p id="kapi-hata" class="kapi-hata" role="alert"></p>
+      </form>
+
+      <div id="sohbet-ic" class="sohbet-ic" hidden>
+        <ol id="mesajlar" class="mesajlar" aria-live="polite"></ol>
+        <div class="sohbet-arac">
+          <p id="sef-hal" class="sef-hal" aria-live="polite"></p>
+          <button id="sef-durdur" type="button" class="kirmizi" hidden>Durdur</button>
+          <button id="sef-yeni" type="button">Yeni sohbet</button>
+        </div>
+        <form id="yaz" class="yaz">
+          <button id="mikrofon" type="button" class="mikrofon" aria-label="Sesli komut: bas, konuş, tekrar bas"
+                  aria-pressed="false"><span class="mik-halka" aria-hidden="true"></span><span class="mik-yazi">SES</span></button>
+          <label class="gizli" for="istem">Şef'e mesaj</label>
+          <textarea id="istem" rows="2" placeholder="Şef'e görev ver… (Enter gönder, Shift+Enter satır)"></textarea>
+          <button id="gonder" type="submit" class="gonder">Gönder</button>
+        </form>
+        <p id="ses-hal" class="ses-hal" aria-live="polite"></p>
+      </div>
+    </section>
   </section>
   <aside class="panel">
     <header class="baslik">
@@ -21,6 +59,10 @@
       <p class="saat" id="saat">--:--</p>
       <p id="baglanti" class="baglanti">Bağlanıyor…</p>
     </header>
+
+    <button id="sef-konus" type="button" class="sef-konus" aria-controls="sohbet" aria-expanded="false">
+      <img src="sprite/sef/0.png" alt=""><span>Şef'le konuş</span><small id="sef-konus-not">görev ver, sesli ya da yazılı</small>
+    </button>
 
     <section class="kutu simdi" aria-live="polite">
       <h2>Şu an</h2>
@@ -46,7 +88,8 @@
     </section>
 
     <section class="kutu">
-      <h2>Ekip</h2>
+      <h2>Ekip <span id="ekip-sayac" class="ekip-sayac"></span></h2>
+      <div id="ekip-denetim" class="ekip-denetim" role="status" hidden></div>
       <ul id="ekip" class="ekip"></ul>
     </section>
 

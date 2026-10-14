@@ -13,6 +13,7 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
   posta-analist   sosyal-izci       denetcisi       kalite-kontrolcu
                                                     arayuz-tasarimcisi
                                                     ogretmen
+  KOD KARAKTERİ (model yok, 0 token): temizlikçi
 ```
 
 ## Kadro
@@ -28,6 +29,7 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | kalite-kontrolcu | Opus · medium | Güvenlik ve anayasa denetimi en yüksek dikkati ister | Read, Glob, Grep, Bash (salt-okuma) |
 | arayuz-tasarimcisi | Opus · high | Tasarım ve animasyon kalitesi Görkem'in doğrudan gördüğü şey (Görkem 2026-10-13) | Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill (Higgsfield yok) |
 | ogretmen | Opus · medium | Ajan tanımı güvenlik sınırıdır; iş nadir (Görkem 2026-10-13) | Read, Write, Edit, Glob, Grep |
+| temizlikçi | Model yok (kanca) | Compact'ı Claude Code yapar; temizlikçi yalnızca eşiği (%60) ve ofisteki görünümü taşır (Görkem 2026-10-14) | `.claude/settings.json`: `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60`, PreCompact + SessionStart(compact) kancaları |
 
 ## Çalışma saatleri
 | Saat | Kim çalışır | Koşul |
@@ -42,6 +44,8 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | **Pazar 08:0x** | arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
 | İstek üzerine | sosyal-izci + Chrome (salt-okuma) | Yalnızca Görkem etkileşimli oturumda isterse |
 | Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma) | Şifreyle doğrulanmış Telegram oturumu; niyeti Haiku sınıflandırır |
+| Gün içi (Şef paneli) | Şef + işe göre her ajan | Ajan Ofisi açılışında bir kez şifre; tam Claude Code oturumu |
+| Bağlam %60 | temizlikçi | Her Claude Code oturumunda otomatik compact (şef dersleri %55'te çıkarır) |
 | Oturum sonu | tasarruf-denetcisi | Kullanım verisi varsa |
 | Kod değişince | kalite-kontrolcu → commit | Yalnızca değişiklik varsa |
 
@@ -102,6 +106,15 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 6. **Profil:** sohbet ajanı öğrendiklerini `veri/ajan/web/profil_onerileri.md` dosyasına ekler; şef Görkem'in onayıyla
    `ayarlar/gorkem_profil.md` dosyasına işler. Ajan hareketleri `veri/olaylar/<tarih>.jsonl` (içerik yok).
 
+### Şef paneli (`ofis/sef_paneli.py`, Görkem 2026-10-14)
+1. **Kapı:** uygulama her açılışta bir kez Telegram şifresini sorar (aynı scrypt özeti). Yanlış sayacı ve 1 saatlik kilit
+   `veri/ofis/panel_kapi.json`'da durur; uygulamayı yeniden açmak kilidi kaldırmaz. Açılan kapı pencere kapanana kadar açık.
+2. **Oturum:** `claude -p --output-format stream-json --permission-mode auto`; metin stdin'den gider, `--resume` ile
+   sohbet sürer (`veri/ofis/sef_oturum.json`). Proje ayarları ve kancalar yüklenir: çağrılan alt ajanlar ofiste görünür.
+3. **Ses:** bas-konuş; kayıt yalnızca bellekte, yerel Whisper (`small`, CPU int8) Türkçe yazıya döker. Metin önce kutuya
+   gelir, Görkem bakıp gönderir. Akıllı Uygulama Denetimi PyAV DLL'ini engellediği için `av` boş modülle atlanır.
+4. Panelde Şef'in cevapları ve araç etiketleri görünür (içerik değil: dosya adı, alt ajan türü, komut açıklaması).
+
 ### Yeni ajan ekleme
 1. Şef ihtiyacı Görkem'e önerir; Görkem onaylar.
 2. `ogretmen` yeni ajanı `ayarlar/ajan_egitimi.md`'ye göre eğitir: tanım (`.claude/agents/<ad>.md`), model/efor/araç
@@ -122,8 +135,10 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
   köprünün `egitim()` işleviyle `notlar/egitim/` içindeki en yeni kaydın yalnızca **adından** okunur (içerik okunmaz).
   Yeni ajan "çaylak" kostümüyle kapıdan girer, mezun olunca Şef'e uğrayıp çıkar; var olan ajan masasından gelir.
 - İşe özgü bitiş sesleri (YEŞİL!, ONAY!, BULDUM!...). Pencere gizliyken yarıda kalan yürüyüşleri bekçi tamamlar.
-- Olay kaynakları: Telegram dinleyicisi (`olay_yaz`) ve `.claude/settings.json` kancaları (SubagentStart/Stop →
-  `betikler/olay_kancasi.py`); sabah rutinindeki alt ajanlar da görünür.
+- Olay kaynakları: Telegram dinleyicisi ve Şef paneli (`olay_yaz`) ve `.claude/settings.json` kancaları
+  (SubagentStart/Stop, PreCompact, SessionStart(compact) → `betikler/olay_kancasi.py`); sabah rutinindeki alt ajanlar da görünür.
+- **Ekip denetimi** (`ofis/ekip_denetle.py`, 0 token): açılışta `.claude/agents/` + kod karakterleri ile görsel, kart ve masa
+  karşılaştırılır; eksik varsa Ekip kutusunda kırmızı uyarı çıkar.
 - Görseller **Higgsfield** üretimidir (Görkem'in tercihi; Claude görsel çizmez). Ham çıktılar `ofis/varliklar/` (gitignore),
   `python ofis/sprite_hazirla.py` bunları `ofis/arayuz/` altına kare kare ayıklar. Higgsfield kredi harcar:
   yalnızca etkileşimli oturumda, Görkem'in onayıyla kullanılır.

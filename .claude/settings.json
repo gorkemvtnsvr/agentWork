@@ -24,7 +24,16 @@
       "C:\\Users\\gorke\\Documents\\Obsidian Vault\\Asistan"
     ]
   },
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "60"
+  },
   "hooks": {
+    "PreCompact": [
+      { "hooks": [ { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/betikler/olay_kancasi.py\"", "timeout": 10 } ] }
+    ],
+    "SessionStart": [
+      { "matcher": "compact", "hooks": [ { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/betikler/olay_kancasi.py\"", "timeout": 10 } ] }
+    ],
     "SubagentStart": [
       { "hooks": [ { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/betikler/olay_kancasi.py\"", "timeout": 10 } ] }
     ],

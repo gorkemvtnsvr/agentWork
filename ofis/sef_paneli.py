@@ -1,0 +1,355 @@
+"""Şef paneli: Görkem'in Ajan Ofisi içinden Şef'le özel konuştuğu hat (yazılı + sesli).
+
+Karar (Görkem, 2026-10-14):
+  - Uygulama her açılışta BİR KEZ şifre ister (Telegram şifresiyle aynı özet; 3 yanlışta 1 saat kilit).
+    Doğrulanan pencere kapanana kadar açık kalır. Telegram'daki 30 dk kuralı panelde yok.
+  - Panel tam Claude Code oturumudur (etkileşimli oturumla eşdeğer, anayasa md. 9). CLAUDE.md, ekip ve kancalar
+    olduğu gibi yüklenir; alt ajanlar sahnede canlı görünür. İzinler `--permission-mode auto` ile sınıflandırıcıdan
+    geçer; .claude/settings.json'daki deny kuralları (sırlar, force push) geçerlidir.
+  - Ses yerel Whisper (faster-whisper, çevrimdışı). Kaydedilen ses diske yazılmaz; yazıya dökülen metin önce kutuya
+    gelir, Görkem bakıp gönderir.
+
+Görkem'in metni komut satırına değil stdin'e gider (PS/kabuk kaçışı yok).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import types
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parent
+PROJE = KOK.parent
+sys.path.insert(0, str(PROJE / "betikler"))
+
+import telegram_kapi as kapi  # noqa: E402
+from ortak import VERI, olay_yaz  # noqa: E402
+
+DURUM = VERI / "ofis"
+KAPI_DOSYASI = DURUM / "panel_kapi.json"     # yalnız yanlış sayacı ve kilit (oturum bellekte)
+OTURUM_DOSYASI = DURUM / "sef_oturum.json"   # Claude oturum kimliği: sohbet uygulama kapansa da sürer
+GECMIS_DOSYASI = DURUM / "sef_gecmis.json"   # panelde gösterilen son mesajlar
+GECMIS_SINIRI = 120
+EN_UZUN_MESAJ = 8000
+EN_UZUN_KAYIT = 120          # sn
+ORNEK_HIZI = 16000
+WHISPER_MODELI = "small"
+PANEL_ISTEMI = (
+    "Bu mesaj Görkem'den, Ajan Ofisi'ndeki Şef panelinden geliyor: şifreyle doğrulanmış, etkileşimli oturumla "
+    "eşdeğer (anayasa md. 9). Cevabın panelde sohbet balonu olarak görünür: Türkçe, kısa, emojisiz, en fazla 10 madde. "
+    "Görev verilirse işi ekipteki uygun alt ajana Agent aracıyla ver (ofiste canlı görünür); yeni bir ajan gerekiyorsa "
+    "önce Görkem'le tasarla, sonra ogretmen ile eğit. Kod değişikliğinde akış aynıdır: şef yazar, kalite-kontrolcu onaylar, "
+    "commit. Sesli mesajlar yazıya dökülmüştür; anlamı belirsiz kelimede tahmin etme, sor."
+)
+
+
+def _json_oku(yol: Path, varsayilan):
+    try:
+        return json.loads(yol.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return varsayilan
+
+
+def _json_yaz(yol: Path, veri) -> None:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    gecici = yol.with_suffix(".tmp")
+    gecici.write_text(json.dumps(veri, ensure_ascii=False, indent=1), encoding="utf-8")
+    gecici.replace(yol)
+
+
+def arac_ozeti(ad: str, girdi: dict) -> str:
+    """Araç çağrısının panelde görünen kısa etiketi. İçerik değil, yalnızca ne yapıldığı."""
+    girdi = girdi if isinstance(girdi, dict) else {}
+    if ad in ("Agent", "Task"):
+        return str(girdi.get("subagent_type") or "alt ajan")[:40]
+    if ad in ("Read", "Edit", "Write", "NotebookEdit"):
+        return Path(str(girdi.get("file_path") or "")).name[:60]
+    if ad in ("Bash", "PowerShell"):
+        return str(girdi.get("description") or "komut")[:80]
+    if ad in ("Grep", "Glob"):
+        return str(girdi.get("pattern") or "")[:60]
+    if ad == "WebSearch":
+        return str(girdi.get("query") or "")[:80]
+    if ad == "WebFetch":
+        return str(girdi.get("url") or "").split("/")[2][:60] if "//" in str(girdi.get("url") or "") else ""
+    return ""
+
+
+class Kapi:
+    """Açılışta bir kez şifre. Yanlış sayacı ve kilit diskte durur (uygulamayı yeniden açmak kilidi kaldırmaz)."""
+
+    def __init__(self) -> None:
+        self.acik = False
+
+    def durum(self) -> dict:
+        d = _json_oku(KAPI_DOSYASI, {})
+        kilit = kapi.kilitli(d)
+        return {"acik": self.acik, "kurulu": kapi.parola_kurulu(), "kilitli": kilit,
+                "kilit_dk": max(0, int((float(d.get("kilit_bitis", 0)) - time.time()) / 60) + 1) if kilit else 0,
+                "kalan_hak": kapi.YANLIS_SINIRI - int(d.get("yanlis", 0))}
+
+    def ac(self, parola: str) -> dict:
+        if self.acik:
+            return self.durum()
+        d = _json_oku(KAPI_DOSYASI, {})
+        if kapi.kilitli(d):
+            return {**self.durum(), "sonuc": "kilitli"}
+        sonuc = kapi.sifre_dene(d, str(parola or "")[:200])
+        d.pop("oturum", None)
+        d.pop("son_hareket", None)   # panelin oturumu bellekte; dosyada yalnız sayaç ve kilit
+        _json_yaz(KAPI_DOSYASI, d)
+        if sonuc == "acildi":
+            self.acik = True
+            olay_yaz("sef", "panel_acildi")
+        else:
+            olay_yaz("sef", "yanlis_sifre" if sonuc == "yanlis" else "kapi_kilitlendi", "panel")
+        return {**self.durum(), "sonuc": sonuc}
+
+
+class Sohbet:
+    """Tek Claude Code oturumu; mesajlar sırayla işlenir. Akış olayları bellekte birikir, arayüz ofsetle çeker."""
+
+    def __init__(self) -> None:
+        self.kilit = threading.Lock()
+        self.olaylar: list[dict] = []
+        self.surec: subprocess.Popen | None = None
+        self.calisiyor = False
+        self.oturum = _json_oku(OTURUM_DOSYASI, {}).get("kimlik")
+
+    # --- geçmiş ---------------------------------------------------------------------------------
+    def gecmis(self) -> list[dict]:
+        g = _json_oku(GECMIS_DOSYASI, [])
+        return g if isinstance(g, list) else []
+
+    def _gecmise_ekle(self, kim: str, metin: str, araclar: list[str] | None = None) -> None:
+        g = self.gecmis()
+        g.append({"kim": kim, "metin": metin, "zaman": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                  **({"araclar": araclar} if araclar else {})})
+        _json_yaz(GECMIS_DOSYASI, g[-GECMIS_SINIRI:])
+
+    def _olay(self, **o) -> None:
+        with self.kilit:
+            self.olaylar.append(o)
+
+    def akis(self, ofset: int) -> dict:
+        try:
+            ofset = max(0, int(ofset or 0))
+        except (TypeError, ValueError):
+            ofset = 0
+        with self.kilit:
+            yeni = self.olaylar[ofset:]
+            return {"olaylar": yeni, "ofset": ofset + len(yeni), "calisiyor": self.calisiyor}
+
+    # --- gönderme -------------------------------------------------------------------------------
+    def gonder(self, metin: str, sesli: bool = False) -> dict:
+        metin = str(metin or "").strip()[:EN_UZUN_MESAJ]
+        if not metin:
+            return {"hata": "Mesaj boş."}
+        with self.kilit:   # çift tıklama iki claude süreci açmasın: kontrol ve işaretleme tek adımda
+            if self.calisiyor:
+                return {"hata": "Şef hâlâ önceki mesajın üzerinde. Bitmesini bekle ya da durdur."}
+            self.calisiyor = True
+        self._gecmise_ekle("gorkem", metin)
+        self._olay(tur="basladi")
+        threading.Thread(target=self._calistir, args=(metin, sesli), daemon=True).start()
+        return {"tamam": True}
+
+    def _komut(self) -> list[str]:
+        komut = [shutil.which("claude") or "claude", "-p", "--output-format", "stream-json", "--verbose",
+                 "--include-partial-messages", "--permission-mode", "auto", "--append-system-prompt", PANEL_ISTEMI]
+        if self.oturum:
+            komut += ["--resume", self.oturum]
+        return komut
+
+    def _calistir(self, metin: str, sesli: bool) -> None:
+        olay_yaz("sef", "panel_dusunuyor", "sesli" if sesli else "")
+        yanit, araclar, hata = [], [], ""
+        try:
+            for satir in self._surec_satirlari(("(Sesli mesaj, yazıya döküldü) " if sesli else "") + metin):
+                yanit, araclar, hata = self._satir_isle(satir, yanit, araclar, hata)
+            if self.surec and self.surec.returncode not in (0, None) and not yanit and not hata:
+                hata = f"Claude {self.surec.returncode} koduyla çıktı."
+        except OSError as h:
+            hata = f"Claude başlatılamadı ({type(h).__name__})."
+        finally:
+            self.surec = None
+            son = "".join(yanit).strip()
+            if hata and self.oturum and not son:   # eski oturum bulunamadıysa bir sonraki mesaj sıfırdan başlar
+                self.oturum = None
+                _json_yaz(OTURUM_DOSYASI, {})
+            self._gecmise_ekle("sef", son or f"(hata) {hata}", araclar)
+            self._olay(tur="bitti", metin=son, hata=hata)
+            olay_yaz("sef", "panel_cevapladi" if not hata else "hata", "panel")
+            self.calisiyor = False
+
+    def _surec_satirlari(self, girdi: str):
+        bayrak = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        self.surec = subprocess.Popen(self._komut(), cwd=PROJE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                                      creationflags=bayrak, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.surec.stdin.write(girdi)
+        self.surec.stdin.close()
+        for satir in self.surec.stdout:
+            yield satir
+        self.surec.wait()
+
+    def _satir_isle(self, satir: str, yanit: list, araclar: list, hata: str):
+        try:
+            v = json.loads(satir)
+        except ValueError:
+            return yanit, araclar, hata
+        if not isinstance(v, dict):   # JSON ama nesne değil (sayı, dizi): yok sayılır
+            return yanit, araclar, hata
+        tur = v.get("type")
+        if v.get("session_id") and v.get("session_id") != self.oturum:
+            self.oturum = v["session_id"]
+            _json_yaz(OTURUM_DOSYASI, {"kimlik": self.oturum})
+        if v.get("parent_tool_use_id"):          # alt ajanın kendi akışı: panelde gösterilmez (ofiste görünür)
+            return yanit, araclar, hata
+        if tur == "stream_event":
+            e = v.get("event") or {}
+            d = e.get("delta") or {}
+            if e.get("type") == "content_block_delta" and d.get("type") == "text_delta":
+                yanit.append(d.get("text", ""))
+                self._olay(tur="metin", metin=d.get("text", ""))
+            elif e.get("type") == "message_start" and yanit:
+                yanit.append("\n\n")              # araçtan sonra gelen yeni metin bloğu
+                self._olay(tur="metin", metin="\n\n")
+        elif tur == "assistant":
+            for parca in (v.get("message") or {}).get("content") or []:
+                if parca.get("type") == "tool_use":
+                    ad = str(parca.get("name") or "")
+                    ozet = arac_ozeti(ad, parca.get("input"))
+                    araclar.append(f"{ad}: {ozet}" if ozet else ad)
+                    self._olay(tur="arac", ad=ad, ozet=ozet)
+        elif tur == "result":
+            if v.get("is_error"):
+                hata = str(v.get("result") or "hata")[:300]
+            elif not "".join(yanit).strip() and v.get("result"):
+                yanit.append(str(v["result"]))
+                self._olay(tur="metin", metin=str(v["result"]))
+        return yanit, araclar, hata
+
+    def durdur(self) -> dict:
+        s = self.surec
+        if s and s.poll() is None:
+            # Alt süreçleriyle birlikte (alt ajanlar, komutlar) kapatılır
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(s.pid)], capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self._olay(tur="durduruldu")
+        return {"calisiyor": self.calisiyor}
+
+    def yeni(self) -> dict:
+        if self.calisiyor:
+            return {"hata": "Önce çalışan işi durdur."}
+        self.oturum = None
+        _json_yaz(OTURUM_DOSYASI, {})
+        _json_yaz(GECMIS_DOSYASI, [])
+        with self.kilit:
+            self.olaylar.clear()
+        return {"tamam": True}
+
+
+class Ses:
+    """Bas-konuş: kayıt bellekte tutulur, Whisper ile Türkçe yazıya dökülür. Model açılışta arka planda yüklenir."""
+
+    def __init__(self) -> None:
+        self.model = None
+        self.yukleniyor = False
+        self.hata = ""
+        self.akim = None
+        self.parcalar: list = []
+        self.seviye = 0.0
+        self.basladi = 0.0
+
+    def hazirla(self) -> None:
+        if self.model or self.yukleniyor:
+            return
+        self.yukleniyor = True
+
+        def yukle():
+            try:
+                # Akıllı Uygulama Denetimi PyAV DLL'ini engelliyor; ses dosyası çözülmediği için (mikrofon verisi
+                # doğrudan numpy) boş modülle geçilir.
+                sys.modules.setdefault("av", types.ModuleType("av"))
+                os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+                from faster_whisper import WhisperModel
+                try:
+                    self.model = WhisperModel(WHISPER_MODELI, device="cpu", compute_type="int8", local_files_only=True)
+                except Exception:  # noqa: BLE001 — önbellekte yoksa bir kez indirilir (~460 MB)
+                    self.model = WhisperModel(WHISPER_MODELI, device="cpu", compute_type="int8")
+            except Exception as h:  # noqa: BLE001 — ses isteğe bağlı; yazılı panel çalışmaya devam eder
+                self.hata = f"Ses modeli yüklenemedi ({type(h).__name__})"
+            finally:
+                self.yukleniyor = False
+
+        threading.Thread(target=yukle, daemon=True).start()
+
+    def durum(self) -> dict:
+        kayit = self.akim is not None
+        if kayit and time.time() - self.basladi > EN_UZUN_KAYIT:
+            self._durdur_akim()
+            kayit = False
+        return {"hazir": self.model is not None, "yukleniyor": self.yukleniyor, "hata": self.hata,
+                "kayit": kayit, "seviye": round(self.seviye, 3),
+                "sure": int(time.time() - self.basladi) if kayit else 0}
+
+    def basla(self) -> dict:
+        if self.akim is not None:
+            return self.durum()
+        try:
+            import numpy as np
+            import sounddevice as sd
+        except ImportError:
+            self.hata = "sounddevice kurulu değil"
+            return self.durum()
+        self.parcalar, self.seviye, self.basladi = [], 0.0, time.time()
+
+        def geri(veri, _kare, _zaman, _durum):
+            self.parcalar.append(veri.copy())
+            self.seviye = float(min(1.0, np.sqrt(np.mean(veri ** 2)) * 8))
+
+        try:
+            self.akim = sd.InputStream(samplerate=ORNEK_HIZI, channels=1, dtype="float32", callback=geri)
+            self.akim.start()
+            olay_yaz("sef", "dinliyor")
+        except Exception as h:  # noqa: BLE001 — mikrofon yok/izin yok
+            self.akim = None
+            self.hata = f"Mikrofon açılamadı ({type(h).__name__})"
+        return self.durum()
+
+    def _durdur_akim(self) -> None:
+        if self.akim is not None:
+            try:
+                self.akim.stop()
+                self.akim.close()
+            finally:
+                self.akim = None
+                self.seviye = 0.0
+
+    def bitir(self) -> dict:
+        self._durdur_akim()
+        if not self.parcalar:
+            return {"metin": "", "hata": self.hata or "Ses alınamadı."}
+        if self.model is None:
+            return {"metin": "", "hata": "Ses modeli henüz hazır değil; birkaç saniye sonra tekrar dene."}
+        import numpy as np
+        ses = np.concatenate(self.parcalar)[:, 0]
+        self.parcalar = []
+        if len(ses) < ORNEK_HIZI // 2:
+            return {"metin": "", "hata": "Kayıt çok kısa."}
+        try:
+            bolumler, _ = self.model.transcribe(ses, language="tr", beam_size=5, vad_filter=True)
+            return {"metin": " ".join(b.text.strip() for b in bolumler).strip()}
+        except Exception as h:  # noqa: BLE001 — arayüze ham istisna değil, okunur hata gitsin
+            return {"metin": "", "hata": f"Yazıya dökülemedi ({type(h).__name__})."}
+
+    def iptal(self) -> dict:
+        self._durdur_akim()
+        self.parcalar = []
+        return self.durum()

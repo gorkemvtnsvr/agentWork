@@ -4,7 +4,8 @@
   ofis/arayuz/index.html?demo=1  → tarayıcıda örnek olaylarla (geliştirme)
 
 Uygulama olay günlüğünü yalnızca OKUR: kim/ne yaptı bilgisini taşır, mail/web/mesaj içeriği taşımaz.
-Arayüze açılan köprü: bugünün olayları + son eğitim kaydının adı + Telegram hattını süreli açma/kapama. Dosya yolu dışarıdan alınmaz;
+Arayüze açılan köprü: bugünün olayları + son eğitim kaydının adı + ekip denetimi + Telegram hattını süreli açma/kapama.
+Dosya yolu dışarıdan alınmaz;
 süre yalnızca SURELER listesinden seçilir.
 """
 from __future__ import annotations
@@ -22,7 +23,10 @@ import webview
 KOK = Path(__file__).resolve().parent
 PROJE = KOK.parent
 sys.path.insert(0, str(PROJE / "betikler"))
+sys.path.insert(0, str(KOK))   # ekip_denetle (testler ofis.py'yi dosya yolundan yükler)
 
+from ekip_denetle import denetle  # noqa: E402  (ofis/ klasöründe; betik olarak da çalışır)
+from sef_paneli import Kapi, Ses, Sohbet  # noqa: E402
 from telegram_bot import dinleyici_aktif  # noqa: E402
 from telegram_dinleyici import aktiflik_bitisi, aktiflik_yaz  # noqa: E402
 
@@ -38,6 +42,50 @@ def _gun_sonu() -> float:
 
 class Kopru:
     """JavaScript'in çağırabildiği tek nesne (pywebview js_api)."""
+
+    def __init__(self) -> None:
+        # Alt çizgili alanlar pywebview'a açılmaz (yalnızca yöntemler köprüdür)
+        self._kapi, self._sohbet, self._ses = Kapi(), Sohbet(), Ses()
+
+    # --- Şef paneli: kapı kapalıyken yalnızca kapı yöntemleri çalışır ------------------------------
+    def sef_kapi_durum(self) -> dict:
+        return self._kapi.durum()
+
+    def sef_kapi_ac(self, parola: str) -> dict:
+        sonuc = self._kapi.ac(parola)
+        if sonuc.get("acik"):
+            self._ses.hazirla()   # model (~500 MB bellek) yalnızca panel açılınca yüklenir
+        return sonuc
+
+    def _kapali(self) -> dict | None:
+        return None if self._kapi.acik else {"hata": "Panel kilitli.", "kilitli": True}
+
+    def sef_gecmis(self) -> dict:
+        return self._kapali() or {"mesajlar": self._sohbet.gecmis(), "calisiyor": self._sohbet.calisiyor}
+
+    def sef_gonder(self, metin: str, sesli: bool = False) -> dict:
+        return self._kapali() or self._sohbet.gonder(metin, bool(sesli))
+
+    def sef_akis(self, ofset: int = 0) -> dict:
+        return self._kapali() or self._sohbet.akis(ofset)
+
+    def sef_durdur(self) -> dict:
+        return self._kapali() or self._sohbet.durdur()
+
+    def sef_yeni(self) -> dict:
+        return self._kapali() or self._sohbet.yeni()
+
+    def ses_durum(self) -> dict:
+        return self._kapali() or self._ses.durum()
+
+    def ses_basla(self) -> dict:
+        return self._kapali() or self._ses.basla()
+
+    def ses_bitir(self) -> dict:
+        return self._kapali() or self._ses.bitir()
+
+    def ses_iptal(self) -> dict:
+        return self._kapali() or self._ses.iptal()
 
     def olaylar(self, tarih: str | None = None, ofset: int = 0) -> dict:
         bugun = date.today().isoformat()
@@ -72,6 +120,13 @@ class Kopru:
         if time.time() - zaman > EGITIM_TAZELIK:
             return {"ogrenci": ""}
         return {"ogrenci": re.sub(r"[^a-z0-9\-]", "", son.stem.lower())[:40]}
+
+    def ekip_denetimi(self) -> dict:
+        """Açılışta bir kez: tanımlı her ajanın görseli, kartı ve masası var mı (0 token, yalnızca adlar)."""
+        try:
+            return denetle()
+        except OSError:
+            return {"toplam": 0, "tam": 0, "eksikler": [], "fazla": [], "hata": True}
 
     def telegram_durum(self) -> dict:
         bitis = aktiflik_bitisi()
@@ -127,9 +182,11 @@ def _pencere_ikonu(pencere) -> None:
 
 def main() -> int:
     _windows_kimligi()
-    pencere = webview.create_window("Ajan Ofisi", str(KOK / "arayuz" / "index.html"), js_api=Kopru(),
+    kopru = Kopru()
+    pencere = webview.create_window("Ajan Ofisi", str(KOK / "arayuz" / "index.html"), js_api=kopru,
                                     width=1360, height=800, min_size=(960, 600), background_color="#0f1630")
     pencere.events.shown += lambda: _pencere_ikonu(pencere)
+    pencere.events.closed += lambda: (kopru._sohbet.durdur(), kopru._ses.iptal())  # yarım iş arkada kalmasın
     webview.start(icon=str(IKON))
     return 0
 

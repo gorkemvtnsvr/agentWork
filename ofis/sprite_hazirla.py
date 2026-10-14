@@ -25,7 +25,9 @@ EN_FAZLA_KARE = 6
 KOYU = 70              # dış çizgi parlaklık eşiği
 # Elle elenen bozuk kareler (bulunma sırasına göre): aksesuarı silinmiş ya da modelin bozduğu kareler
 # ogretmen: ilk satır çubuksuz/kitapsız, 5. kare sırttan görünüm; caylak: 3. ve 7. kare sırttan görünüm
-DISLA = {"arastirma-izci": (2,), "tasarruf-denetcisi": (2,), "ogretmen": (0, 1, 5), "caylak": (3, 7)}
+# temizlikci: 3. kare kırmızı şapkalı (diğerleri sarı)
+DISLA = {"arastirma-izci": (2,), "tasarruf-denetcisi": (2,), "ogretmen": (0, 1, 5), "caylak": (3, 7),
+         "temizlikci": (3,)}
 
 
 def karakter_maskesi(g: Image.Image) -> list[list[bool]]:
