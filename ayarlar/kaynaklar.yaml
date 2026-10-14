@@ -1,5 +1,5 @@
 # Haber/araştırma kaynakları. haber_cek.py "rss", "sayfa", "hf_api", "hf_trend" ve "kaggle" türlerini 0 token ile çeker.
-# "sosyal" bölümü betikle çekilmez; sosyal-izci ajanı web aramasıyla takip eder.
+# "sosyal" bölümünü betikler/sosyal_cek.py (Apify) çeker; haber_cek.py okumaz.
 # Kaynak: takipKaynaklari.md (Görkem) + uzay eklemeleri. URL'ler test-muhendisi tarafından doğrulanır.
 
 varsayilan_sinir: 10        # kaynak başına günlük en fazla öğe
@@ -58,28 +58,74 @@ kaynaklar:
   - {ad: Spaceflight Now, kategori: uzay, tur: rss, url: "https://spaceflightnow.com/feed/", sinir: 4}
   - {ad: ESA, kategori: uzay, tur: rss, url: "https://www.esa.int/rssfeed/Our_Activities/Space_News", sinir: 3}
 
-# Sosyal medya takip listesi (sosyal-izci kullanır; giriş yapmadan web araması, Pazar Chrome salt-okunur)
+# Sosyal medya (Görkem 2026-10-14): betikler/sosyal_cek.py Apify ile çeker (0 token, salt okuma, hesabına bağlanmaz),
+# sosyal-izci ilgisizleri atıp raporlar. Yalnız aşağıdaki hesaplar ve aramalar çekilir; başka hiçbir şey.
+# Harcama tavanı: her Apify çağrısına sosyal_tavan_usd (maxTotalChargeUsd). Tahmini aylık toplam ~3-4 $.
+sosyal_tavan_usd: 0.06
 sosyal:
   x:
-    - AnthropicAI
-    - claudeai
-    - DarioAmodei
-    - jackclarkSF
-    - simonw
-    - karpathy
-    - natolambert
-    - DrJimFan
-    - physical_int
-    - SpaceX
+    hesaplar_sinir: 40      # takip edilen hesapların kendi tweet'leri (yanıt/retweet yok), günlük toplam
+    arama_sinir: 5          # her arama için günlük en fazla tweet
+    hesaplar:
+      # AI ve Claude
+      - AnthropicAI
+      - claudeai
+      - DarioAmodei
+      - jackclarkSF
+      - simonw
+      - karpathy
+      - natolambert
+      - DrJimFan
+      # robotik şirketleri
+      - physical_int
+      - Figure_robot
+      - BostonDynamics
+      - UnitreeRobotics
+      - 1x_tech
+      - agilityrobotics
+      - NVIDIARobotics
+      # robotik araştırmacıları
+      - svlevine
+      - chelseabfinn
+      - LeRobotHF
+      # uzay
+      - SpaceX
+      - NASA
+      - esa
+      - RocketLab
+    aramalar:   # insanların kendi projeleri; min_faves alakasız/az ilgi gören gönderiyi eler
+      - '"robotics project" min_faves:20 -filter:replies'
+      - '("built a robot" OR "robot arm" OR ROS2) min_faves:30 -filter:replies'
+      - '("embedded systems" OR STM32 OR ESP32 OR "PCB design") project min_faves:20 -filter:replies'
+      - '("computer vision" OR "edge AI") project min_faves:30 -filter:replies'
+      - '("robotik proje" OR "mekatronik proje" OR "robot kol") lang:tr -filter:replies'
+      - '("gömülü sistem" OR "yapay zeka projesi" OR "görüntü işleme projesi") lang:tr -filter:replies'
+  # Arama sonuçları süzgeci (0 token; takip edilen hesaplara uygulanmaz): metin en az bir ilgi kelimesi içermeli,
+  # hiçbir hariç kelime içermemeli. Küçük harf, Türkçe/İngilizce parça eşleşme.
+  ilgi_kelimeleri: [robot, ros2, "ros 2", embedded, gömülü, stm32, esp32, arduino, raspberry, pcb, firmware,
+                    "computer vision", "görüntü işleme", opencv, yolo, drone, iha, mekatronik, mechatronic, robotik,
+                    sensor, sensör, actuator, servo, lidar, slam, "edge ai", jetson, fpga, plc, otonom, autonomous,
+                    "yapay zeka", "machine learning", "deep learning", llm, agent]
+  haric_kelimeler: [hiring, "we're hiring", wanted, "open position", "apply now", "job opening", "işe alım", "iş ilanı",
+                    "kariyer fırsatı", internship, staj, webinar, "rare earth"]
   linkedin:
-    - Anthropic
-    - Physical Intelligence
-    - NVIDIA Robotics
-    - Figure AI
-    - Boston Dynamics
-  aramalar:   # günlük web araması sorguları
-    - "Anthropic Claude announcement"
-    - "humanoid robot funding"
-    - "robotics foundation model"
-    - "space startup launch"
-    - "AI jobs demand skills"
+    sirket_sinir: 2        # sayfa başına günlük en fazla gönderi
+    arama_sinir: 4          # her arama için günlük en fazla gönderi
+    sayfalar:   # şirket sayfası adresi (ilk çalıştırmada boş dönen adres düzeltilir)
+      - {ad: Anthropic, url: "https://www.linkedin.com/company/anthropicresearch/"}
+      - {ad: Physical Intelligence, url: "https://www.linkedin.com/company/physical-intelligence/"}
+      - {ad: NVIDIA, url: "https://www.linkedin.com/company/nvidia/"}
+      - {ad: Figure AI, url: "https://www.linkedin.com/company/figureai/"}
+      - {ad: Boston Dynamics, url: "https://www.linkedin.com/company/boston-dynamics/"}
+      - {ad: Unitree, url: "https://www.linkedin.com/company/unitree-robotics/"}
+      - {ad: Agility Robotics, url: "https://www.linkedin.com/company/agility-robotics/"}
+      - {ad: 1X, url: "https://www.linkedin.com/company/1x-technologies/"}
+    aramalar:   # herkese açık gönderi araması (insanların projeleri), son 24 saat, ilgiye göre
+      - robotics project
+      - embedded systems project
+      - computer vision project
+      - ROS2 robot
+      - robotik proje
+      - mekatronik proje
+      - gömülü sistem projesi
+      - yapay zeka projesi

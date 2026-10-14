@@ -48,7 +48,7 @@ Ekibi yönetirsin; kadro, saatler ve yetkiler **EKIP.md** dosyasında.
 
 ## Mimari: önce kod, sonra ucuz model, en son zeki model
 ```
-[0 token] mail_cek / haber_cek / davet_ayikla → veri/<tür>/<tarih>.json
+[0 token] mail_cek / haber_cek / sosyal_cek (Apify) / davet_ayikla → veri/<tür>/<tarih>.json
 [ucuz]    posta-eleyici (Haiku) → yalnızca "belirsiz" mailler
 [zeki]    posta-analist (Opus), arastirma-izci, sosyal-izci (Sonnet)
 [0 token] takvim_ekle → brifing_olustur → telegram_bot → git
@@ -71,7 +71,7 @@ Kodla çözülebilen işe model harcama. Girdi boşsa ajanı çağırma.
 | posta-eleyici | haiku / low | 08:00, `belirsiz` mail varsa |
 | posta-analist | opus / medium | 08:00, `persona`/`onemli` mail varsa |
 | arastirma-izci | sonnet / medium | 08:00 yeni haber varsa; Pazar haftalık sentez |
-| sosyal-izci | sonnet / low | **pasif**: X/LinkedIn Apify ile bağlanınca açılacak |
+| sosyal-izci | sonnet / low | 08:00 yeni sosyal gönderi varsa (`sosyal_cek.py`, Apify); Telegram `/incele` |
 | tasarruf-denetcisi | sonnet / low | oturum sonu, kullanım verisi varsa |
 | test-muhendisi | sonnet / high | ara ara: oturum sonunda, kod değiştiyse; çalışırken paralel çalışmaz |
 | kalite-kontrolcu | opus / medium | commit öncesi; Pazar ekip değerlendirmesi |
@@ -122,7 +122,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
 ```
 python betikler/mail_cek.py [--deneme] [--hesap ADRES] · python betikler/haber_cek.py [--deneme] [--kaynak AD]
 python betikler/takvim_ekle.py [dosya] [--deneme] | --onayla 1 2 · python betikler/toplanti.py [--deneme]
-python betikler/telegram_bot.py gonder "metin" | sor | topla | kimlik
+python betikler/telegram_bot.py gonder "metin" | sor | topla | kimlik · python betikler/sosyal_cek.py [--deneme] [--incele HEDEF]
 python betikler/telegram_kapi.py parola | durum | kilit-ac · python betikler/telegram_dinleyici.py
 python betikler/brifing_olustur.py · python betikler/token_kullanim.py · python ofis/ofis.py (Ajan Ofisi) · python ofis/ekip_denetle.py (her ajanın görseli/kartı/masası; açılışta da çalışır)
 python -m unittest discover -s testler -v

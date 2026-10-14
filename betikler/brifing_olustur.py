@@ -238,6 +238,10 @@ def main() -> int:
         (VERI / "gundem" / f"{t}.md").write_text(gundem, encoding="utf-8")
     elif haber_ham.get("ogeler") == []:
         b += [PARCA, "🤖 Gündem: yeni haber yok"]
+    # --- 4. mesaj: sosyal (X/LinkedIn, Apify; sosyal-izci süzdü). SEF.md: bağlanınca söz edilir ---
+    sosyal = oku(VERI / "ajan" / "web" / f"{t}-sosyal-ozet.md", "")
+    if sosyal:
+        b += [PARCA, "📣 Sosyal: kim ne yapıyor", "", ozet_suz(sosyal, 1200)]
     haftalik = oku(VERI / "ajan" / "web" / f"{t}-haftalik-ozet.md", "")
     if haftalik:
         b += [PARCA, "🗓️ Haftalık değerlendirme", ozet_suz(haftalik, 1500)]

@@ -74,6 +74,7 @@ Adim "telegram_topla" { python betikler\telegram_bot.py topla }
 # 1) Veri toplama ve ajan girdilerini hazirlama - 0 token
 Adim "mail_cek" { python betikler\mail_cek.py }
 Adim "haber_cek" { python betikler\haber_cek.py }
+Adim "sosyal_cek" { python betikler\sosyal_cek.py }
 Adim "davet_ayikla" { python betikler\davet_ayikla.py }
 # Girdi hazirlama: hata olursa kayda yazilir ve posta orkestrasi atlanir (sessizce 0'a dusmez)
 $Belirsiz = 0; $Kesin = 0
@@ -95,14 +96,15 @@ if ($Belirsiz -gt 0 -or $Kesin -gt 0) {
 }
 
 # 3) Web orkestrasi (mail verisine KAPALI) - yeni haber varsa; Pazar her durumda (haftalik gorevler)
-#    sosyal-izci X/LinkedIn Apify ile baglanana kadar pasif.
-$HaberSayi = 0
+#    sosyal-izci: veri/sosyal/<tarih>.json'da (Apify, sosyal_cek.py) yeni gonderi varsa calisir.
+$HaberSayi = 0; $SosyalSayi = 0
 if (Test-Path "veri\haber\$Tarih.json") { $HaberSayi = @((Get-Content "veri\haber\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ogeler).Count }
+if (Test-Path "veri\sosyal\$Tarih.json") { $SosyalSayi = @((Get-Content "veri\sosyal\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ogeler).Count }
 $Pazar = (Get-Date).DayOfWeek -eq "Sunday"
 $Istem = if ($Pazar) { "haftalik.md" } else { "arastirma.md" }
-if ($Pazar -or $HaberSayi -gt 0) {
-    Adim "web-orkestrasi" { Orkestra "web" $Istem @{ TARIH = $Tarih; HABER = $HaberSayi } $WebIzin $WebYasak `
-        @("arastirma-izci", "kalite-kontrolcu") }
+if ($Pazar -or $HaberSayi -gt 0 -or $SosyalSayi -gt 0) {
+    Adim "web-orkestrasi" { Orkestra "web" $Istem @{ TARIH = $Tarih; HABER = $HaberSayi; SOSYAL = $SosyalSayi } `
+        $WebIzin $WebYasak @("arastirma-izci", "sosyal-izci", "kalite-kontrolcu") }
 }
 
 # Butunluk denetimi: talimat dosyalari degistiyse geri yuklenir, yeni dosya karantinaya alinir, Gorkem'e alarm gider

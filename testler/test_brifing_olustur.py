@@ -277,11 +277,15 @@ class ParcalamaVeSinirTest(BrifingTemel):
         self._calistir()
         self.assertEqual(len(self._rapor().split(f"\n{AYRAC}\n")), 2)
 
-    def test_sosyal_bolum_yok(self):
+    def test_sosyal_bolum(self):
+        # X/LinkedIn Apify ile bağlandı (2026-10-14): sosyal-izci özeti brifingde ayrı bölüm
         self._yaz(f"ajan/web/{T}-sosyal-ozet.md", "SOSYAL_OZET_ICERIGI")
         cikti = self._calistir()
-        self.assertNotIn("SOSYAL_OZET_ICERIGI", cikti)
-        self.assertNotIn("Sosyal", cikti)
+        self.assertIn("SOSYAL_OZET_ICERIGI", cikti)
+        self.assertIn("📣 Sosyal", cikti)
+
+    def test_sosyal_bolum_yoksa_gorunmez(self):
+        self.assertNotIn("📣 Sosyal", self._calistir())
 
     def test_haftalik_bolum(self):
         self._yaz(f"ajan/web/{T}-haftalik-ozet.md", "Haftanın özeti")

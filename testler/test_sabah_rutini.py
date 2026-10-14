@@ -110,13 +110,15 @@ class SabahRutiniTest(unittest.TestCase):
             self.assertLess(denetle, m.index(sonraki), sonraki)
         self.assertEqual(m.count("butunluk.py kaydet"), 1)
 
-    def test_web_orkestrasi_yalniz_haber_varsa_veya_pazar(self):
+    def test_web_orkestrasi_yalniz_haber_ya_da_sosyal_varsa_veya_pazar(self):
         m = re.sub(r"`\s*\n\s*", " ", self.metin)
-        self.assertRegex(m, r"if \(\$Pazar -or \$HaberSayi -gt 0\) \{\s*Adim \"web-orkestrasi\"")
+        self.assertRegex(m, r"if \(\$Pazar -or \$HaberSayi -gt 0 -or \$SosyalSayi -gt 0\) \{\s*Adim \"web-orkestrasi\"")
         self.assertRegex(m, r"\$Pazar = \(Get-Date\)\.DayOfWeek -eq \"Sunday\"")
-        # pasif sosyal-izci web ekibinde çağrılmaz
+        # sosyal-izci (2026-10-14'ten beri aktif) web ekibinde; posta ekibinde asla
         web = re.search(r'Adim "web-orkestrasi".*', m).group(0)
-        self.assertNotIn("sosyal-izci", web)
+        self.assertIn("sosyal-izci", web)
+        posta = re.search(r'Adim "posta-orkestrasi".*', m).group(0)
+        self.assertNotIn("sosyal-izci", posta)
 
     def test_posta_orkestrasi_yalniz_is_varsa(self):
         self.assertRegex(self.metin, r"if \(\$Belirsiz -gt 0 -or \$Kesin -gt 0\) \{\s*Adim \"posta-orkestrasi\"")

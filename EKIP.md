@@ -23,7 +23,7 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | posta-eleyici | Haiku · low | Basit sınıflandırma; en ucuz model yeter | Read, Write |
 | posta-analist | Opus · medium | Persona mailleri kritik; yanlış yorum pahalıya mal olur | Read, Write |
 | arastirma-izci | Sonnet · medium | Özet ve analiz için iyi fiyat/performans | Read, Write, WebSearch, WebFetch |
-| sosyal-izci | Sonnet · low | Tarama işi; derin akıl gerekmez | Read, Write, WebSearch, WebFetch (+Chrome istek üzerine) |
+| sosyal-izci | Sonnet · low | Veriyi kod (Apify) çeker; ajan yalnız süzer ve özetler | Read, Write, WebSearch, WebFetch (doğrulama, günde ≤3) |
 | tasarruf-denetcisi | Sonnet · low | Hazır özeti yorumlar; ağır iş kodda yapılır | Read, Write |
 | test-muhendisi | Sonnet · high | Test yazımı kapsamlı düşünmek ister | Read, Write, Edit, Glob, Grep, Bash, PowerShell |
 | kalite-kontrolcu | Opus · medium | Güvenlik ve anayasa denetimi en yüksek dikkati ister | Read, Glob, Grep, Bash (salt-okuma) |
@@ -38,11 +38,11 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | 08:0x | posta-eleyici | `belirsiz` mail varsa |
 | 08:0x | posta-analist | `persona`/`onemli` mail varsa |
 | 08:0x | arastirma-izci | yeni haber varsa (yoksa web oturumu hiç açılmaz) |
-| — | sosyal-izci | **pasif**: X/LinkedIn Apify ile bağlanınca açılacak |
+| 08:0x | `sosyal_cek.py` (0 token, Apify) → sosyal-izci | yeni gönderi varsa; yalnız `kaynaklar.yaml > sosyal` hesapları/aramaları, kod süzgeci, harcama tavanı |
 | 08:1x | betikler: bütünlük denetimi, takvim, brifing; Telegram tam **08:15**, git | Her zaman |
 | **21:00 her gün** | betik: Telegram sorusu | 0 token, ajan yok |
 | **Pazar 08:0x** | arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
-| İstek üzerine | sosyal-izci + Chrome (salt-okuma) | Yalnızca Görkem etkileşimli oturumda isterse |
+| İstek üzerine | sosyal-izci (`/incele` hesap ya da gönderi) | Şifreli Telegram oturumu ya da Şef paneli; Görkem'in hesabına bağlanılmaz |
 | Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma) | Şifreyle doğrulanmış Telegram oturumu; niyeti Haiku sınıflandırır |
 | Gün içi (Şef paneli) | Şef + işe göre her ajan | Ajan Ofisi açılışında bir kez şifre; tam Claude Code oturumu |
 | **22:30 her gün** + istek | ekip toplantısı (`betikler/toplanti.py`) | Kartlar kodla; Şef özeti tek araçsız Sonnet çağrısı |

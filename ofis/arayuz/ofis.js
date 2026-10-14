@@ -27,7 +27,7 @@ const AJANLAR = {
   "posta-eleyici":      { ad: "Posta Eleyici",      is: "Kuralların karar veremediği mailleri ayıklar", iz: ["@", "?", "✉"] },
   "posta-analist":      { ad: "Posta Analist",      is: "Persona ve önemli mailleri derinlemesine okur", iz: ["@", "!", "✉"] },
   "arastirma-izci":     { ad: "Araştırma İzci",     is: "AI, robotik ve uzay gündemini izler, seninle sohbet eder", iz: ["AI", "?", "★"] },
-  "sosyal-izci":        { ad: "Sosyal İzci",        is: "X ve LinkedIn takibi (henüz bağlanmadı)", pasif: true },
+  "sosyal-izci":        { ad: "Sosyal İzci",        is: "X ve LinkedIn: takip edilenler ve insanların projeleri (Apify)", iz: ["@", "#", "♥"] },
   "tasarruf-denetcisi": { ad: "Tasarruf Denetçisi", is: "Token harcamasını inceler, tasarruf planı yazar", iz: ["%", "Σ", "$"] },
   "test-muhendisi":     { ad: "Test Mühendisi",     is: "Testleri yazar ve çalıştırır", iz: ["OK", "1", "0", "{}"] },
   "kalite-kontrolcu":   { ad: "Kalite Kontrolcü",   is: "Commit öncesi son kapı: onay ya da ret", iz: ["OK", "!", "?"] },
@@ -500,7 +500,7 @@ const KONU_KALIPLARI = {
   "posta-analist": ["mail", "posta", "persona", "gelen kutu"],
   "posta-eleyici": ["ayıkla", "önemsiz mail", "önemsiz posta", "ele ", "elesin", "eleyip", "eleyici"],
   "arastirma-izci": ["haber", "gündem", "araştır", "robot", "uzay", "makale", "trend", "gelişme", "yapay zeka"],
-  "sosyal-izci": ["twitter", "linkedin", "sosyal medya"],
+  "sosyal-izci": ["twitter", "linkedin", "sosyal medya", "x.com", "tweet", "incele"],
   "tasarruf-denetcisi": ["token", "maliyet", "tasarruf", "harcama"],
   "test-muhendisi": ["test"],
   "kalite-kontrolcu": ["commit", "kalite", "onay", "denetim", "denetle", "güvenlik"],
@@ -512,7 +512,7 @@ const KONU_DESENLERI = Object.entries(KONU_KALIPLARI)
   .map(([ajan, liste]) => [ajan, liste.map(k => new RegExp(`(?<![\\p{L}\\p{N}])${k}`, "u"))]);
 // gelirken alanına özgü söz (Agent aracıyla çağrılan "Buradayım" der)
 const TOPLANTI_SOZU = { "posta-eleyici": "Ayıklamaya hazırım", "posta-analist": "Gelen kutusu bende",
-  "arastirma-izci": "Gündem bende", "sosyal-izci": "Henüz bağlı değilim", "tasarruf-denetcisi": "Hesap kitap bende",
+  "arastirma-izci": "Gündem bende", "sosyal-izci": "Akışlar bende", "tasarruf-denetcisi": "Hesap kitap bende",
   "test-muhendisi": "Testler hazır", "kalite-kontrolcu": "Son kapı bende", "ogretmen": "Yeni öğrenci mi?",
   "arayuz-tasarimcisi": "Pikseller bende", "temizlikci": "Toparlarım" };
 
