@@ -118,11 +118,21 @@ def kaggle_kimligi() -> tuple[str, str]:
 
 def kaggle_cek(k: dict) -> list[dict]:
     """Kaggle API (salt okuma: yalnızca liste). k["alan"]: "yarisma" ya da "veri".
-    Kimlik kaggle_kimligi(); hiçbir çıktıya ya da hata mesajına yazılmaz."""
-    kullanici, anahtar = kaggle_kimligi()
-    if not kullanici or not anahtar:
-        raise RuntimeError("Kaggle kimliği yok (~/.kaggle/kaggle.json ya da .env)")
-    yanit = requests.get(k["url"], headers=BASLIK, timeout=ZAMAN_ASIMI, auth=(kullanici, anahtar))
+    Kimlik: yeni tek token (.env KAGGLE_API_TOKEN, Bearer) ya da eski çift (kaggle_kimligi(), basic auth).
+    Hiçbir değer çıktıya ya da hata mesajına yazılmaz."""
+    token = (ortam("KAGGLE_API_TOKEN") or "").strip()
+    if token:
+        istek = {"headers": {**BASLIK, "Authorization": f"Bearer {token}"}}
+    else:
+        kullanici, anahtar = kaggle_kimligi()
+        if not kullanici or not anahtar:
+            raise RuntimeError("Kaggle kimliği yok (.env KAGGLE_API_TOKEN ya da ~/.kaggle/kaggle.json)")
+        istek = {"headers": BASLIK, "auth": (kullanici, anahtar)}
+    try:
+        yanit = requests.get(k["url"], timeout=ZAMAN_ASIMI, **istek)
+    except requests.RequestException as hata:
+        # İstisna metni başlığı (token'ı) taşıyabilir: sabit metin, zincir bastırılır (anayasa md. 6)
+        raise RuntimeError(f"Kaggle isteği başarısız ({type(hata).__name__})") from None
     if yanit.status_code != 200:
         raise RuntimeError(f"Kaggle HTTP {yanit.status_code}")
     alan = "competitions" if k.get("alan") == "yarisma" else "datasets"
