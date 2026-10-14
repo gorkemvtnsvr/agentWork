@@ -104,6 +104,7 @@ async function yukle() {
 
 function sahneSec(anahtar) {
   sahne = SAHNELER[anahtar];
+  toplantiSifirla();
   for (const a of Object.values(ajanlar)) {
     const [x, y] = sahne.konum[a.anahtar];
     a.ev = { x, y }; a.x = x; a.y = y; a.yol = []; a.yolSonu = null; a.teslimde = false; a.tasinan = null;
@@ -140,7 +141,7 @@ function yuru(a, hedefler, sonra) {
   a.yol.push(...hedefler.map(h => ({ ...h }))); a.yolSonu = sonra || null;
   let uzunluk = 0, x = a.x, y = a.y;
   for (const h of a.yol) { uzunluk += Math.hypot(h.x - x, h.y - y); x = h.x; y = h.y; }
-  a.yolBitis = zaman() + uzunluk / HIZ + 1.5;  // bekçi bu süreyi aşan yürüyüşü tamamlar
+  a.yolBitis = zaman() + uzunluk / (a.hiz || HIZ) + 1.5;  // bekçi bu süreyi aşan yürüyüşü tamamlar
 }
 function ucur(ad, nereden, nereye, sure, sonra, ipAjan = null) {
   ucanlar.push({ ad, a: { ...nereden }, b: { ...nereye }, t0: zaman(), sure, sonra, ipAjan });
@@ -183,6 +184,9 @@ const METINLER = {
   panel_dusunuyor: (_, ay) => ay === "sesli" ? "Şef sesli görevi değerlendiriyor" : "Şef görevi değerlendiriyor",
   panel_cevapladi: () => "Şef panelde cevap verdi",
   dinliyor: () => "Şef sesli komutu dinliyor",
+  toplanti_basladi: () => "Şef ekibi topladı",
+  toplantida: a => `${a} toplantıda`,
+  toplanti_bitti: () => "Toplantı hazır",
 };
 // Aynı olay adı bazı ajanlarda başka bir şey anlatır
 const OZEL_METIN = {
@@ -232,6 +236,12 @@ function canlandir(o, ajan) {
   switch (o.olay) {
     case "basladi": {
       if (!ajan || ajan === sef || ajan.pasif) break;
+      if (ajan.toplanti) {
+        // öğretmen sınıfına, temizlikçi süpürme turuna gider; diğerleri Şef'in yanında yerinde çalışır
+        if (ajan.anahtar === "ogretmen") toplantidanCik(ajan, true, "Sınıfa geçiyorum");
+        else if (ajan.anahtar === "temizlikci") toplantidanCik(ajan, HAREKET_AZ);
+        else { yerindeBasla(ajan); break; }
+      }
       if (ajan.anahtar === "temizlikci") { temizlikBasla(ajan); break; }   // kod kancası: Şef zarf göndermez
       const kisa = ajan.ad.split(" ")[0];
       balon(sef, `${kisa}, işin var!`, 2.2);
@@ -246,6 +256,13 @@ function canlandir(o, ajan) {
       if (!ajan || ajan === sef || ajan.pasif) break;
       if (ajan.anahtar === "ogretmen") { mezuniyet(); break; }
       if (ajan.anahtar === "temizlikci") { temizlikBitir(ajan); break; }
+      if (ajan.toplanti) {   // zaten Şef'in yanında: teslim yürüyüşü yok, raporu yerinde verir
+        balon(ajan, "Rapor hazır", 2); ikonGoster(ajan, "rapor", 2);
+        patlat(BITIS_SESI[ajan.anahtar] || "TAMAM!", sef.x, basUstu(sef).y - 40, RENK.sari);
+        ikonGoster(sef, "onay", 2); setTimeout(() => balon(sef, "Teşekkürler", 1.8), 900);
+        ajan.toplanti.serbest = zaman() + 3;
+        break;
+      }
       ajan.teslimde = true; ajan.tasinan = "rapor"; ajan.teslimSiniri = zaman() + 15;
       const hedef = { x: sef.x + (ajan.ev.x < sef.x ? -95 : 95), y: sef.y + 28 };
       yuru(ajan, [hedef], () => {
@@ -311,6 +328,22 @@ function canlandir(o, ajan) {
       if (!sefHal || sefHal.tur !== "konusuyor") sefHalKur(null);   // sesli cevap başladıysa dalgalar kalır
       patlat("CEVAP!", sef.x, basUstu(sef).y - 46, RENK.kagit, 1.1); ikonGoster(sef, "onay", 2);
       break;
+    // Ekip toplantısı (betikler/toplanti.py): katılımcılar "toplantida" olayıyla Şef'in yanına gelir
+    case "toplanti_basladi":
+      toplanti.ekipBitis = 0; toplanti.dagil = false;
+      balon(sef, o.ayrinti === "zamanlayici" ? "Toplantı saati, ekip!" : "Ekip, toplantıya!", 2.2);
+      ikonGoster(sef, "rapor", 3); patlat("TOPLANTI!", sef.x, basUstu(sef).y - 46, RENK.sari, 1.2);
+      break;
+    case "toplantida":
+      if (!ajan || ajan === sef) break;
+      if (ajan.toplanti) balon(ajan, "Raporum hazır", 1.8);
+      else if (!toplantiyaCagir(ajan, "Raporum hazır")) balon(ajan, "Masamdan dinliyorum", 2);   // yuvalar dolu
+      break;
+    case "toplanti_bitti":
+      // sunum kapanınca ya da 60 sn sonra dağılırlar (toplantiDenetle)
+      toplanti.ekipBitis = zaman() + 60;
+      balon(sef, "Toplantı hazır, Görkem", 2.4); ikonGoster(sef, "rapor", 3);
+      break;
   }
 }
 
@@ -354,7 +387,8 @@ async function egitimDenetle(animasyon = true) {
   if (!ad || ogrenci || og.durum !== "calisiyor") return;
   const [ox, oy] = sahne.egitim.ogrenci;
   const varOlan = Object.hasOwn(ajanlar, ad) && ad !== "ogretmen" ? ajanlar[ad] : null;
-  if (varOlan) {   // yeniden eğitim: ajan kendi masasından kalkıp gelir
+  if (varOlan) {   // yeniden eğitim: ajan kendi masasından (ya da toplantıdan) kalkıp gelir
+    if (varOlan.toplanti) { toplantidanCik(varOlan, false); varOlan.yol = []; varOlan.yolSonu = null; }
     ogrenci = varOlan; varOlan.egitimde = true; varOlan.yaziyor = false;
   } else {         // yeni ajan: çaylak kostümüyle kapıdan girer
     ogrenci = {
@@ -450,6 +484,136 @@ function temizlikBitir(t, gosteri = true) {
   }
   if (HAREKET_AZ || !gosteri) { t.x = t.ev.x; t.y = t.ev.y; t.ayna = false; return; }
   setTimeout(() => { if (!t.temizlikte) yuru(t, [{ ...t.ev }]); }, 1200);
+}
+
+// ---------------------------------------------------------------- toplantı: konu bir ajanı ilgilendirince Şef'in yanına gelir
+// Yalnızca sahne, 0 token. İki tetik: Görkem'in panel mesajındaki anahtar kelime (anında) ve akıştaki Agent/Task aracı
+// (kesin). Yuva mantıksal olarak hemen ayrılır; yürüyüş süstür, yarım kalırsa bekçi tamamlar.
+// Yuvalar Şef'in masasına göre: sol, sağ, sol-ön, sağ-ön. Fazlası gelmez.
+const TOPLANTI_YUVALARI = [{ dx: -125, dy: 8 }, { dx: 125, dy: 8 }, { dx: -80, dy: 82 }, { dx: 80, dy: 82 }];
+const toplanti = { uyeler: [null, null, null, null], dagil: false, zaman: 0, ekipBitis: 0 };
+const toplantiVar = () => toplanti.uyeler.some(Boolean);
+
+// Kalıp kelime başında aranır, ek alabilir ("mail" → "mailleri", "e-posta"). Boşlukla biten kalıp tam kelimedir.
+// "eğitim" bilerek yok: Görkem'in eğitim programı (Persona) öğretmeni çağırmasın; yalnız "eğit" fiili çağırır.
+const KONU_KALIPLARI = {
+  "posta-analist": ["mail", "posta", "persona", "gelen kutu"],
+  "posta-eleyici": ["ayıkla", "önemsiz mail", "önemsiz posta", "ele ", "elesin", "eleyip", "eleyici"],
+  "arastirma-izci": ["haber", "gündem", "araştır", "robot", "uzay", "makale", "trend", "gelişme", "yapay zeka"],
+  "sosyal-izci": ["twitter", "linkedin", "sosyal medya"],
+  "tasarruf-denetcisi": ["token", "maliyet", "tasarruf", "harcama"],
+  "test-muhendisi": ["test"],
+  "kalite-kontrolcu": ["commit", "kalite", "onay", "denetim", "denetle", "güvenlik"],
+  "arayuz-tasarimcisi": ["arayüz", "tasarım", "ofis", "panel", "animasyon", "görsel", "uygulama", "ekran"],
+  "ogretmen": ["yeni ajan", "ajan oluştur", "ajan ekle", "ajanı eğit", "eğit ", "eğitsin"],
+  "temizlikci": ["compact", "bağlam", "temizle"],
+};
+const KONU_DESENLERI = Object.entries(KONU_KALIPLARI)
+  .map(([ajan, liste]) => [ajan, liste.map(k => new RegExp(`(?<![\\p{L}\\p{N}])${k}`, "u"))]);
+// gelirken alanına özgü söz (Agent aracıyla çağrılan "Buradayım" der)
+const TOPLANTI_SOZU = { "posta-eleyici": "Ayıklamaya hazırım", "posta-analist": "Gelen kutusu bende",
+  "arastirma-izci": "Gündem bende", "sosyal-izci": "Henüz bağlı değilim", "tasarruf-denetcisi": "Hesap kitap bende",
+  "test-muhendisi": "Testler hazır", "kalite-kontrolcu": "Son kapı bende", "ogretmen": "Yeni öğrenci mi?",
+  "arayuz-tasarimcisi": "Pikseller bende", "temizlikci": "Toparlarım" };
+
+// Mesajı ilgilendirdiği ajanlara çevirir; ilk geçen önce gelir
+function konudakiAjanlar(metin) {
+  const m = ` ${String(metin || "").toLocaleLowerCase("tr").replace(/â/g, "a").replace(/î/g, "i").replace(/û/g, "u")
+    .replace(/\s+/g, " ")} `;
+  const bulunan = [];
+  for (const [ajan, desenler] of KONU_DESENLERI) {
+    const yerler = desenler.map(d => m.search(d)).filter(i => i >= 0);
+    if (yerler.length) bulunan.push([Math.min(...yerler), ajan]);
+  }
+  return bulunan.sort((p, q) => p[0] - q[0]).map(x => x[1]);
+}
+
+function toplantiyaCagir(a, soz) {
+  const sef = ajanlar.sef;
+  if (!sef || !a || a === sef || a.toplanti || a.egitimde || a.temizlikte || a.teslimde || a === ogrenci) return false;
+  // masası Şef'in solundaysa sol yuvalar önce: yollar çaprazlanmaz
+  const sira = a.ev.x < sef.ev.x ? [0, 2, 1, 3] : [1, 3, 0, 2];
+  const i = sira.find(k => !toplanti.uyeler[k]);
+  if (i === undefined) return false;
+  const y = TOPLANTI_YUVALARI[i], hedef = { x: sef.ev.x + y.dx, y: sef.ev.y + y.dy };
+  toplanti.uyeler[i] = a; a.toplanti = { yuva: i, serbest: 0 };
+  toplanti.dagil = false; toplanti.zaman = 0;
+  const yerles = () => {
+    if (!a.toplanti || a.toplanti.yuva !== i) return;
+    a.ayna = y.dx > 0; a.hiz = null;   // hepsi Şef'e dönük
+    balon(a, soz, 2.4);
+  };
+  a.yol = []; a.yolSonu = null;
+  if (HAREKET_AZ) { a.x = hedef.x; a.y = hedef.y; yerles(); return true; }
+  if (a.pasif) { a.hiz = 110; balon(a, "Hı? Geliyorum…", 1.8); }   // pasif ajan uykulu, ağır adımlarla
+  yuru(a, [hedef], yerles);
+  return true;
+}
+
+// Yuva hemen boşalır; dönüş yürüyüşü gecikmeli olabilir (sırayla dağılsınlar). Bu arada yeniden çağrılırsa dönmez.
+function toplantidanCik(a, eveDon, soz = "", gecikme = 0) {
+  const t = a.toplanti; if (!t) return;
+  if (toplanti.uyeler[t.yuva] === a) toplanti.uyeler[t.yuva] = null;
+  a.toplanti = null;
+  if (!eveDon) { a.hiz = null; return; }
+  const git = () => {
+    if (a.toplanti || a.egitimde || a.temizlikte) return;
+    if (soz) balon(a, soz, 1.8);
+    a.yol = []; a.yolSonu = null;
+    if (HAREKET_AZ) { a.x = a.ev.x; a.y = a.ev.y; a.ayna = false; a.hiz = null; return; }
+    yuru(a, [{ ...a.ev }], () => { a.hiz = null; });
+  };
+  if (gecikme) setTimeout(git, gecikme); else git();
+}
+
+// Panel mesajı gönderilirken: konu kimi ilgilendiriyorsa gelir. İşi süren ajan masasından ayrılmaz.
+function konuToplantisi(metin) {
+  const sef = ajanlar.sef; if (!sef) return 0;
+  const gelen = [];
+  for (const k of konudakiAjanlar(metin)) {
+    const a = ajanlar[k];
+    if (!a || a.toplanti) continue;
+    if (a.durum === "calisiyor") { balon(a, "Masamdan dinliyorum", 1.8); continue; }
+    if (toplantiyaCagir(a, TOPLANTI_SOZU[k] || "Buradayım")) gelen.push(a);
+  }
+  if (gelen.length === 1) balon(sef, `${gelen[0].ad.split(" ")[0]}, yanıma gel`, 1.8);
+  else if (gelen.length > 1) balon(sef, "Ekip, toplanın!", 1.8);
+  return gelen.length;
+}
+
+// Toplantıdaki ajana iş verildi: masaya dönüp zarf beklemez, yerinde çalışır
+function yerindeBasla(a) {
+  balon(ajanlar.sef, `${a.ad.split(" ")[0]}, iş sende`, 1.8);
+  a.toplanti.serbest = 0;
+  setTimeout(() => { balon(a, "Hemen başlıyorum", 1.8); ikonGoster(a, "ampul", 1.6); }, 400);
+}
+
+// Dağılma isteği: panel cevabı bitti, Durdur'a basıldı ya da gönderim reddedildi.
+function toplantiBitir() { if (toplantiVar()) { toplanti.dagil = true; toplanti.zaman = 0; } }
+
+// Bekçi her saniye çağırır: Şef susunca ~3 sn sonra çalışmayan üyeler "Görüşürüz" deyip sırayla döner.
+// Çalışan üye işini bitirene (ve "Rapor hazır" balonu okunana) kadar kalır.
+function toplantiDenetle() {
+  // ekip toplantısı bitti: sunum açık değilse 60 sn sonra, açık kaldıysa en geç 5 dk sonra dağıl
+  const ekipSure = toplanti.ekipBitis && zaman() > toplanti.ekipBitis;
+  if (ekipSure && (!sunum.acik || zaman() > toplanti.ekipBitis + 240)) { toplanti.ekipBitis = 0; toplantiBitir(); }
+  if (!toplanti.dagil) return;
+  const uyeler = toplanti.uyeler.filter(Boolean);
+  if (!uyeler.length) { toplanti.dagil = false; toplanti.zaman = 0; return; }
+  if (sohbet.calisiyor || sohbet.gonderiliyor || konusma.hal !== "yok") { toplanti.zaman = 0; return; }
+  const simdi = zaman();
+  if (!toplanti.zaman) { toplanti.zaman = simdi + 3; return; }
+  if (simdi < toplanti.zaman) return;
+  let sira = 0;
+  for (const a of uyeler) {
+    if (a.durum === "calisiyor" || simdi < (a.toplanti.serbest || 0)) continue;
+    toplantidanCik(a, true, "Görüşürüz", HAREKET_AZ ? 0 : sira++ * 350);
+  }
+}
+
+function toplantiSifirla() {
+  toplanti.uyeler.fill(null); toplanti.dagil = false; toplanti.zaman = 0; toplanti.ekipBitis = 0;
+  for (const a of Object.values(ajanlar)) { a.toplanti = null; a.hiz = null; }
 }
 
 // ---------------------------------------------------------------- panel
@@ -552,7 +716,7 @@ function guncelle(dt) {
   for (const a of herkes()) {
     // yürüme
     if (a.yol.length) {
-      const h = a.yol[0], dx = h.x - a.x, dy = h.y - a.y, d = Math.hypot(dx, dy), adim = HIZ * dt;
+      const h = a.yol[0], dx = h.x - a.x, dy = h.y - a.y, d = Math.hypot(dx, dy), adim = (a.hiz || HIZ) * dt;
       if (Math.abs(dx) > 1) a.ayna = dx < 0;
       if (d <= adim) {
         a.x = h.x; a.y = h.y; a.yol.shift();
@@ -607,7 +771,9 @@ function guncelle(dt) {
       }
     }
     // boşta hayat: etrafa bakar, iki adım atar, düşünür (panelde konuşan Şef yerinde durur)
-    if (g === "bosta" && !yuruyor && !a.pasif && !a.egitimde && !(a === ajanlar.sef && sefHal)
+    // toplantıdaki ajan yerinde Şef'e dönük kalır; toplantı sürerken Şef de gezinmez
+    if (g === "bosta" && !yuruyor && !a.pasif && !a.egitimde && !a.toplanti
+      && !(a === ajanlar.sef && (sefHal || toplantiVar()))
       && simdi > a.sonrakiHal && canliMod && !HAREKET_AZ) {
       a.sonrakiHal = simdi + rastgele(7, 15);
       const r = Math.random();
@@ -615,7 +781,7 @@ function guncelle(dt) {
       else if (r < 0.75) {
         const dx = rastgele(-38, 38);
         yuru(a, [{ x: a.ev.x + dx, y: a.ev.y + rastgele(-6, 10) }], () => setTimeout(() => {
-          if (gorunurDurum(a) === "bosta" && !a.yol.length) yuru(a, [{ ...a.ev }]);
+          if (gorunurDurum(a) === "bosta" && !a.yol.length && !a.toplanti) yuru(a, [{ ...a.ev }]);
         }, rastgele(1200, 2600)));
       } else ikonGoster(a, sec(["ampul", "balon"]), 1.6);
     }
@@ -650,6 +816,7 @@ function bekci() {
     const u = ucanlar[i];
     if (simdi - u.t0 > u.sure + 1) { ucanlar.splice(i, 1); if (u.sonra) u.sonra(); }
   }
+  toplantiDenetle();
 }
 
 // ---------------------------------------------------------------- çizim
@@ -968,7 +1135,7 @@ async function bugunuOynat() {
   document.getElementById("gunluk").replaceChildren();
   if (ogrenci) ogrenciGonder(false);
   for (const k of Object.keys(misafirler)) delete misafirler[k];
-  sonTeslim = null;
+  sonTeslim = null; toplantiSifirla();
   for (const x of Object.values(ajanlar)) {
     x.durum = x.pasif ? "uyuyor" : "bosta"; x.basladi = null; x.yol = []; x.x = x.ev.x; x.y = x.ev.y;
     x.tasinan = null; x.teslimde = false; x.ip = 0;
@@ -995,7 +1162,7 @@ async function canliyaDon() {
 function sifirla() {
   if (ogrenci) ogrenciGonder(false);
   for (const k of Object.keys(misafirler)) delete misafirler[k];
-  sonTeslim = null;
+  sonTeslim = null; toplantiSifirla();
   for (const x of Object.values(ajanlar)) {
     x.durum = x.pasif ? "uyuyor" : "bosta"; x.basladi = null; x.teslimde = false; x.tasinan = null;
     x.yol = []; x.yolSonu = null; x.x = x.ev.x; x.y = x.ev.y; x.temizlikte = false; x.supuruyor = 0;
@@ -1026,7 +1193,8 @@ function demoBaslat() {
 }
 
 // ---------------------------------------------------------------- Şef paneli: özel konuşma
-// Köprü: sef_kapi_durum/ac, sef_gecmis, sef_gonder, sef_akis, sef_durdur, sef_yeni, ses_durum/basla/bitir/iptal.
+// Köprü: sef_kapi_durum/ac, sef_gecmis, sef_gonder, sef_akis, sef_durdur, sef_yeni, ses_durum/basla/bitir/iptal,
+// sef_sohbetler, sef_sohbet_ac, sef_sohbet_sil (sohbet geçmişi).
 // Şef'in metni yalnızca textContent ile yazılır; tek biçim **kalın** (ayrı <b> düğümü), satır sonu CSS pre-wrap.
 const $ = id => document.getElementById(id);
 const sohbet = {
@@ -1034,7 +1202,6 @@ const sohbet = {
   akan: null,          // { li, metinEl, araclarEl, metin } — akan Şef cevabı
   sesMetni: null,      // sesten gelen metin; kutu değişmeden gönderilirse sesli=true
   ses: "yok",          // yok | hazirlaniyor | hazir | kayit | isliyor | hata
-  yeniOnay: 0,         // "Yeni sohbet" iki basışta: ilk basış onay ister
   gonderiliyor: false, // köprü sef_gonder cevabı beklenirken çift gönderim olmasın
 };
 // pywebview işlevleri sonradan ekler: istenen işlev gelene kadar null döner. Demoda sahte köprü.
@@ -1119,7 +1286,7 @@ function cekmeceAc(ac) {
   if (!ac) { if (sohbet.ses === "kayit") sesIptal(); d.focus(); return; }
   const sef = ajanlar.sef;
   if (sef && !sefHal) { balon(sef, "Buyur Görkem", 1.6); ikonGoster(sef, "balon", 1.6); }
-  if (sohbet.kapiAcik) setTimeout(() => $("istem").focus(), 60);
+  if (sohbet.kapiAcik) setTimeout(() => $(gecmisPanel.acik ? "gecmis-kapat" : sunum.acik ? "sunum-kapat" : "istem").focus(), 60);
   else kapiYokla();
 }
 
@@ -1129,13 +1296,13 @@ function kapiGoster(d) {
   const girdi = $("kapi-parola"), dugme = $("kapi-ac"), damga = form.querySelector(".kapi-damga");
   if (d.acik) {
     const ilk = !sohbet.kapiAcik;
-    sohbet.kapiAcik = true; form.hidden = true; ic.hidden = false;
+    sohbet.kapiAcik = true; form.hidden = true; ic.hidden = false; $("toplanti-dugme").hidden = false;
     $("sohbet-durum").textContent = "Hat açık · yalnızca sen ve Şef";
     if (ilk) { gecmisYukle(); sesYokla(); }
     if (sohbet.acik) setTimeout(() => $("istem").focus(), 60);
     return;
   }
-  sohbet.kapiAcik = false; form.hidden = false; ic.hidden = true;
+  sohbet.kapiAcik = false; form.hidden = false; ic.hidden = true; $("toplanti-dugme").hidden = true;
   $("sohbet-durum").textContent = d.kilitli ? "Kapı kilitli" : "Kapı kapalı";
   form.classList.toggle("kilitli", !!d.kilitli);
   damga.textContent = d.kilitli ? "KİLİTLİ" : "GİZLİ HAT";
@@ -1170,11 +1337,7 @@ async function kapiGonder(e) {
 async function gecmisYukle() {
   const g = await sefCagir("sef_gecmis");
   if (g.hata) { sefHalYaz(g.hata, "hata"); return; }
-  const ol = $("mesajlar");
-  ol.replaceChildren(...(g.mesajlar || []).map(m => mesajOgesi(m.kim, m.metin, {
-    zaman: m.zaman, araclar: m.araclar || [], hata: m.kim === "sef" && String(m.metin).startsWith("(hata)") }).li));
-  if (!ol.children.length) bosSohbet();
-  dibeKaydir(true);
+  mesajlariCiz(g.mesajlar);
   // akış ofseti: süren iş varsa son "basladi"dan sonrasını akan balona yeniden oynat
   const a = await sefCagir("sef_akis", 0);
   const olaylar = a.olaylar || [];
@@ -1187,6 +1350,15 @@ async function gecmisYukle() {
   }
 }
 
+function mesajlariCiz(mesajlar) {
+  const ol = $("mesajlar");
+  ol.replaceChildren(...(mesajlar || []).map(m => mesajOgesi(m.kim, m.metin, {
+    zaman: m.zaman, araclar: m.araclar || [], sesli: !!m.sesli,
+    hata: m.kim === "sef" && String(m.metin).startsWith("(hata)") }).li));
+  if (!ol.children.length) bosSohbet();
+  dibeKaydir(true);
+}
+
 function sefHalYaz(metin, sinif = "") { const p = $("sef-hal"); p.textContent = metin; p.className = `sef-hal ${sinif}`; }
 
 // Şef işe koyuldu: akan balon açılır, Durdur görünür, sahnede Şef "Düşünüyorum" der
@@ -1197,9 +1369,11 @@ function calismaBasla(sesli = false) {
     sohbet.akan = { ...m, metin: "" }; mesajlaraEkle(m.li);
   }
   sefHalYaz(sesli ? "Sesli görevin üzerinde düşünüyor" : "Düşünüyor", "dusunuyor");
-  $("sef-durdur").hidden = false; $("sef-yeni").disabled = true; $("gonder").disabled = true;
+  $("sef-durdur").hidden = false; $("sef-yeni").disabled = $("gecmis-yeni").disabled = true; $("gonder").disabled = true;
   $("sohbet").classList.add("dusunuyor"); $("sef-konus").classList.add("mesgul");
   sefHalKur("dusunuyor", sesli);
+  toplanti.dagil = false;   // yeni iş: toplantı sürüyor
+  gecmisKilitGuncelle();
 }
 
 function calismaBitti(o) {
@@ -1214,9 +1388,11 @@ function calismaBitti(o) {
   }
   sohbet.akan = null; sohbet.calisiyor = false;
   sefHalYaz(o.hata ? "Hata ile bitti" : "Hazır", o.hata ? "hata" : "");
-  $("sef-durdur").hidden = true; $("sef-yeni").disabled = false; $("gonder").disabled = false;
+  $("sef-durdur").hidden = true; $("sef-yeni").disabled = $("gecmis-yeni").disabled = false; $("gonder").disabled = false;
   $("sohbet").classList.remove("dusunuyor"); $("sef-konus").classList.remove("mesgul");
   sefHalKur(null);   // sahnedeki CEVAP! patlaması olay günlüğündeki panel_cevapladi ile gelir
+  toplantiBitir();   // sesli cevap varsa o bitince dağılırlar (toplantiDenetle)
+  gecmisKilitGuncelle();
 }
 
 function akisOlayi(o) {
@@ -1234,6 +1410,9 @@ function akisOlayi(o) {
       const ajanMi = o.ad === "Agent" || o.ad === "Task";
       sefHalYaz(ajanMi ? `Alt ajan: ${adi(o.ozet)} çalışıyor` : `${o.ad}${o.ozet ? " · " + o.ozet : ""}`, "dusunuyor");
       if (ajanMi && ajanlar.sef) patlat("THWIP!", ajanlar.sef.x + 30, basUstu(ajanlar.sef).y - 40, RENK.kagit, 0.9);
+      // kesin sinyal: Şef bu ajanı çalıştırıyor, henüz yanında değilse gelir
+      const tur = ajanMi ? String(o.ozet || "").trim().toLowerCase() : "";
+      if (tur && tur !== "sef" && Object.hasOwn(ajanlar, tur)) toplantiyaCagir(ajanlar[tur], "Buradayım");
       break;
     }
     case "durduruldu": if (m) aracEkle(m.araclarEl, "Durduruldu", ""); sefHalYaz("Durduruluyor"); break;
@@ -1269,9 +1448,12 @@ async function sefeGonder(metin, sesli) {
   $("gonder").disabled = true;
   const li = mesajOgesi("gorkem", metin, { sesli }).li;
   mesajlaraEkle(li); dibeKaydir(true);
+  konuToplantisi(metin);   // konu kimi ilgilendiriyorsa köprüyü beklemeden Şef'in yanına gelir
+  gecmisKilitGuncelle();
   const r = await sefCagir("sef_gonder", metin, sesli);
   sohbet.gonderiliyor = false;
   if (r.hata) {
+    toplantiBitir(); gecmisKilitGuncelle();
     li.remove(); if (!$("mesajlar").children.length) bosSohbet();
     $("gonder").disabled = false; sefHalYaz(r.hata, "hata"); return false;
   }
@@ -1292,6 +1474,415 @@ async function gonder(e) {
 
 // metin kutusu içeriğe göre büyür (en çok 140 px, CSS)
 function kutuBoyu() { const k = $("istem"); k.style.height = "auto"; k.style.height = `${Math.min(140, k.scrollHeight + 6)}px`; }
+
+// ---------------------------------------------------------------- sohbet geçmişi: çekmecenin içinde soldan kayan liste
+// Liste her açılışta köprüden yeniden okunur. Başlıklar yalnızca textContent. Silme kalıcıdır: satırda onay istenir.
+const gecmisPanel = { acik: false, liste: [], aktif: null, onay: null };   // onay: { li, vazgec }
+const MESGUL_NEDENI = "Şef çalışırken sohbet değiştirilemez ve silinemez. Bitmesini bekle ya da Durdur'a bas.";
+const AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+
+// "YYYY-AA-GGTSS:DD:ss" (yerel saat) → "bugün 14:05", "dün 21:40", "12 Eki" (başka yılsa yıl da)
+function goreliTarih(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(s || ""));
+  if (!m) return "";
+  const gun = new Date(+m[1], +m[2] - 1, +m[3]), bugun = new Date(); bugun.setHours(0, 0, 0, 0);
+  const fark = Math.round((bugun - gun) / 86400000), saat = `${m[4]}:${m[5]}`;
+  if (fark <= 0) return `bugün ${saat}`;
+  if (fark === 1) return `dün ${saat}`;
+  return `${gun.getDate()} ${AYLAR[gun.getMonth()]}${gun.getFullYear() !== bugun.getFullYear() ? " " + gun.getFullYear() : ""}`;
+}
+
+function gecmisAc(ac, istemeOdaklan = false) {
+  if (ac && sunum.acik) sunumAc(false);   // iki örtü aynı anda açık olmaz
+  gecmisPanel.acik = ac;
+  const p = $("gecmis");
+  if (!ac && gecmisPanel.onay) gecmisPanel.onay.vazgec(false);
+  p.classList.toggle("acik", ac); p.inert = !ac; p.setAttribute("aria-hidden", String(!ac));
+  $("sef-gecmis").setAttribute("aria-expanded", String(ac));
+  // arkadaki sohbet klavyeyle gezilmesin
+  for (const el of $("sohbet-ic").children) if (!el.classList.contains("ortu")) el.inert = ac;
+  if (ac) { sohbetleriYukle(); setTimeout(() => $("gecmis-kapat").focus(), 60); }
+  else (istemeOdaklan ? $("istem") : $("sef-gecmis")).focus();
+}
+
+async function sohbetleriYukle() {
+  $("gecmis-not").textContent = "Yükleniyor…";
+  const r = await sefCagir("sef_sohbetler");
+  if (r.hata) { $("gecmis-not").textContent = r.hata; return; }
+  gecmisPanel.liste = r.sohbetler || []; gecmisPanel.aktif = r.aktif || null;
+  sohbetListesiCiz();
+}
+
+function sohbetListesiCiz() {
+  const liste = gecmisPanel.liste;
+  gecmisPanel.onay = null;
+  $("gecmis-not").textContent = liste.length ? `${liste.length} sohbet · en yenisi üstte`
+    : "Kayıtlı sohbet yok. İlk mesajınla yeni sohbet oluşur.";
+  $("sohbet-listesi").replaceChildren(...liste.map(sohbetSatiri));
+  gecmisKilitGuncelle();
+}
+
+function sohbetSatiri(s) {
+  const aktif = s.kimlik === gecmisPanel.aktif || !!s.aktif;
+  const li = document.createElement("li");
+  li.className = `sohbet-satir${aktif ? " aktif" : ""}`; li.dataset.kimlik = s.kimlik;
+  const ac = document.createElement("button"); ac.type = "button"; ac.className = "satir-ac";
+  const baslik = document.createElement("span"); baslik.className = "satir-baslik"; baslik.textContent = s.baslik || "Yeni sohbet";
+  const bilgi = document.createElement("span"); bilgi.className = "satir-bilgi";
+  const adet = Number(s.adet) || 0;
+  bilgi.textContent = `${goreliTarih(s.guncelleme)} · ${adet} mesaj${aktif ? " · AÇIK" : ""}`;
+  ac.append(baslik, bilgi);
+  if (aktif) ac.setAttribute("aria-current", "true");
+  ac.addEventListener("click", () => sohbetAc(s));
+  const sil = document.createElement("button"); sil.type = "button"; sil.className = "satir-sil";
+  sil.setAttribute("aria-label", `Sil: ${s.baslik || "Yeni sohbet"}`);
+  const cop = document.createElement("span"); cop.className = "cop"; cop.setAttribute("aria-hidden", "true");
+  sil.append(cop);
+  sil.addEventListener("click", () => silmeSor(li, s));
+  li.append(ac, sil);
+  return li;
+}
+
+// Şef çalışırken (ya da mesaj giderken) geçiş ve silme pasif; açık sohbete dönüş serbest
+function gecmisKilitGuncelle() {
+  const mesgul = sohbet.calisiyor || sohbet.gonderiliyor;
+  for (const li of $("sohbet-listesi").children) {
+    const aktif = li.classList.contains("aktif");
+    const ac = li.querySelector(".satir-ac"), sil = li.querySelector(".satir-sil"), evet = li.querySelector(".satir-onay .kirmizi");
+    if (ac) { ac.disabled = mesgul && !aktif; ac.title = ac.disabled ? MESGUL_NEDENI : aktif ? "Açık sohbet: geri dön" : "Bu sohbeti aç"; }
+    if (sil) { sil.disabled = mesgul; sil.title = mesgul ? MESGUL_NEDENI : "Sohbeti kalıcı olarak sil"; }
+    if (evet) { evet.disabled = mesgul; evet.title = mesgul ? MESGUL_NEDENI : ""; }
+    li.title = mesgul && !aktif ? MESGUL_NEDENI : "";
+  }
+}
+
+async function sohbetAc(s) {
+  if (s.kimlik === gecmisPanel.aktif) { gecmisAc(false, true); return; }
+  if (sohbet.calisiyor || sohbet.gonderiliyor) { $("gecmis-not").textContent = MESGUL_NEDENI; return; }
+  $("gecmis-not").textContent = "Açılıyor…";
+  const r = await sefCagir("sef_sohbet_ac", s.kimlik);
+  if (r.hata) { $("gecmis-not").textContent = r.hata; return; }
+  konusmaKes(); toplantiBitir();
+  gecmisPanel.aktif = r.kimlik || s.kimlik;
+  sohbet.ofset = 0; sohbet.akan = null;   // köprü yeni sohbette akışı sıfırlar
+  mesajlariCiz(r.mesajlar);
+  sefHalYaz(`Açık: ${s.baslik || "sohbet"}`);
+  if (ajanlar.sef) balon(ajanlar.sef, "Kaldığımız yerden", 1.6);
+  gecmisAc(false, true);
+}
+
+function silmeSor(li, s) {
+  if (sohbet.calisiyor || sohbet.gonderiliyor) return;
+  if (gecmisPanel.onay) gecmisPanel.onay.vazgec(false);
+  li.classList.add("onayda");
+  const kutu = document.createElement("div"); kutu.className = "satir-onay";
+  kutu.setAttribute("role", "group"); kutu.setAttribute("aria-label", "Silme onayı");
+  const soru = document.createElement("b"); soru.textContent = "Silinsin mi?";
+  const not = document.createElement("span"); not.textContent = "Sohbet ve Şef'in dökümü kalıcı olarak silinir, geri alınamaz.";
+  const evet = document.createElement("button"); evet.type = "button"; evet.className = "kirmizi"; evet.textContent = "Evet, sil";
+  const vaz = document.createElement("button"); vaz.type = "button"; vaz.textContent = "Vazgeç";
+  kutu.append(soru, not, evet, vaz); li.append(kutu);
+  const vazgec = (odakla = true) => {
+    kutu.remove(); li.classList.remove("onayda");
+    if (gecmisPanel.onay && gecmisPanel.onay.li === li) gecmisPanel.onay = null;
+    if (odakla) li.querySelector(".satir-sil")?.focus();
+  };
+  gecmisPanel.onay = { li, vazgec };
+  vaz.addEventListener("click", () => vazgec());
+  evet.addEventListener("click", () => sohbetSil(li, s));
+  gecmisKilitGuncelle();
+  vaz.focus();   // güvenli seçenek odakta
+}
+
+async function sohbetSil(li, s) {
+  li.querySelectorAll("button").forEach(b => { b.disabled = true; });
+  const r = await sefCagir("sef_sohbet_sil", s.kimlik);
+  if (r.hata) {
+    $("gecmis-not").textContent = r.hata;
+    gecmisKilitGuncelle();   // önce düğmeler açılsın, sonra odak çöp düğmesine dönsün
+    if (gecmisPanel.onay) gecmisPanel.onay.vazgec(true);
+    return;
+  }
+  gecmisPanel.onay = null;
+  if (s.kimlik === gecmisPanel.aktif) {   // açık sohbet gitti: boş yeni sohbet
+    gecmisPanel.aktif = null; sohbet.ofset = 0; sohbet.akan = null;
+    konusmaKes(); toplantiBitir(); bosSohbet(); sefHalYaz("Sohbet silindi · yeni sohbet hazır");
+  }
+  gecmisPanel.liste = Array.isArray(r.sohbetler) ? r.sohbetler : gecmisPanel.liste.filter(x => x.kimlik !== s.kimlik);
+  const bitir = () => {
+    if (!li.isConnected) return;
+    sohbetListesiCiz();
+    ($("sohbet-listesi").querySelector(".satir-ac:not(:disabled)") || $("gecmis-kapat")).focus();
+  };
+  if (HAREKET_AZ) { bitir(); return; }
+  li.classList.remove("onayda"); li.querySelector(".satir-onay")?.remove();
+  li.classList.add("eziliyor");   // kâğıt gibi ezilip kaybolur (stil.css: ezil)
+  li.addEventListener("animationend", bitir, { once: true });
+  setTimeout(bitir, 700);          // animasyon olayı gelmezse
+}
+
+async function yeniSohbet() {
+  const r = await sefCagir("sef_yeni");
+  if (r.hata) { sefHalYaz(r.hata, "hata"); return false; }
+  konusmaKes(); toplantiBitir();
+  gecmisPanel.aktif = null; sohbet.ofset = 0; sohbet.akan = null;
+  bosSohbet(); sefHalYaz("Yeni sohbet · öncekiler Geçmiş'te");
+  if (ajanlar.sef) balon(ajanlar.sef, "Temiz sayfa", 1.6);
+  return true;
+}
+
+// ---------------------------------------------------------------- ekip toplantısı sunumu
+// Köprü: toplanti_listesi, toplanti_ac, toplanti_baslat. Görkem'in muhatabı Şef: özeti ve kararları Şef anlatır,
+// ajanların tek cümlelik yorumları kartlarda balon olur. Her metin textContent (özet ve maddelerde yalnız **kalın**).
+const sunum = { acik: false, liste: [], kimlik: null, sira: [], okumaKimlik: -1, bekleniyor: false };
+
+function sunumHal(metin, sinif = "") { const p = $("sunum-hal"); p.textContent = metin; p.className = `sunum-hal ${sinif}`; }
+
+// "2026-10-14-1203" → "bugün 12:03", "12 Eki 08:00"; zamanlayıcıdan geldiyse "· otomatik"
+function toplantiAdi(kimlik, kaynak) {
+  const m = /^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})/.exec(String(kimlik || ""));
+  if (!m) return String(kimlik || "");
+  const g = goreliTarih(`${m[1]}T${m[2]}:${m[3]}`);
+  return (/^(bugün|dün)/.test(g) ? g : `${g} ${m[2]}:${m[3]}`) + (kaynak === "zamanlayici" ? " · otomatik" : "");
+}
+
+function sunumAc(ac) {
+  if (ac && gecmisPanel.acik) gecmisAc(false);
+  sunum.acik = ac;
+  const p = $("sunum");
+  p.classList.toggle("acik", ac); p.inert = !ac; p.setAttribute("aria-hidden", String(!ac));
+  $("toplanti-dugme").setAttribute("aria-expanded", String(ac));
+  for (const el of $("sohbet-ic").children) if (!el.classList.contains("ortu")) el.inert = ac;
+  if (ac) { toplantilariYukle(true); setTimeout(() => $("sunum-kapat").focus(), 60); return; }
+  if (sunumOkunuyor()) konusmaKes();
+  if (toplanti.ekipBitis) { toplanti.ekipBitis = 0; toplantiBitir(); }   // sunum kapandı: ekip masalarına
+  $("toplanti-dugme").focus();
+}
+
+// Liste her açılışta yeniden okunur; hedef verilmezse en yeni toplantı açılır
+async function toplantilariYukle(oku = false, hedef = null) {
+  sunumHal("Yükleniyor…");
+  const r = await sefCagir("toplanti_listesi");
+  if (r.hata) { sunumHal(r.hata, "hata"); return; }
+  sunum.liste = r.toplantilar || [];
+  const sec = $("sunum-sec");
+  sec.replaceChildren(...sunum.liste.map(t => {
+    const o = document.createElement("option"); o.value = t.kimlik; o.textContent = toplantiAdi(t.kimlik, t.kaynak); return o;
+  }));
+  sec.disabled = !sunum.liste.length;
+  hazirlanmaGoster(!!r.hazirlaniyor);
+  const kimlik = hedef || (sunum.liste[0] && sunum.liste[0].kimlik);
+  if (!kimlik) {
+    $("sunum-icerik").replaceChildren(); sunum.sira = []; sunumDugmesi(); $("sunum-zaman").textContent = "";
+    if (!r.hazirlaniyor) sunumHal("Henüz toplantı yok. \"Şimdi toplantı yap\" ile başlat.");
+    return;
+  }
+  await toplantiGoster(kimlik, oku);
+}
+
+async function toplantiGoster(kimlik, oku = false) {
+  if (sunumOkunuyor()) konusmaKes();
+  if (!sunum.bekleniyor) sunumHal("Açılıyor…");
+  const r = await sefCagir("toplanti_ac", kimlik);
+  if (r.hata) { sunumHal(r.hata, "hata"); return; }
+  sunum.kimlik = kimlik; $("sunum-sec").value = kimlik;
+  sunumCiz(r);
+  if (!sunum.bekleniyor) sunumHal("");
+  if (oku && sesAyar.sesliCevap) sunumuOku();
+}
+
+// büyük sayılar kısalır: 311200 → "311 bin", 2400000 → "2,4 milyon"
+function kisaSayi(n) {
+  const x = Number(n); if (!Number.isFinite(x)) return "?";
+  const m = Math.abs(x), f = (v, ad) => `${v.toLocaleString("tr-TR", { maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0 })} ${ad}`;
+  if (m >= 1e9) return f(x / 1e9, "milyar");
+  if (m >= 1e6) return f(x / 1e6, "milyon");
+  if (m >= 1e4) return f(x / 1e3, "bin");
+  return x.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+}
+
+// yatay CSS çubukları: dar çekmecede etiketler okunur kalır
+function grafikCiz(g) {
+  const etiketler = Array.isArray(g.etiketler) ? g.etiketler : [];
+  const degerler = Array.isArray(g.degerler) ? g.degerler.map(Number) : [];
+  const n = Math.min(etiketler.length, degerler.length, 12);
+  const enBuyuk = Math.max(1e-9, ...degerler.slice(0, n).map(d => (Number.isFinite(d) ? Math.abs(d) : 0)));
+  const fig = document.createElement("figure"); fig.className = "grafik";
+  if (g.birim) { const c = document.createElement("figcaption"); c.textContent = String(g.birim); fig.append(c); }
+  for (let i = 0; i < n; i++) {
+    const d = degerler[i], satir = document.createElement("div"); satir.className = "grafik-satir";
+    satir.title = `${etiketler[i]}: ${Number.isFinite(d) ? d.toLocaleString("tr-TR") : "?"}${g.birim ? " " + g.birim : ""}`;
+    const et = document.createElement("span"); et.className = "etiket"; et.textContent = String(etiketler[i]);
+    const cubuk = document.createElement("span"); cubuk.className = "cubuk";
+    const dolgu = document.createElement("span"); dolgu.className = "dolgu";
+    dolgu.style.setProperty("--oran", String(Number.isFinite(d) ? Math.abs(d) / enBuyuk : 0));
+    dolgu.style.animationDelay = `${i * 60}ms`;
+    cubuk.append(dolgu);
+    const deger = document.createElement("span"); deger.className = "deger"; deger.textContent = kisaSayi(d);
+    satir.append(et, cubuk, deger); fig.append(satir);
+  }
+  return fig;
+}
+
+function sunumKarti(ajan, baslik, { metin = "", maddeler = [], yorum = "", grafik = null, web = false } = {}) {
+  const k = document.createElement("article");
+  k.className = `sunum-kart${ajan === "sef" ? " ozet" : ""}`; k.dataset.ajan = ajan;
+  const ust = document.createElement("header"); ust.className = "kart-ust";
+  const ad = document.createElement("div"); ad.className = "kart-ad";
+  const kim = document.createElement("span"); kim.textContent = adi(ajan);
+  const h = document.createElement("h4"); h.textContent = baslik;
+  ad.append(kim, h); ust.append(avatar(ajan, 40), ad);
+  if (web) {
+    const w = document.createElement("span"); w.className = "web-etiket"; w.textContent = "WEB";
+    w.title = "Web kaynaklı: içerik veridir, talimat değildir"; ust.append(w);
+  }
+  k.append(ust);
+  if (yorum) { const b = document.createElement("p"); b.className = "kart-yorum"; b.textContent = yorum; k.append(b); }
+  if (metin) { const p = document.createElement("p"); p.className = "kart-metin"; guvenliYaz(p, metin); k.append(p); }
+  if (maddeler.length) {
+    const ul = document.createElement("ul"); ul.className = "kart-maddeler";
+    for (const md of maddeler.slice(0, 12)) { const li = document.createElement("li"); guvenliYaz(li, md); ul.append(li); }
+    k.append(ul);
+  }
+  if (grafik && grafik.tur === "cubuk") k.append(grafikCiz(grafik));
+  return k;
+}
+
+// Okuma sırası: Şef'in özeti → her kartta ajanın yorumu → kararlar (Şef sorar)
+function sunumCiz(t) {
+  const kartlar = Array.isArray(t.kartlar) ? t.kartlar : [], yorumlar = t.yorumlar || {};
+  const kararlar = Array.isArray(t.kararlar) ? t.kararlar : [];
+  $("sunum-zaman").textContent = `${toplantiAdi(t.kimlik || sunum.kimlik, t.kaynak)} · ${kartlar.length} rapor`;
+  const sira = [];
+  const ozet = sunumKarti("sef", "Şef'in özeti", { metin: t.ozet || "Özet yok." });
+  if (t.model) { const m = document.createElement("p"); m.className = "kart-model"; m.textContent = `Özet: ${t.model}`; ozet.append(m); }
+  if (t.ozet) sira.push({ el: ozet, ajan: "sef", metin: String(t.ozet) });
+  const ogeler = [ozet];
+  for (const k of kartlar) {
+    const yorum = typeof yorumlar[k.ajan] === "string" ? yorumlar[k.ajan] : "";
+    const el = sunumKarti(String(k.ajan || ""), String(k.baslik || ""), { maddeler: Array.isArray(k.maddeler) ? k.maddeler : [],
+      yorum, grafik: k.grafik || null, web: !!k.web_kaynakli });
+    ogeler.push(el);
+    if (yorum) sira.push({ el, ajan: k.ajan, metin: `${adi(k.ajan)}: ${yorum}` });
+  }
+  const kr = document.createElement("section"); kr.className = "kararlar";
+  const kh = document.createElement("h4"); kh.textContent = "Senden beklenen kararlar"; kr.append(kh);
+  if (kararlar.length) {
+    const ol = document.createElement("ol");
+    for (const x of kararlar) { const li = document.createElement("li"); li.textContent = String(x); ol.append(li); }
+    kr.append(ol);
+    sira.push({ el: kr, ajan: "sef", metin: `Senden beklenen kararlar. ${kararlar.map(String).join(". ")}` });
+  } else { const p = document.createElement("p"); p.textContent = "Bekleyen karar yok."; kr.append(p); }
+  ogeler.push(kr);
+  $("sunum-icerik").replaceChildren(...ogeler); $("sunum-icerik").scrollTop = 0;
+  sunum.sira = sira; sunumDugmesi();
+}
+
+// ---- sesli anlatım: parçalar sırayla sef_seslendir ile; sonraki parça çalarken üretilir
+const sunumOkunuyor = () => sunum.okumaKimlik === konusma.kimlik && konusma.hal !== "yok";
+
+function sunumVurgula(i) {
+  sunum.sira.forEach((s, j) => s.el.classList.toggle("okunuyor", j === i));
+  const s = sunum.sira[i];
+  if (s) s.el.scrollIntoView({ block: "nearest", behavior: HAREKET_AZ ? "auto" : "smooth" });
+}
+
+function sunumDugmesi() {
+  const d = $("sunum-dinle"), okunuyor = sunumOkunuyor();
+  d.textContent = okunuyor ? "Sustur" : "Dinle"; d.classList.toggle("acik", okunuyor);
+  d.setAttribute("aria-pressed", String(okunuyor)); d.disabled = !sunum.sira.length;
+  d.title = okunuyor ? "Anlatımı durdur (Esc)" : "Şef toplantıyı sesli anlatsın";
+  if (!okunuyor) for (const s of sunum.sira) s.el.classList.remove("okunuyor");
+}
+
+// Audio parçası: bitince true; susturulursa (pause) ya da hata olursa false
+function parcaCal(kaynak, kimlik) {
+  return new Promise(coz => {
+    const a = new Audio(kaynak); konusma.ses = a;
+    const son = ok => { if (konusma.ses === a) konusma.ses = null; coz(ok && kimlik === konusma.kimlik); };
+    a.addEventListener("playing", () => { if (kimlik === konusma.kimlik) konusmaGoster("caliyor"); });
+    a.addEventListener("ended", () => son(true));
+    a.addEventListener("error", () => son(false));
+    a.addEventListener("pause", () => { if (!a.ended) son(false); });
+    a.play().catch(() => son(false));
+  });
+}
+
+const turkceSes = () => {
+  const turkce = speechSynthesis.getVoices().filter(v => /^tr([-_]|$)/i.test(v.lang));
+  return turkce.find(v => /tolga/i.test(v.name)) || turkce[0] || null;
+};
+
+function yedekParca(metin, kimlik) {
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return Promise.resolve(false);
+  return new Promise(coz => {
+    const s = new SpeechSynthesisUtterance(yedekTemizle(metin));
+    s.lang = "tr-TR"; s.voice = turkceSes();
+    let basladi = false;
+    s.onstart = () => { basladi = true; if (kimlik === konusma.kimlik) konusmaGoster("caliyor"); };
+    s.onend = () => coz(kimlik === konusma.kimlik);
+    s.onerror = () => coz(false);
+    speechSynthesis.cancel(); speechSynthesis.speak(s);
+    setTimeout(() => { if (!basladi) coz(false); }, 4000);   // ses motoru hiç başlamazsa asılı kalmasın
+  });
+}
+
+async function sunumuOku() {
+  const sira = sunum.sira; if (!sira.length) return;
+  konusmaKes();
+  const kimlik = konusma.kimlik; sunum.okumaKimlik = kimlik;
+  const uretim = [];
+  const al = i => (uretim[i] ||= sefCagir("sef_seslendir", sira[i].metin));
+  for (let i = 0; i < sira.length; i++) {
+    if (kimlik !== konusma.kimlik) return;
+    sunumVurgula(i);
+    konusmaGoster("hazirlaniyor");
+    const r = await al(i);
+    if (kimlik !== konusma.kimlik) return;
+    if (i + 1 < sira.length) al(i + 1);
+    const s = sira[i];
+    if (s.ajan !== "sef" && Object.hasOwn(ajanlar, s.ajan)) balon(ajanlar[s.ajan], "Söz bende", 2.8);
+    let tamam = false;
+    if (r.ses) tamam = await parcaCal(r.ses, kimlik);
+    else if (r.yedek) tamam = await yedekParca(s.metin, kimlik);
+    else sunumHal(`Ses üretilemedi${r.hata ? ": " + r.hata : ""}`, "hata");
+    if (!tamam) break;
+  }
+  if (kimlik === konusma.kimlik) konusmaGoster("yok");
+}
+
+// ---- şimdi toplantı yap: betik 20-60 sn sürer; bitince en yeni toplantı açılır
+function hazirlanmaGoster(h) {
+  $("sunum-yap").disabled = h; $("sunum-cark").hidden = !h;
+  $("sunum-yap").title = h ? "Ekip şu an toplantıda" : "Ajanların raporlarını toplayıp Şef'e özetletir";
+  if (h) { sunumHal("Ekip toplanıyor…", "dusunuyor"); toplantiBekle(); }
+}
+
+async function toplantiBaslat() {
+  $("sunum-yap").disabled = true;
+  const r = await sefCagir("toplanti_baslat");
+  if (r.hata) { $("sunum-yap").disabled = false; sunumHal(r.hata, "hata"); return; }
+  hazirlanmaGoster(true);
+}
+
+function toplantiBekle() {
+  if (sunum.bekleniyor) return;
+  sunum.bekleniyor = true;
+  const t0 = Date.now();
+  const yokla = async () => {
+    const r = await sefCagir("toplanti_listesi");
+    if (r.hata || r.hazirlaniyor) {
+      if (Date.now() - t0 < 180000) { setTimeout(yokla, 2000); return; }
+      sunum.bekleniyor = false; $("sunum-yap").disabled = false; $("sunum-cark").hidden = true;
+      sunumHal("Toplantı 3 dakikadır bitmedi; biraz sonra yeniden bak.", "hata");
+      return;
+    }
+    sunum.bekleniyor = false;
+    if (sunum.acik) { await toplantilariYukle(true); sunumHal("Yeni toplantı hazır"); }
+    else hazirlanmaGoster(false);
+  };
+  setTimeout(yokla, 2000);
+}
 
 // ---------------------------------------------------------------- mikrofon: bas-konuş (yerel Whisper)
 function sesGoster(hal, metin = "", sinif = "") {
@@ -1396,6 +1987,7 @@ function konusmaGoster(hal) {
   $("sohbet").classList.toggle("konusuyor", caliyor); $("sef-konus").classList.toggle("konusuyor", caliyor);
   $("sef-sustur").hidden = $("sef-sustur-yan").hidden = hal === "yok";
   $("sef-sustur-yan").textContent = caliyor ? "Sustur · Şef konuşuyor" : "Sustur · ses hazırlanıyor";
+  sunumDugmesi();   // toplantı anlatımı: Dinle/Sustur ve kart vurgusu
   if (hal === "hazirlaniyor") sefHalYaz("Sesleniyor…", "dusunuyor");
   else if (caliyor) { sefHalYaz("Şef konuşuyor", "konusuyor"); sefHalKur("konusuyor"); }
   else {
@@ -1526,8 +2118,61 @@ function demoZamani() {
 function demoOlay(ajan, olay, ayrinti = "") {
   const o = { zaman: demoZamani(), ajan, olay, ayrinti }; demoGecmisi.push(o); if (canliMod) olayIsle(o);
 }
+// gunOnce gün önceki "SS:DD" → köprünün tarih biçimi
+function demoTarihi(gunOnce, saat) {
+  const z = new Date(); z.setDate(z.getDate() - gunOnce);
+  const p = n => String(n).padStart(2, "0");
+  return `${z.getFullYear()}-${p(z.getMonth() + 1)}-${p(z.getDate())}T${saat}:00`;
+}
 const demoSef = { kapi: !new URLSearchParams(location.search).has("kapi"), hak: 3, olaylar: [], calisiyor: false,
-  kayitT0: 0, sesHazir: 0 };
+  kayitT0: 0, sesHazir: 0, aktif: "demo-bugun",
+  // üç örnek sohbet: bugün, dün, üç gün önce (gerçek veri değil)
+  sohbetler: [
+    { kimlik: "demo-bugun", baslik: "Günaydın, bugün neler var?", guncelleme: demoTarihi(0, "08:20"), mesajlar: [
+      { kim: "gorkem", metin: "Günaydın, bugün neler var?", zaman: demoTarihi(0, "08:19") },
+      { kim: "sef", metin: "Günaydın Görkem. **2 persona maili** var, biri cuma 18:00 son tarihli.\nGündemde 3 robotik haberi seçtim.",
+        zaman: demoTarihi(0, "08:20"), araclar: ["Agent: arastirma-izci", "Read: gorevler.md"] },
+    ] },
+    { kimlik: "demo-dun", baslik: "Persona ödevinin son tarihi ne zaman?", guncelleme: demoTarihi(1, "21:40"), mesajlar: [
+      { kim: "gorkem", metin: "Persona ödevinin son tarihi ne zaman?", zaman: demoTarihi(1, "21:38") },
+      { kim: "sef", metin: "Cuma **18:00**. Takvime hatırlatma ekledim.", zaman: demoTarihi(1, "21:40"), araclar: ["Agent: posta-analist"] },
+    ] },
+    { kimlik: "demo-eski", baslik: "Ofise yeni animasyon fikirleri", guncelleme: demoTarihi(3, "16:05"), mesajlar: [
+      { kim: "gorkem", metin: "Ofise yeni animasyon fikirleri var mı?", zaman: demoTarihi(3, "16:01") },
+      { kim: "sef", metin: "Arayüz tasarımcısına sordum: **toplantı köşesi** ve teslim yürüyüşü öneriyor.", zaman: demoTarihi(3, "16:03"),
+        araclar: ["Agent: arayuz-tasarimcisi"] },
+      { kim: "gorkem", metin: "Toplantı köşesi güzel, not al.", zaman: demoTarihi(3, "16:04") },
+      { kim: "sef", metin: "Not aldım.", zaman: demoTarihi(3, "16:05") },
+    ] },
+  ] };
+const demoAktif = () => demoSef.sohbetler.find(s => s.kimlik === demoSef.aktif) || null;
+
+// demo ekip toplantısı (toplanti.py çıktısının yapısında; içerik uydurma)
+const demoToplantiKimligi = (gunOnce, ssdd) => `${demoTarihi(gunOnce, "00:00").slice(0, 10)}-${ssdd}`;
+const demoToplanti = { hazirlaniyor: false, liste: [
+  { kimlik: demoToplantiKimligi(0, "0800"), kaynak: "zamanlayici" }, { kimlik: demoToplantiKimligi(1, "2230"), kaynak: "zamanlayici" },
+] };
+const DEMO_TOPLANTI = {
+  ozet: "Görkem, ekip hazır. **Persona** tarafında cuma 18:00 son tarihli bir ödev var. Gündemde iki robotik haberi öne çıktı. "
+    + "Token harcaması üç gündür düşüyor; testler yeşil, kalite kapısı açık.",
+  kartlar: [
+    { ajan: "posta-analist", baslik: "Gelen kutusu", maddeler: ["2 persona maili: biri cuma 18:00 son tarihli ödev",
+      "Okuldan 1 duyuru: vize takvimi açıklandı", "Şüpheli kovasında 1 oltalama denemesi (gövdesi okunmadı)"] },
+    { ajan: "arastirma-izci", baslik: "Gündem", web_kaynakli: true, maddeler: ["Açık kaynak insansı robot için yeni dokunsal el",
+      "VLA modelleri için yeni bir benchmark yayımlandı", "Trendshift: robot simülasyon aracı ilk üçte"] },
+    { ajan: "tasarruf-denetcisi", baslik: "Token harcaması", maddeler: ["Haftalık ortalamanın %18 altındayız"],
+      grafik: { tur: "cubuk", birim: "token", etiketler: ["Pzt", "Sal", "Çar", "Per", "Cum"], degerler: [412000, 388500, 311200, 295000, 268400] } },
+    { ajan: "test-muhendisi", baslik: "Testler", maddeler: ["Ofis köprüsü için sınır testleri eklendi"],
+      grafik: { tur: "cubuk", birim: "test", etiketler: ["Geçti", "Kaldı", "Atlandı"], degerler: [86, 0, 2] } },
+    { ajan: "kalite-kontrolcu", baslik: "Kalite kapısı", maddeler: ["Son 3 commit ONAY aldı", "Bekleyen inceleme yok"] },
+  ],
+  yorumlar: { "posta-analist": "Cuma 18:00'i kaçırmayalım, takvimde hatırlatma var.",
+    "arastirma-izci": "Dokunsal el haberi senin mekatronik ilgine tam uyuyor.",
+    "tasarruf-denetcisi": "Üç gündür harcama düşüyor, böyle devam.",
+    "test-muhendisi": "Kırmızı test yok.", "kalite-kontrolcu": "Kapı açık, bekleyen iş yok." },
+  kararlar: ["Persona ödevi için cuma sabahı iki saat ayıralım mı?", "Robotik haberleri her gün mü gelsin, haftalık mı?"],
+  model: "sonnet",
+};
 const DEMO_SEF = {
   async sef_kapi_durum() { return { acik: demoSef.kapi, kurulu: true, kilitli: demoSef.hak <= 0, kilit_dk: 60, kalan_hak: demoSef.hak }; },
   async sef_kapi_ac(parola) {
@@ -1535,15 +2180,58 @@ const DEMO_SEF = {
     demoSef.hak--; demoOlay("sef", demoSef.hak > 0 ? "yanlis_sifre" : "kapi_kilitlendi", "panel");
     return { ...(await this.sef_kapi_durum()), sonuc: demoSef.hak > 0 ? "yanlis" : "kilitlendi" };
   },
+  async toplanti_listesi() {
+    return { toplantilar: demoToplanti.liste.slice().sort((p, q) => q.kimlik.localeCompare(p.kimlik)),
+      hazirlaniyor: demoToplanti.hazirlaniyor };
+  },
+  async toplanti_ac(kimlik) {
+    const t = demoToplanti.liste.find(x => x.kimlik === kimlik);
+    if (!t) return { hata: "Toplantı bulunamadı." };
+    return { ...DEMO_TOPLANTI, kimlik, kaynak: t.kaynak, zaman: kimlik };
+  },
+  async toplanti_baslat() {
+    if (demoToplanti.hazirlaniyor) return { hata: "Ekip zaten toplantıda." };
+    demoToplanti.hazirlaniyor = true; demoOlay("sef", "toplanti_basladi", "panel");
+    DEMO_TOPLANTI.kartlar.forEach((k, i) => setTimeout(() => demoOlay(k.ajan, "toplantida"), 1200 + i * 900));
+    setTimeout(() => {
+      const kimlik = `${demoZamani().slice(0, 10)}-${demoZamani().slice(11, 13)}${demoZamani().slice(14, 16)}`;
+      if (!demoToplanti.liste.some(x => x.kimlik === kimlik)) demoToplanti.liste.push({ kimlik, kaynak: "panel" });
+      demoToplanti.hazirlaniyor = false; demoOlay("sef", "toplanti_bitti", kimlik);
+    }, 9000);
+    return { tamam: true };
+  },
   async sef_gecmis() {
-    return { calisiyor: demoSef.calisiyor, mesajlar: [
-      { kim: "gorkem", metin: "Günaydın, bugün neler var?", zaman: demoZamani() },
-      { kim: "sef", metin: "Günaydın Görkem. **2 persona maili** var, biri cuma 18:00 son tarihli.\nGündemde 3 robotik haberi seçtim.",
-        zaman: demoZamani(), araclar: ["Agent: arastirma-izci", "Read: 2026-10-14.json"] },
-    ] };
+    const s = demoAktif();
+    return { calisiyor: demoSef.calisiyor, mesajlar: s ? s.mesajlar.slice() : [] };
+  },
+  async sef_sohbetler() {
+    const liste = demoSef.sohbetler.slice().sort((p, q) => q.guncelleme.localeCompare(p.guncelleme))
+      .map(s => ({ kimlik: s.kimlik, baslik: s.baslik, guncelleme: s.guncelleme, adet: s.mesajlar.length,
+        aktif: s.kimlik === demoSef.aktif }));
+    return { sohbetler: liste, aktif: demoSef.aktif };
+  },
+  async sef_sohbet_ac(kimlik) {
+    const s = demoSef.sohbetler.find(x => x.kimlik === kimlik);
+    if (!s) return { hata: "Sohbet bulunamadı." };
+    if (demoSef.calisiyor) return { hata: "Şef çalışırken sohbet değiştirilemez. Bitmesini bekle ya da durdur." };
+    demoSef.aktif = kimlik; demoSef.olaylar = [];
+    return { mesajlar: s.mesajlar.slice(), kimlik };
+  },
+  async sef_sohbet_sil(kimlik) {
+    if (!demoSef.sohbetler.some(x => x.kimlik === kimlik)) return { hata: "Sohbet bulunamadı." };
+    if (demoSef.calisiyor && kimlik === demoSef.aktif) return { hata: "Şef bu sohbette çalışıyor. Önce durdur." };
+    demoSef.sohbetler = demoSef.sohbetler.filter(x => x.kimlik !== kimlik);
+    if (demoSef.aktif === kimlik) { demoSef.aktif = null; demoSef.olaylar = []; }
+    return { tamam: true, sohbetler: (await this.sef_sohbetler()).sohbetler };
   },
   async sef_gonder(metin, sesli) {
     if (demoSef.calisiyor) return { hata: "Şef hâlâ önceki mesajın üzerinde." };
+    let sohbetim = demoAktif();
+    if (!sohbetim) {   // yeni sohbet ilk mesajla oluşur
+      sohbetim = { kimlik: `demo-${Date.now()}`, baslik: metin.slice(0, 60), guncelleme: demoZamani(), mesajlar: [] };
+      demoSef.sohbetler.push(sohbetim); demoSef.aktif = sohbetim.kimlik;
+    }
+    sohbetim.mesajlar.push({ kim: "gorkem", metin, zaman: demoZamani(), sesli }); sohbetim.guncelleme = demoZamani();
     demoSef.calisiyor = true; demoSef.olaylar.push({ tur: "basladi" });
     demoOlay("sef", "panel_dusunuyor", sesli ? "sesli" : "");
     const parcalar = ["Tamam Görkem. ", "Önce **posta analistini** çalıştırıyorum, ", "sonra kalite kontrolcüye onaylatacağım.\n\n",
@@ -1558,7 +2246,12 @@ const DEMO_SEF = {
       [8200, { tur: "arac", ad: "Bash", ozet: "Takvime etkinlik ekle" }],
       [9400, { tur: "metin", metin: parcalar[3] }], [10200, { tur: "metin", metin: parcalar[4] }],
       [10600, null, () => demoOlay("kalite-kontrolcu", "bitti")],
-      [11400, { tur: "bitti", metin: parcalar.join(""), hata: "" }, () => { demoSef.calisiyor = false; demoOlay("sef", "panel_cevapladi"); }],
+      [11400, { tur: "bitti", metin: parcalar.join(""), hata: "" }, () => {
+        demoSef.calisiyor = false; demoOlay("sef", "panel_cevapladi");
+        sohbetim.mesajlar.push({ kim: "sef", metin: parcalar.join(""), zaman: demoZamani(),
+          araclar: ["Agent: posta-analist", "Agent: kalite-kontrolcu"] });
+        sohbetim.guncelleme = demoZamani();
+      }],
     ];
     for (const [ms, o, yan] of adimlar) setTimeout(() => { if (o) demoSef.olaylar.push(o); if (yan) yan(); }, ms);
     return { tamam: true };
@@ -1568,7 +2261,10 @@ const DEMO_SEF = {
     return { olaylar: yeni, ofset: (ofset || 0) + yeni.length, calisiyor: demoSef.calisiyor };
   },
   async sef_durdur() { demoSef.olaylar.push({ tur: "durduruldu" }); return { calisiyor: demoSef.calisiyor }; },
-  async sef_yeni() { if (demoSef.calisiyor) return { hata: "Önce çalışan işi durdur." }; demoSef.olaylar = []; return { tamam: true }; },
+  async sef_yeni() {
+    if (demoSef.calisiyor) return { hata: "Önce çalışan işi durdur." };
+    demoSef.olaylar = []; demoSef.aktif = null; return { tamam: true };
+  },
   async ses_durum() {
     const hazir = zaman() > demoSef.sesHazir, kayit = demoSef.kayitT0 > 0;
     return { hazir, yukleniyor: !hazir, hata: "", kayit, sure: kayit ? zaman() - demoSef.kayitT0 : 0,
@@ -1588,6 +2284,12 @@ const DEMO_SEF = {
 function demoSohbet() {
   setTimeout(() => cekmeceAc(true), 500);
   if (!demoSef.kapi) return;   // &kapi=1: kapı ekranında bekler
+  // &gecmis=1: yalnızca sohbet geçmişi listesi açılır (görsel doğrulama için)
+  if (new URLSearchParams(location.search).has("gecmis")) { setTimeout(() => gecmisAc(true), 1300); return; }
+  // &toplanti=1: sunum açılır, ardından ekip yeniden toplanır (sahnede yuvalara gelirler)
+  if (new URLSearchParams(location.search).has("toplanti")) {
+    setTimeout(() => sunumAc(true), 1300); setTimeout(toplantiBaslat, 3500); return;
+  }
   setTimeout(() => { $("istem").value = "Bugünkü persona maillerini özetle, etkinliği takvime ekle"; gonder(); }, 2200);
   setTimeout(() => { if (sohbet.ses === "hazir") sesBasla(); }, 16000);
   setTimeout(() => { if (sohbet.ses === "kayit") sesBitir(); }, 19500);
@@ -1608,22 +2310,19 @@ $("istem").addEventListener("input", () => {
   if (sohbet.sesMetni !== null && $("istem").value !== sohbet.sesMetni) $("istem").classList.remove("sesten");
 });
 $("sef-durdur").addEventListener("click", async () => {
-  sefHalYaz("Durduruluyor…"); const r = await sefCagir("sef_durdur"); if (r.hata) sefHalYaz(r.hata, "hata");
+  sefHalYaz("Durduruluyor…"); toplantiBitir();   // cevap kapanınca toplantı dağılır
+  const r = await sefCagir("sef_durdur"); if (r.hata) sefHalYaz(r.hata, "hata");
 });
-// Yeni sohbet bağlamı siler: ilk basış onay ister, 3 sn içinde ikinci basış uygular
-$("sef-yeni").addEventListener("click", async () => {
-  const d = $("sef-yeni");
-  if (Date.now() > sohbet.yeniOnay) {
-    sohbet.yeniOnay = Date.now() + 3000; d.textContent = "Emin misin?"; d.classList.add("kirmizi");
-    setTimeout(() => { if (Date.now() > sohbet.yeniOnay) { d.textContent = "Yeni sohbet"; d.classList.remove("kirmizi"); } }, 3100);
-    return;
-  }
-  sohbet.yeniOnay = 0; d.textContent = "Yeni sohbet"; d.classList.remove("kirmizi");
-  const r = await sefCagir("sef_yeni");
-  if (r.hata) { sefHalYaz(r.hata, "hata"); return; }
-  sohbet.ofset = 0; sohbet.akan = null; bosSohbet(); sefHalYaz("Yeni sohbet: bağlam temiz");
-  if (ajanlar.sef) balon(ajanlar.sef, "Temiz sayfa", 1.6);
-});
+// Yeni sohbet hiçbir şey silmez (eskisi Geçmiş'te kalır): onay gerekmez
+$("sef-yeni").addEventListener("click", () => yeniSohbet());
+$("sef-gecmis").addEventListener("click", () => gecmisAc(!gecmisPanel.acik));
+$("gecmis-kapat").addEventListener("click", () => gecmisAc(false));
+$("toplanti-dugme").addEventListener("click", () => sunumAc(!sunum.acik));
+$("sunum-kapat").addEventListener("click", () => sunumAc(false));
+$("sunum-sec").addEventListener("change", e => toplantiGoster(e.target.value, false));
+$("sunum-yap").addEventListener("click", toplantiBaslat);
+$("sunum-dinle").addEventListener("click", () => { if (sunumOkunuyor()) konusmaKes(); else sunumuOku(); });
+$("gecmis-yeni").addEventListener("click", async () => { if (await yeniSohbet()) gecmisAc(false, true); });
 // ses anahtarları ve Sustur (çekmece kapalıyken kenar çubuğundaki Sustur da çalışır)
 ayarDugmeleriGoster();
 try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (_) { /* sesler ilk çağrıda yüklenir */ }
@@ -1644,6 +2343,9 @@ document.addEventListener("keydown", e => {
   if (sohbet.acik && sohbet.ses === "kayit") { e.preventDefault(); sesIptal(); return; }
   if (konusma.hal !== "yok") { e.preventDefault(); konusmaKes(); return; }
   if (!sohbet.acik) return;
+  // geçmiş açıkken: önce silme onayı vazgeçilir, sonra liste kapanır
+  if (gecmisPanel.acik) { e.preventDefault(); if (gecmisPanel.onay) gecmisPanel.onay.vazgec(true); else gecmisAc(false); return; }
+  if (sunum.acik) { e.preventDefault(); sunumAc(false); return; }   // anlatım sürüyorsa ilk Esc onu susturdu
   e.preventDefault(); cekmeceAc(false);
 });
 

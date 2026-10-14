@@ -109,3 +109,26 @@
   Sustur hem çekmecede hem kenar çubuğunda. Sahnede Şef'in ağzından sola sarı ses dalgaları, panelde halka nabzı.
 - `panel_cevapladi` olayı artık "konuşuyor" halini silmiyor (ses 2-4 sn sonra başlayabiliyor, olay arada gelebilir).
 - Doğrulanan yalnız `node --check`; ses ve görünüm gerçek pencerede denenmedi (Görkem: gereksiz test yok).
+
+2026-10-14 | Şef paneline sohbet geçmişi + sahnede toplantı köşesi | 
+- Geçmiş: çekmecenin içinde soldan kayan arşiv kâğıdı (`#gecmis`, dış kap kırpar, iç kâğıt kayar; yoksa kayarken
+  sahnenin üstüne taşıyordu). Satır: başlık, göreli tarih, mesaj sayısı; açık sohbet sarı + kırmızı kenar. Silme aynı
+  satırda onay şeridi (odak "Vazgeç"te), başarılı silmede `ezil` animasyonu; HAREKET_AZ'da animationend gelmez, anında
+  kaldırılır. "Yeni sohbet"in iki basışlı onayı kaldırıldı (artık silmiyor). Şef çalışırken satırlar pasif, title'da gerekçe.
+- Toplantı: Şef'in masasına göre 4 yuva (sol, sağ, sol-ön, sağ-ön); masası soldaki ajan sol yuvaları önce alır (yollar
+  çaprazlanmaz). Yuva mantıksal olarak anında ayrılır. Tetik: mesajdaki kelime-başı kalıp (`(?<![\p{L}\p{N}])`) ve
+  akıştaki Agent/Task. Dağılma bekçide: Şef susunca (konusma.hal yok) 3 sn sonra sırayla "Görüşürüz"; çalışan kalır.
+- Kararlar: işi süren ajan kelimeyle masasından kalkmaz ("Masamdan dinliyorum"); öğretmen toplantıdayken iş alırsa
+  sınıfa gider (eğitim sahnesi masaya bağlı), temizlikçi tura çıkar. "eğitim" kelimesi öğretmeni çağırmaz (Persona eğitimi).
+- Doğrulanan yalnız `node --check`; görünüm ve yuva çakışması başsız Edge'de bakılmadı. Bakılacak: sol-ön yuva (710,562)
+  tasarruf denetçisinin masasına (628,632) yakın. Demo: `?demo=1&gecmis=1` geçmiş listesini açar.
+
+2026-10-14 | Ekip toplantısı sunumu (çekmecede "Toplantı") | 
+- Sunum geçmişle aynı örtü kalıbını kullanır (`.gecmis.ortu`); iki örtü aynı anda açılmaz, arka plan inert döngüsü
+  `.ortu` sınıfını atlar. Sıra: Şef özeti → ajan kartları (balon yorum, CSS yatay çubuk, kısa sayı "311 bin") → kararlar.
+- Sesli anlatım `konusma.kimlik` mekanizmasıyla: parçalar sırayla `sef_seslendir`, sonraki parça çalarken üretilir;
+  Audio `pause` olayı susturmayı yakalar (yoksa Promise asılı kalırdı). Kararları da Şef okur (muhatap Şef).
+- Sahne: toplanti_basladi/toplantida/toplanti_bitti mevcut toplantı yuvalarını kullanır; 5. katılımcı masasından
+  dinler. Dağılma: sunum kapanınca ya da bitişten 60 sn sonra (sunum açık kalırsa en geç 5 dk).
+- `veri/toplanti/*.json` okunmadı: içinde mail/web özeti olabilir (kural 0); yapı şefin mesajından alındı.
+- Doğrulanan yalnız `node --check`. Demo: `?demo=1&toplanti=1`.

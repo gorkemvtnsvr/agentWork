@@ -23,6 +23,8 @@
           <h2 id="sohbet-baslik">Şef'le konuş</h2>
           <p id="sohbet-durum" class="sohbet-durum">Kapı kapalı</p>
         </div>
+        <button id="toplanti-dugme" type="button" class="toplanti-dugme" aria-controls="sunum" aria-expanded="false"
+                title="Ekip toplantısı: ajanların raporları, Şef anlatır" hidden>Toplantı</button>
         <button id="sohbet-kapat" type="button" class="sohbet-x" aria-label="Paneli kapat">X</button>
       </header>
 
@@ -41,7 +43,9 @@
           <p id="sef-hal" class="sef-hal" aria-live="polite"></p>
           <button id="sef-sustur" type="button" class="sustur" hidden>Sustur</button>
           <button id="sef-durdur" type="button" class="kirmizi" hidden>Durdur</button>
-          <button id="sef-yeni" type="button">Yeni sohbet</button>
+          <button id="sef-gecmis" type="button" aria-controls="gecmis" aria-expanded="false"
+                  title="Eski sohbetler: aç ya da sil">Geçmiş</button>
+          <button id="sef-yeni" type="button" title="Yeni sohbet başlat; şimdiki Geçmiş'te kalır">Yeni sohbet</button>
         </div>
         <form id="yaz" class="yaz">
           <button id="mikrofon" type="button" class="mikrofon" aria-label="Sesli komut: bas, konuş, tekrar bas"
@@ -55,6 +59,41 @@
           <button id="sesli-cevap" type="button" class="anahtar acik">Sesli cevap: Açık</button>
         </div>
         <p id="ses-hal" class="ses-hal" aria-live="polite"></p>
+
+        <!-- Sohbet geçmişi: çekmecenin içinde soldan kayan arşiv; açıkken arkadaki sohbet inert -->
+        <!-- Ekip toplantısı sunumu: Şef'in özeti, ajan kartları, kararlar; Şef sesli anlatır -->
+        <div id="sunum" class="gecmis ortu sunum" aria-hidden="true" inert>
+          <section class="gecmis-kagit" aria-labelledby="sunum-baslik">
+            <header class="gecmis-ust">
+              <button id="sunum-kapat" type="button" aria-label="Toplantıyı kapat, sohbete dön">Geri</button>
+              <div class="sunum-kim">
+                <h3 id="sunum-baslik">Ekip toplantısı</h3>
+                <p id="sunum-zaman" class="sunum-zaman"></p>
+              </div>
+              <label class="gizli" for="sunum-sec">Önceki toplantılar</label>
+              <select id="sunum-sec" class="sunum-sec"></select>
+            </header>
+            <div class="sunum-arac">
+              <button id="sunum-dinle" type="button" class="anahtar" aria-pressed="false" disabled>Dinle</button>
+              <button id="sunum-yap" type="button" class="yesil">Şimdi toplantı yap</button>
+              <img id="sunum-cark" class="sunum-cark" src="ikon/cark.png" alt="" hidden>
+              <p id="sunum-hal" class="sunum-hal" aria-live="polite"></p>
+            </div>
+            <div id="sunum-icerik" class="sunum-icerik"></div>
+          </section>
+        </div>
+
+        <div id="gecmis" class="gecmis ortu" aria-hidden="true" inert>
+          <section class="gecmis-kagit" aria-labelledby="gecmis-baslik">
+            <header class="gecmis-ust">
+              <button id="gecmis-kapat" type="button" aria-label="Geçmişi kapat, sohbete dön">Geri</button>
+              <h3 id="gecmis-baslik">Geçmiş sohbetler</h3>
+              <button id="gecmis-yeni" type="button">Yeni sohbet</button>
+            </header>
+            <p id="gecmis-not" class="gecmis-not" aria-live="polite"></p>
+            <ul id="sohbet-listesi" class="sohbet-listesi"></ul>
+          </section>
+        </div>
       </div>
     </section>
   </section>
