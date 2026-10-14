@@ -1,6 +1,10 @@
 ﻿# Sabah rutini (07:00): betikler (0 token) -> orkestra (orkestrator + ajanlari) -> takvim -> brifing -> Telegram -> git
 # Ajanlar buyuk dosyalari bastan okumaz: kod her ajana yalniz ihtiyac duydugu kucuk girdiyi hazirlar.
 # Ajanlar not dosyalarini okumaz/yazmaz: orkestratorun "<ajan>: <ozet>" satirlarini KOD not dosyalarina ekler.
+# -Yalniz posta|arastirma|sosyal: Ajan Ofisi'nden tek ajan turu (Gorkem 2026-10-14). Yalniz o ajanin verisi
+# cekilir, yalniz o ajan calisir, Telegram'a yalniz onun bolumu gider; 08:15 beklenmez.
+param([ValidateSet("", "posta", "arastirma", "sosyal")][string]$Yalniz = "")
+$Tam = $Yalniz -eq ""
 $ErrorActionPreference = "Continue"
 $Kok = Split-Path -Parent $PSScriptRoot
 Set-Location $Kok
@@ -68,23 +72,28 @@ function Orkestra($Ad, $IstemDosya, $Degerler, $Izin, $Yasak, [string[]]$Ajanlar
     return $Cikti
 }
 
+$Posta = $Tam -or $Yalniz -eq "posta"
+$Arastirma = $Tam -or $Yalniz -eq "arastirma"
+$Sosyal = $Tam -or $Yalniz -eq "sosyal"
+if (-not $Tam) { "=== $(Get-Date -Format HH:mm:ss) yalniz: $Yalniz ===" | Out-File $Kayit -Append -Encoding utf8 }
+
 # 0) Gece gelen Telegram cevaplari (ek gorevler, "ekle N" takvim onaylari) - 0 token
-Adim "telegram_topla" { python betikler\telegram_bot.py topla }
+if ($Tam) { Adim "telegram_topla" { python betikler\telegram_bot.py topla } }
 
 # 1) Veri toplama ve ajan girdilerini hazirlama - 0 token
-Adim "mail_cek" { python betikler\mail_cek.py }
-Adim "haber_cek" { python betikler\haber_cek.py }
-Adim "sosyal_cek" { python betikler\sosyal_cek.py }
-Adim "davet_ayikla" { python betikler\davet_ayikla.py }
+if ($Posta) { Adim "mail_cek" { python betikler\mail_cek.py } }
+if ($Arastirma) { Adim "haber_cek" { python betikler\haber_cek.py } }
+if ($Sosyal) { Adim "sosyal_cek" { python betikler\sosyal_cek.py } }
+if ($Posta) { Adim "davet_ayikla" { python betikler\davet_ayikla.py } }
 # Girdi hazirlama: hata olursa kayda yazilir ve posta orkestrasi atlanir (sessizce 0'a dusmez)
 $Belirsiz = 0; $Kesin = 0
-try {
+if ($Posta) { try {
     # stderr (uyarilar) dogrudan kayda; sayi okumasini bozmasin
     $E = python betikler\posta_hazirla.py eleme 2>> $Kayit; "posta_hazirla eleme: $E" | Out-File $Kayit -Append -Encoding utf8
     $A = python betikler\posta_hazirla.py analiz 2>> $Kayit; "posta_hazirla analiz: $A" | Out-File $Kayit -Append -Encoding utf8
     $Belirsiz = [int]"$E".Trim()
     $Kesin = [int](("$A".Trim() -split '\s+')[0])  # "kesin bekleyen": persona+onemli sayisi
-} catch { "HATA posta_hazirla: $_" | Out-File $Kayit -Append -Encoding utf8 }
+} catch { "HATA posta_hazirla: $_" | Out-File $Kayit -Append -Encoding utf8 } }
 
 # Butunluk kilidi: otomatik oturumlardan once talimat dosyalarinin kopyasi alinir (0 token)
 Adim "butunluk_kaydet" { python betikler\butunluk.py kaydet }
@@ -98,9 +107,13 @@ if ($Belirsiz -gt 0 -or $Kesin -gt 0) {
 # 3) Web orkestrasi (mail verisine KAPALI) - yeni haber varsa; Pazar her durumda (haftalik gorevler)
 #    sosyal-izci: veri/sosyal/<tarih>.json'da (Apify, sosyal_cek.py) yeni gonderi varsa calisir.
 $HaberSayi = 0; $SosyalSayi = 0
-if (Test-Path "veri\haber\$Tarih.json") { $HaberSayi = @((Get-Content "veri\haber\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ogeler).Count }
-if (Test-Path "veri\sosyal\$Tarih.json") { $SosyalSayi = @((Get-Content "veri\sosyal\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ogeler).Count }
-$Pazar = (Get-Date).DayOfWeek -eq "Sunday"
+if ($Arastirma -and (Test-Path "veri\haber\$Tarih.json")) { $HaberSayi = @((Get-Content "veri\haber\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json).ogeler).Count }
+if ($Sosyal -and (Test-Path "veri\sosyal\$Tarih.json")) {
+    # Gün dosyası gün içi turlarla birikir: yalnız bu turda gelen yeni gönderi sayılır (eski dosyada alan yoksa hepsi)
+    $SosyalVeri = Get-Content "veri\sosyal\$Tarih.json" -Raw -Encoding utf8 | ConvertFrom-Json
+    $SosyalSayi = if ($null -ne $SosyalVeri.yeni) { [int]$SosyalVeri.yeni } else { @($SosyalVeri.ogeler).Count }
+}
+$Pazar = $Tam -and (Get-Date).DayOfWeek -eq "Sunday"   # haftalik gorevler yalniz tam turda
 $Istem = if ($Pazar) { "haftalik.md" } else { "arastirma.md" }
 if ($Pazar -or $HaberSayi -gt 0 -or $SosyalSayi -gt 0) {
     Adim "web-orkestrasi" { Orkestra "web" $Istem @{ TARIH = $Tarih; HABER = $HaberSayi; SOSYAL = $SosyalSayi } `
@@ -113,14 +126,20 @@ Adim "butunluk_denetle" { python betikler\butunluk.py denetle --alarm }
 # 4) Takvim (dogrulama + yalniz ekleme), kasa, brifing - 0 token
 $Etkinlik = "veri\ajan\posta\$Tarih-etkinlik.json"
 if (-not (Test-Path $Etkinlik)) { $Etkinlik = "veri\etkinlik\$Tarih-aday.json" }
-Adim "takvim_ekle" { python betikler\takvim_ekle.py $Etkinlik }
+if ($Posta) { Adim "takvim_ekle" { python betikler\takvim_ekle.py $Etkinlik } }
 Adim "kasaya_aktar" { python betikler\kasaya_aktar.py }
-Adim "brifing" { python betikler\brifing_olustur.py }
-# Brifing Görkem'e 08:15'te gider: rutin 08:00'de başlar, erken biterse burada bekler.
-# Bilgisayar geç açıldıysa (08:15 geçtiyse) beklemeden hemen gönderir.
-$Bekle = ((Get-Date -Hour 8 -Minute 15 -Second 0) - (Get-Date)).TotalSeconds
-if ($Bekle -gt 0 -and $Bekle -lt 3600) { Start-Sleep -Seconds ([int]$Bekle) }
-Adim "telegram" { python betikler\telegram_bot.py gonder --dosya "veri\rapor\$Tarih-telegram.md" }
+if ($Tam) {
+    Adim "brifing" { python betikler\brifing_olustur.py }
+    # Brifing Görkem'e 08:15'te gider: rutin 08:00'de başlar, erken biterse burada bekler.
+    # Bilgisayar geç açıldıysa (08:15 geçtiyse) beklemeden hemen gönderir.
+    $Bekle = ((Get-Date -Hour 8 -Minute 15 -Second 0) - (Get-Date)).TotalSeconds
+    if ($Bekle -gt 0 -and $Bekle -lt 3600) { Start-Sleep -Seconds ([int]$Bekle) }
+    Adim "telegram" { python betikler\telegram_bot.py gonder --dosya "veri\rapor\$Tarih-telegram.md" }
+} else {
+    # Tek ajan turu: tam brifing de tazelenir ama Telegram'a yalniz o ajanin bolumu gider
+    Adim "brifing ($Yalniz)" { python betikler\brifing_olustur.py --bolum $Yalniz }
+    Adim "telegram ($Yalniz)" { python betikler\telegram_bot.py gonder --dosya "veri\rapor\$Tarih-$Yalniz.md" }
+}
 
 # 5) Gunluk notlari commitle (veri/ ve sirlar .gitignore'da)
 Adim "git" {

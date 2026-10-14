@@ -30,6 +30,8 @@ from sef_paneli import Kapi, Ses, Seslendirici, Sohbet, _json_oku  # noqa: E402
 from toplanti import KLASOR as TOPLANTILAR, calisiyor_mu as toplanti_calisiyor  # noqa: E402
 
 TOPLANTI_DESENI = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}$")   # dışarıdan gelen toplantı kimliği yalnız bu biçimde
+# Ajan Ofisi'nde tek ajan turu: ajan → sabah_rutini.ps1 -Yalniz değeri (posta-eleyici posta-analist ile birlikte koşar)
+TEK_AJAN_TURU = {"posta-analist": "posta", "posta-eleyici": "posta", "arastirma-izci": "arastirma", "sosyal-izci": "sosyal"}
 from telegram_bot import dinleyici_aktif  # noqa: E402
 from telegram_dinleyici import aktiflik_bitisi, aktiflik_yaz  # noqa: E402
 
@@ -119,14 +121,20 @@ class Kopru:
             datetime.fromtimestamp(kilit_an).strftime("%H:%M") if zamanli else ""
         return {"calisiyor": benimki or zamanli, "basladi": basladi, "son": son}
 
-    def rutin_calistir(self) -> dict:
-        """Aynı sabah_rutini.ps1 (mail, haber, ajanlar, takvim, brifing, Telegram, git) gizli konsolda çalışır."""
+    def rutin_calistir(self, ajan: str = "") -> dict:
+        """Aynı sabah_rutini.ps1 (mail, haber, ajanlar, takvim, brifing, Telegram, git) gizli konsolda çalışır.
+        ajan verilirse yalnız o ajanın turu (-Yalniz): izin listesi TEK_AJAN_TURU, başka değer reddedilir."""
         if self.rutin_durum()["calisiyor"]:
             return {**self.rutin_durum(), "hata": "Rutin zaten çalışıyor."}
+        ek = []
+        if ajan:
+            if ajan not in TEK_AJAN_TURU:
+                return {**self.rutin_durum(), "hata": "Bu ajan tek başına çalıştırılamaz."}
+            ek = ["-Yalniz", TEK_AJAN_TURU[ajan]]
         # Ayrı, görünmez konsol + yeni süreç grubu: claude kapanırken CTRL_C yayıp rutini öldürmesin (0xC000013A)
         self._rutin = subprocess.Popen(
             ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
-             "-File", str(PROJE / "betikler" / "sabah_rutini.ps1")], cwd=PROJE,
+             "-File", str(PROJE / "betikler" / "sabah_rutini.ps1"), *ek], cwd=PROJE,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         self._rutin_baslangic = datetime.now().strftime("%H:%M")

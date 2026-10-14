@@ -635,6 +635,7 @@ function gunlugeEkle(o, yeni) {
 }
 
 const ekipOgeleri = {};
+const TEK_AJAN = new Set(["posta-analist", "posta-eleyici", "arastirma-izci", "sosyal-izci"]);   // ofis.py TEK_AJAN_TURU
 function ekipKur() {
   const ul = document.getElementById("ekip");
   ul.replaceChildren(...Object.values(ajanlar).map(a => {
@@ -644,6 +645,16 @@ function ekipKur() {
     ad.style.whiteSpace = "pre-line";
     const d = document.createElement("span"); d.className = "durum";
     li.append(avatar(a.anahtar, 34), ad, d);
+    if (TEK_AJAN.has(a.anahtar)) {   // yalnız bu ajanın turu: veri çekilir, ajan çalışır, Telegram'a kendi bölümü gider
+      const c = document.createElement("button"); c.type = "button"; c.className = "tek-calistir";
+      c.textContent = "Çalıştır"; c.title = `Yalnız ${a.ad} turunu şimdi çalıştır`;
+      c.addEventListener("click", async e => {
+        e.stopPropagation();
+        const k = api(); if (!k || typeof k.rutin_calistir !== "function") return;
+        try { rutinGoster(await k.rutin_calistir(a.anahtar)); } catch (_) { rutinGoster({ hata: "Tur başlatılamadı." }); }
+      });
+      li.append(c);
+    }
     const isaretle = () => { isaretli = { ajan: a.anahtar, bitis: zaman() + 2.5 }; };
     li.addEventListener("click", isaretle);
     li.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); isaretle(); } });
@@ -2114,6 +2125,7 @@ function rutinGoster(d) {
   const p = document.getElementById("rutin-durum"), b = document.getElementById("rutin-calistir");
   if (!d) { p.textContent = "Uygulama köprüsü yok"; b.disabled = true; return; }
   b.disabled = !!d.calisiyor;
+  for (const c of document.querySelectorAll(".tek-calistir")) c.disabled = !!d.calisiyor;
   p.className = `tg-durum ${d.calisiyor ? "bekliyor" : ""}`;
   p.textContent = d.hata || (d.calisiyor ? `Çalışıyor (${d.basladi}'den beri)…`
     : d.son ? `Son tur bugün ${d.son}'de bitti` : "Bugün henüz çalışmadı");

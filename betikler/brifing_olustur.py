@@ -47,6 +47,9 @@ def guvenli_metin(metin: str, sinir: int) -> str:
     return metin[:sinir]
 
 
+BOLUMLER = {"posta": "📧", "arastirma": "🤖", "sosyal": "📣"}   # tek ajan turunda gönderilen bölümün başı
+
+
 def ozet_suz(metin: str, sinir: int) -> str:
     """Web ajanlarının özetleri: linkler korunur, talimat kalıbı veya takvim onay satırı taklidi gizlenir."""
     satirlar = [("[gizlendi: şüpheli içerik]" if supheli_tespit(s, "")["enjeksiyon"] or ONAY_TAKLIDI.match(s) else s)
@@ -174,6 +177,7 @@ def mail_bolumu(t: str, mailler: list[dict], claude_listesi: list[str]) -> list[
 def main() -> int:
     ap = argparse.ArgumentParser(description="Günlük brifingi oluştur")
     ap.add_argument("--tarih", default=bugun())
+    ap.add_argument("--bolum", choices=tuple(BOLUMLER), help="tek ajan turu: yalnız bu bölüm veri/rapor/<tarih>-<bolum>.md")
     arg = ap.parse_args()
     t = arg.tarih
 
@@ -202,6 +206,7 @@ def main() -> int:
     b += [f"▫️ {g}" for g in gorevler(t)]
 
     eklenen, bekleyen = takvim.get("eklenen", []), takvim.get("onay_bekleyen", [])
+    takvim_bas = len(b)
     if eklenen or bekleyen:
         b += ["", "📅 Takvim"]
         b += [f"✅ eklendi: {guvenli_metin(e['baslik'], 100)} — {e['baslangic'][:16].replace('T', ' ')}"
@@ -210,6 +215,7 @@ def main() -> int:
               for e in bekleyen]
         if bekleyen:
             b.append("Eklemek için cevapla: ekle <no> (örn. ekle 1 2)")
+    takvim_satirlari = b[takvim_bas:]   # tek posta turunda "ekle N" sorusu da gitsin
 
     # --- 2. mesaj: posta ---
     b += [PARCA, f"📧 Posta: {sum(ozet.values())} yeni · persona {ozet.get('persona', 0)} · önemli {ozet.get('onemli', 0)}"
@@ -250,6 +256,14 @@ def main() -> int:
     rapor = VERI / "rapor"
     rapor.mkdir(parents=True, exist_ok=True)
     (rapor / f"{t}-telegram.md").write_text(telegram, encoding="utf-8")
+    if arg.bolum:   # Ajan Ofisi'nden tek ajan turu: yalnız o bölüm gönderilir
+        bas = BOLUMLER[arg.bolum]
+        # TOPLAM_SINIR kesmesinden önceki metinden: sondaki bölüm kırpılmasın
+        parca = next((p for p in "\n".join(b).split(f"\n{PARCA}\n") if p.lstrip().startswith(bas)), "")
+        parca = parca or f"{bas} Bugün bu bölüm için yeni içerik çıkmadı."
+        if arg.bolum == "posta" and takvim_satirlari:
+            parca = parca + "\n" + "\n".join(takvim_satirlari)
+        (rapor / f"{t}-{arg.bolum}.md").write_text(parca[:TOPLAM_SINIR], encoding="utf-8")
 
     okunur = telegram.replace(PARCA, "")
     kasa = ortam("VAULT_PATH")

@@ -439,3 +439,10 @@ button.secili { background: var(--kirmizi); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .sohbet.konusuyor .sohbet-sef, .sef-konus.konusuyor img { box-shadow: 0 0 0 4px var(--sari); }   /* durağan halka */
 }
+
+/* Ekip kartında tek ajan turu düğmesi */
+#ekip li { position: relative; }
+#ekip .tek-calistir { font: inherit; font-size: 10px; padding: 1px 6px; margin-top: 2px; border-radius: 6px;
+  border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; opacity: .75; }
+#ekip .tek-calistir:hover:not(:disabled) { opacity: 1; }
+#ekip .tek-calistir:disabled { opacity: .3; cursor: default; }

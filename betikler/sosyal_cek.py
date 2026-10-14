@@ -22,7 +22,11 @@ import requests
 from guvenlik import metin_temizle, supheli_tespit
 from ortak import VERI, bugun, json_yaz, ortam, yaml_oku
 
-X_AKTOR = "apidojo~tweet-scraper"                 # tweet başına ~0,0004 $
+X_AKTOR = "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest"   # 1000 tweet ~0,18 $
+# (apidojo~tweet-scraper ücretsiz Apify planında API çağrısına yalnız noResults döndürüyor: 2026-10-14)
+X_TAKIP_AKTOR = "kaitoeasyapi~premium-x-follower-scraper-following-data"        # 1000 hesap ~0,1 $
+CEVRE_ONBELLEK = VERI / "sosyal" / "cevre.json"   # çevre hesaplarının takip listesi; haftada bir tazelenir
+CEVRE_GUN, CEVRE_GRUP = 7, 20                     # önbellek ömrü; bir X sorgusundaki en fazla from: sayısı
 LINKEDIN_AKTOR = "harvestapi~linkedin-post-search"  # gönderi başına ~0,002 $ (çerezsiz)
 ZAMAN_ASIMI = 240     # sn (Apify senkron çalıştırma)
 GORULEN = VERI / "sosyal_gorulen.json"
@@ -79,7 +83,7 @@ def _oge(platform: str, kaynak: str, yazar: str, metin: str, link: str, tarih: s
 
 
 def x_oge(o: dict, kaynak: str) -> dict | None:
-    if o.get("isRetweet") or o.get("noResults"):
+    if o.get("isRetweet") or o.get("retweeted_tweet") or o.get("noResults") or o.get("type") not in (None, "tweet"):
         return None
     yazar = _ilk(o, "author.userName", "author.screen_name", "user.screen_name")
     return _oge("x", kaynak, f"@{yazar}" if yazar else "", _ilk(o, "fullText", "text"),
@@ -100,17 +104,50 @@ def li_oge(o: dict, kaynak: str) -> dict | None:
 
 
 # --- günlük çekim ---------------------------------------------------------------------------------
-def x_girdileri(ayar: dict, dun: str) -> list[tuple[str, dict]]:
+def cevre_hesaplari(x: dict, tavan: float) -> list[str]:
+    """kaynaklar.yaml > x.cevre: o hesaplar ve takip ettikleri (Görkem 2026-10-14). Takip listesi haftada bir
+    çekilir (veri/sosyal/cevre.json); takipteki hesaplar ve cevre_haric çıkarılır. Tweet'leri ilgi süzgecinden geçer."""
+    kaynak = [str(h).lstrip("@") for h in x.get("cevre") or [] if X_HESAP.match(str(h))]
+    if not kaynak:
+        return []
+    try:
+        d = json.loads(CEVRE_ONBELLEK.read_text(encoding="utf-8"))
+        taze = d["kaynak"] == kaynak and date.today() - date.fromisoformat(d["tarih"]) < timedelta(days=CEVRE_GUN)
+        liste = [h for h in d["hesaplar"] if X_HESAP.match(str(h))] if taze else None
+    except (OSError, ValueError, KeyError, TypeError):
+        liste = None
+    if liste is None:
+        ham = apify(X_TAKIP_AKTOR, {"user_names": kaynak, "getFollowers": False, "getFollowing": True,
+                                    "maxFollowings": int(x.get("cevre_sinir", 200))}, tavan)
+        liste = list(dict.fromkeys(str(o.get("screen_name")) for o in ham
+                                   if X_HESAP.match(str(o.get("screen_name") or ""))))
+        CEVRE_ONBELLEK.parent.mkdir(parents=True, exist_ok=True)
+        CEVRE_ONBELLEK.write_text(json.dumps({"tarih": date.today().isoformat(), "kaynak": kaynak, "hesaplar": liste},
+                                             ensure_ascii=False), encoding="utf-8")
+    haric = {str(h).lstrip("@").lower() for h in (x.get("cevre_haric") or []) + (x.get("hesaplar") or [])}
+    return [h for h in dict.fromkeys(kaynak + liste) if h.lower() not in haric]
+
+
+def _from_sorgusu(hesaplar: list[str], dun: str) -> str:
+    return "(" + " OR ".join(f"from:{h.lstrip('@')}" for h in hesaplar) + \
+           f") -filter:replies -filter:nativeretweets since:{dun}"
+
+
+def x_girdileri(ayar: dict, dun: str, cevre: list[str] | None = None) -> list[tuple[str, dict]]:
     x = ayar.get("x") or {}
     hesaplar = [h for h in x.get("hesaplar") or [] if X_HESAP.match(str(h))]
     isler = []
     if hesaplar:   # tek sorgu: hepsinin kendi tweet'leri, yanıt ve retweet yok
-        sorgu = "(" + " OR ".join(f"from:{h.lstrip('@')}" for h in hesaplar) + \
-                f") -filter:replies -filter:nativeretweets since:{dun}"
-        isler.append(("x: takip", {"searchTerms": [sorgu], "maxItems": int(x.get("hesaplar_sinir", 40)), "sort": "Latest"}))
+        isler.append(("x: takip", {"searchTerms": [_from_sorgusu(hesaplar, dun)],
+                                   "maxItems": int(x.get("hesaplar_sinir", 40)), "queryType": "Latest"}))
+    cevre = cevre or []
+    for i in range(0, len(cevre), CEVRE_GRUP):   # adında "takip" yok: ilgi süzgecinden geçer
+        isler.append((f"x: çevre {i // CEVRE_GRUP + 1}",
+                      {"searchTerms": [_from_sorgusu(cevre[i:i + CEVRE_GRUP], dun)],
+                       "maxItems": int(x.get("cevre_grup_sinir", 20)), "queryType": "Top"}))
     for arama in x.get("aramalar") or []:
         isler.append((f"x: {arama[:40]}", {"searchTerms": [f"{arama} since:{dun}"],
-                                           "maxItems": int(x.get("arama_sinir", 5)), "sort": "Top"}))
+                                           "maxItems": int(x.get("arama_sinir", 5)), "queryType": "Top"}))
     return isler
 
 
@@ -146,18 +183,33 @@ def _gorulen() -> list[str]:
         return []
 
 
-def gunluk(deneme: bool = False) -> int:
+def gunluk(deneme: bool = False, tumu: bool = False) -> int:
+    """Günün dosyası üzerine yazılmaz: yeni gönderiler mevcutlara eklenir (gün içi ikinci tur ilkini silmesin).
+    tumu=True: görülen listesi yok sayılır (kaybolan bir günü yeniden çekmek için; bağlantıya göre tekilleştirir)."""
     kaynaklar = yaml_oku("kaynaklar.yaml")
     ayar, tavan = kaynaklar.get("sosyal") or {}, float(kaynaklar.get("sosyal_tavan_usd", 0.06))
     dun = (date.today() - timedelta(days=1)).isoformat()
-    isler = [(X_AKTOR, ad, g, x_oge) for ad, g in x_girdileri(ayar, dun)] + \
+    hatalar, cevre = [], []
+    if not deneme:
+        try:
+            cevre = cevre_hesaplari(ayar.get("x") or {}, tavan)
+        except RuntimeError as hata:
+            hatalar.append(f"x: çevre listesi: {hata}")
+    isler = [(X_AKTOR, ad, g, x_oge) for ad, g in x_girdileri(ayar, dun, cevre)] + \
             [(LINKEDIN_AKTOR, ad, g, li_oge) for ad, g in li_girdileri(ayar)]
     if deneme:
         for aktor, ad, girdi, _ in isler:
             print(f"{ad} → {aktor}: {json.dumps(girdi, ensure_ascii=False)[:300]}")
         return 0
     gorulen = _gorulen()
-    gorulen_kume, ogeler, hatalar, elenen = set(gorulen), [], [], 0
+    gunluk_dosya = VERI / "sosyal" / f"{bugun()}.json"
+    try:
+        onceki = json.loads(gunluk_dosya.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        onceki = {}
+    eski = [o for o in (onceki.get("ogeler") or []) if isinstance(o, dict) and o.get("link")]
+    gorulen_kume = {o["link"] for o in eski} if tumu else set(gorulen) | {o["link"] for o in eski}
+    ogeler, elenen = [], 0
     for aktor, ad, girdi, cevir in isler:
         try:
             ham = apify(aktor, girdi, tavan)
@@ -174,12 +226,16 @@ def gunluk(deneme: bool = False) -> int:
                 ogeler.append(oge)
             else:
                 elenen += 1
+    # Önce gün dosyası, sonra "görülen" listesi: yazma ya da ekran hatası gönderiyi kaybettirmesin
+    # "yeni": bu turda eklenen; rutin sosyal-izci'yi yalnız yeni gönderi varsa çağırır (gün içi ikinci tur)
+    yol = json_yaz("sosyal", {"hatalar": hatalar, "yeni": len(ogeler), "ogeler": eski + ogeler})
     GORULEN.write_text(json.dumps(gorulen[-GORULEN_SINIRI:], ensure_ascii=False), encoding="utf-8")
     print(f"{len(ogeler)} yeni gönderi → x {sum(o['platform'] == 'x' for o in ogeler)}, "
-          f"linkedin {sum(o['platform'] == 'linkedin' for o in ogeler)} · süzgeçte elenen {elenen}")
+          f"linkedin {sum(o['platform'] == 'linkedin' for o in ogeler)} · süzgeçte elenen {elenen} · "
+          f"günde toplam {len(eski) + len(ogeler)}")
     for h in hatalar:
         print("HATA", h, file=sys.stderr)
-    print("Yazıldı:", json_yaz("sosyal", {"hatalar": hatalar, "ogeler": ogeler}))
+    print("Yazıldı:", yol)
     return 0
 
 
@@ -191,10 +247,11 @@ def incele(hedef: str, sinir: int = 10) -> dict:
     hafta = (date.today() - timedelta(days=7)).isoformat()
     x = X_LINK.match(hedef)
     if x and x.group(2):                                    # tek tweet
-        ham, cevir, platform = apify(X_AKTOR, {"startUrls": [hedef], "maxItems": 1}, tavan), x_oge, "x"
+        ham = apify(X_AKTOR, {"tweetIDs": [x.group(2).rsplit("/", 1)[-1]], "maxItems": 1}, tavan)
+        cevir, platform = x_oge, "x"
     elif x or X_HESAP.match(hedef):                        # hesap: son 7 günün kendi tweet'leri
         ad = (x.group(1) if x else hedef).lstrip("@")
-        girdi = {"searchTerms": [f"from:{ad} -filter:replies since:{hafta}"], "maxItems": sinir, "sort": "Latest"}
+        girdi = {"searchTerms": [f"from:{ad} -filter:replies since:{hafta}"], "maxItems": sinir, "queryType": "Latest"}
         ham, cevir, platform = apify(X_AKTOR, girdi, tavan), x_oge, "x"
     elif LI_LINK.match(hedef):
         if re.search(r"/(posts|feed/update)/", hedef):     # tek gönderi (çerezsiz, gönderi başına ~0,002 $)
@@ -213,6 +270,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="X ve LinkedIn'den belirlenen hesap ve aramaları çek (Apify)")
     ap.add_argument("--deneme", action="store_true", help="Apify'a gitme; istek gövdelerini göster")
     ap.add_argument("--incele", metavar="HEDEF", help="tek hesap ya da gönderi")
+    ap.add_argument("--tumu", action="store_true", help="görülen listesini yok say (kaybolan günü yeniden çek)")
     a = ap.parse_args()
     if a.incele:
         try:
@@ -221,7 +279,7 @@ def main() -> int:
             print(f"HATA {hata}", file=sys.stderr)
             return 1
         return 0
-    return gunluk(a.deneme)
+    return gunluk(a.deneme, a.tumu)
 
 
 if __name__ == "__main__":

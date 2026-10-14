@@ -66,6 +66,12 @@ sosyal:
   x:
     hesaplar_sinir: 40      # takip edilen hesapların kendi tweet'leri (yanıt/retweet yok), günlük toplam
     arama_sinir: 5          # her arama için günlük en fazla tweet
+    # Çevre (Görkem 2026-10-14): bu hesaplar ve takip ettikleri. Liste haftada bir çekilir (veri/sosyal/cevre.json);
+    # tweet'leri ilgi süzgecinden geçer (takip hesaplarından farklı olarak).
+    cevre: [selmaaii]
+    cevre_sinir: 200        # takip listesinden en fazla hesap
+    cevre_grup_sinir: 20    # 20 hesaplık her sorgudan günlük en fazla tweet
+    cevre_haric: [erhanmeydan, alitekintr, pierrecoins, ClaudesRH]   # futbol, turizm, kripto: konu dışı
     hesaplar:
       # AI ve Claude
       - AnthropicAI
@@ -100,14 +106,20 @@ sosyal:
       - '("computer vision" OR "edge AI") project min_faves:30 -filter:replies'
       - '("robotik proje" OR "mekatronik proje" OR "robot kol") lang:tr -filter:replies'
       - '("gömülü sistem" OR "yapay zeka projesi" OR "görüntü işleme projesi") lang:tr -filter:replies'
-  # Arama sonuçları süzgeci (0 token; takip edilen hesaplara uygulanmaz): metin en az bir ilgi kelimesi içermeli,
+  # Arama ve çevre süzgeci (0 token; takip edilen hesaplara uygulanmaz): metin en az bir ilgi kelimesi içermeli,
   # hiçbir hariç kelime içermemeli. Küçük harf, Türkçe/İngilizce parça eşleşme.
   ilgi_kelimeleri: [robot, ros2, "ros 2", embedded, gömülü, stm32, esp32, arduino, raspberry, pcb, firmware,
                     "computer vision", "görüntü işleme", opencv, yolo, drone, iha, mekatronik, mechatronic, robotik,
                     sensor, sensör, actuator, servo, lidar, slam, "edge ai", jetson, fpga, plc, otonom, autonomous,
-                    "yapay zeka", "machine learning", "deep learning", llm, agent]
+                    "yapay zeka", "yapay zekâ", "machine learning", "deep learning", llm, agent,
+                    " ai ", " ai,", " ai.", "#ai", claude, anthropic, openai, gpt, gemini, "hugging face",
+                    "open source", "open-source", "açık kaynak", neural, "vibe cod", tesla, optimus, fsd, spacex,
+                    starship]
   haric_kelimeler: [hiring, "we're hiring", wanted, "open position", "apply now", "job opening", "işe alım", "iş ilanı",
-                    "kariyer fırsatı", internship, staj, webinar, "rare earth"]
+                    "kariyer fırsatı", internship, staj, webinar, "rare earth",
+                    # futbol yok (Görkem 2026-10-14); Tesla serbest
+                    futbol, football, soccer, galatasaray, fenerbahçe, beşiktaş, trabzonspor, "süper lig",
+                    "premier league", "champions league", "şampiyonlar ligi"]
   linkedin:
     sirket_sinir: 2        # sayfa başına günlük en fazla gönderi
     arama_sinir: 4          # her arama için günlük en fazla gönderi
