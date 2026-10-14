@@ -3,3 +3,4 @@
 2026-10-12 | 108 öğe, 25 seçildi, hata veren kaynak: r/LocalLLaMA (429), öneri: Reddit kaynağında bekleme süresi artırılsın veya RSS yerine alternatif kullanılsın.
 2026-10-13 | 101 Âşeden 14n seğti, 8 kaynaş doşrulad; Hacker News (zaman aşm) ve r/LocalLLaMA (429) hata verdi, yeniden deneme eklenmesi Âneriliyor. çktlar: veri/ajan/web/kasa/Araştrma/2026-10-13.md ve veri/ajan/w
 2026-10-14 | 112 öğeden 14ü seçildi, 9 kaynak doğrulandı; rapor ve Telegram özeti yazıldı. Hatalı kaynaklar: r/LocalLLaMA (429), HF robotik (504), 3 Kaggle kaynağı (.envde anahtar yok).
+2026-10-14 | 117 Âşeden 24 seğildi (Telegram Âzetinde 10 madde), 11 kaynak sayfas doşruland; r/LocalLLaMA 429 verdi, Kaggle iğin .envde anahtar yok.

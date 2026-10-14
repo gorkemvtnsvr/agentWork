@@ -1,3 +1,4 @@
 # posta-analist çalışma notları
 <!-- Biçim: YYYY-AA-GG | ne yapıldı | sorun/not -->
 2026-10-14 | sayilar: 2,14,0,0,2026,10
+2026-10-14 | sayilar: 2,15,0,0,2026,10
