@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import sqlite3
 import sys
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import feedparser
@@ -23,6 +26,7 @@ from ortak import VERI, bugun, json_yaz, ortam, yaml_oku
 
 BASLIK = {"User-Agent": "Mozilla/5.0 (agentWork kisisel haber okuyucu)"}
 ZAMAN_ASIMI = 20
+PARALEL = 12   # aynı anda çekilen kaynak
 
 
 def db_ac() -> sqlite3.Connection:
@@ -97,12 +101,27 @@ def hf_trend_cek(k: dict) -> list[dict]:
 KAGGLE_REF = re.compile(r"^\w[\w.-]*(/\w[\w.-]*)?$")
 
 
+KAGGLE_DOSYASI = Path.home() / ".kaggle" / "kaggle.json"   # Kaggle'ın indirdiği standart kimlik dosyası
+
+
+def kaggle_kimligi() -> tuple[str, str]:
+    """Önce .env (KAGGLE_USERNAME / KAGGLE_KEY), yoksa ~/.kaggle/kaggle.json. Değerler hiçbir yere yazılmaz."""
+    kullanici, anahtar = ortam("KAGGLE_USERNAME"), ortam("KAGGLE_KEY")
+    if (not kullanici or not anahtar) and KAGGLE_DOSYASI.exists():
+        try:
+            d = json.loads(KAGGLE_DOSYASI.read_text(encoding="utf-8"))
+            kullanici, anahtar = str(d.get("username") or ""), str(d.get("key") or "")
+        except (OSError, ValueError, AttributeError):
+            kullanici = anahtar = ""
+    return kullanici or "", anahtar or ""
+
+
 def kaggle_cek(k: dict) -> list[dict]:
     """Kaggle API (salt okuma: yalnızca liste). k["alan"]: "yarisma" ya da "veri".
-    Kimlik .env'deki KAGGLE_USERNAME / KAGGLE_KEY; hiçbir çıktıya ya da hata mesajına yazılmaz."""
-    kullanici, anahtar = ortam("KAGGLE_USERNAME"), ortam("KAGGLE_KEY")
+    Kimlik kaggle_kimligi(); hiçbir çıktıya ya da hata mesajına yazılmaz."""
+    kullanici, anahtar = kaggle_kimligi()
     if not kullanici or not anahtar:
-        raise RuntimeError(".env'de KAGGLE_USERNAME / KAGGLE_KEY yok")
+        raise RuntimeError("Kaggle kimliği yok (~/.kaggle/kaggle.json ya da .env)")
     yanit = requests.get(k["url"], headers=BASLIK, timeout=ZAMAN_ASIMI, auth=(kullanici, anahtar))
     if yanit.status_code != 200:
         raise RuntimeError(f"Kaggle HTTP {yanit.status_code}")
@@ -131,13 +150,21 @@ def main() -> int:
     varsayilan = int(ayar.get("varsayilan_sinir", 10))
     db = db_ac()
     yeni, hatalar = [], []
-    for k in ayar.get("kaynaklar", []):
-        if arg.kaynak and arg.kaynak.lower() not in k["ad"].lower():
-            continue
+    kaynaklar = [k for k in ayar.get("kaynaklar", []) if not arg.kaynak or arg.kaynak.lower() in k["ad"].lower()]
+
+    def cek(k: dict):
         try:
-            ogeler = CEKICILER[k["tur"]](k)
+            return CEKICILER[k["tur"]](k), None
         except Exception as hata:
-            hatalar.append(f"{k['ad']}: {type(hata).__name__}: {str(hata)[:120]}")
+            return [], f"{k['ad']}: {type(hata).__name__}: {str(hata)[:120]}"
+
+    # Kaynaklar paralel çekilir (ağ beklemesi üst üste biner: ~90 sn → ~45 sn). sqlite ve görülen kaydı
+    # ana iş parçacığında, kaynak sırasıyla işlenir; sonuç sırayla çekmeyle aynıdır.
+    with ThreadPoolExecutor(max_workers=PARALEL) as havuz:
+        sonuclar = list(havuz.map(cek, kaynaklar))
+    for k, (ogeler, hata) in zip(kaynaklar, sonuclar):
+        if hata:
+            hatalar.append(hata)
             continue
         sayac = 0
         for o in ogeler:

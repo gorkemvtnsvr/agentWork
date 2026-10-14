@@ -129,7 +129,9 @@ class KaggleTest(unittest.TestCase):
     def test_anahtar_yoksa_hata_ve_istek_yok(self):
         for kimlik in ((None, None), ("kul", None), (None, "anahtar"), ("", "")):
             sozluk = {"KAGGLE_USERNAME": kimlik[0], "KAGGLE_KEY": kimlik[1]}
+            # Gerçek ~/.kaggle/kaggle.json kurulu olsa da test ondan bağımsız kalsın
             with mock.patch.object(hc, "ortam", side_effect=lambda ad, v=None: sozluk.get(ad, v)), \
+                    mock.patch.object(hc, "KAGGLE_DOSYASI", hc.Path("olmayan_klasor/kaggle.json")), \
                     mock.patch.object(hc.requests, "get") as g:
                 with self.assertRaises(RuntimeError) as bag:
                     hc.kaggle_cek({"url": "u", "alan": "yarisma"})

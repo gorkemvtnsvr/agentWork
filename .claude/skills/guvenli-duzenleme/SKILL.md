@@ -31,4 +31,8 @@ Bu projede kabuk üzerinden yapılan düzenlemeler ters eğik çizgileri **sessi
   `"` karakterini kaçırmaz; metin orada kesilir ya da bölünür. Posta istemi "Bugünün…"te kesildi; commit mesajındaki
   `"Sesle: ... / ..."` git'e `/` diye ayrı argüman gitti. Uzun metin **stdin** (`$Metin | claude -p`, `$OutputEncoding`
   UTF-8) ya da **dosya** (`git commit -F dosya`) ile verilir; argüman olarak asla.
+- **Rutin çalışırken korunan dosyaya dokunma (2026-10-14, 2 kez):** `sabah_rutini.ps1` başta korunan dosyaların
+  (`betikler/`, `testler/`, `.claude/`...) kopyasını alır, sonda karşılaştırır ve değişeni sessizce geri yükler
+  (test_ofis.py ve haber_cek.py düzenlemeleri kayboldu). Önce `Test-Path veri/rutin.kilit` bak; kilit varsa rutin
+  bitene kadar bekle ya da yalnız korunmayan dosyalarla (`ofis/`, `notlar/`) çalış.
 - Düzenleme sonrası hızlı doğrulama: değişmemesi gereken karakter sayısı (`-`, `\`) HEAD ile karşılaştırılır.
