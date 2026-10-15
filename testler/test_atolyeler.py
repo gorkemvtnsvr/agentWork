@@ -870,8 +870,8 @@ class GaleriOkuTest(yardimci.GeciciVeriTest):
 
     def test_gecerli(self):
         s = self.oku([{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik"}, {"anahtar": "mark2", "ad": "Mark II"}])
-        self.assertEqual(s, [{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik"},
-                             {"anahtar": "mark2", "ad": "Mark II", "sahip": None}])
+        self.assertEqual(s, [{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik", "yedek": False, "yer": None},
+                             {"anahtar": "mark2", "ad": "Mark II", "sahip": None, "yedek": False, "yer": None}])
 
     def test_dosya_yok_ve_bozuk_json(self):
         self.assertEqual(ofis.galeri_oku(self.veri / "yok.json"), [])
@@ -942,9 +942,44 @@ class GaleriOkuTest(yardimci.GeciciVeriTest):
             with self.subTest(ad=ad):
                 self.assertIsInstance(self.oku([{"anahtar": "z1", "ad": ad}])[0]["ad"], str)
 
-    def test_cikti_yalniz_uc_alan(self):
+    def test_cikti_yalniz_bes_alan(self):
         s = self.oku([{"anahtar": "z1", "ad": "x", "sahip": "ab", "gizli": "sızmasın", "yol": "C:/x"}])
-        self.assertEqual(set(s[0]), {"anahtar", "ad", "sahip"})
+        self.assertEqual(set(s[0]), {"anahtar", "ad", "sahip", "yedek", "yer"})
+
+    def test_yedek_yalniz_tam_true(self):
+        for v, beklenen in ((True, True), (False, False), (None, False), (1, False), ("true", False), ("evet", False),
+                            ([True], False), ({"a": 1}, False), (0, False)):
+            with self.subTest(v=v):
+                self.assertIs(self.oku([{"anahtar": "z1", "yedek": v}])[0]["yedek"], beklenen)
+        self.assertIs(self.oku([{"anahtar": "z1"}])[0]["yedek"], False)
+
+    def test_yer_dogrulamasi(self):
+        for v in ("vitrin", "platform"):
+            with self.subTest(v=v):
+                self.assertEqual(self.oku([{"anahtar": "z1", "yer": v}])[0]["yer"], v)
+        for v in ("Vitrin", "raf", "", " vitrin", "vitrin\n", None, 5, ["vitrin"], {"a": 1}, True):
+            with self.subTest(v=v):
+                self.assertIsNone(self.oku([{"anahtar": "z1", "yer": v}])[0]["yer"])
+        self.assertIsNone(self.oku([{"anahtar": "z1"}])[0]["yer"])
+
+    def test_yer_sahibi_olsa_da_korunur(self):
+        # giyilen yedeğin vitrini sırası kaymadan boş kalsın diye yer korunur (QC 2026-10-15)
+        for v in ("vitrin", "platform"):
+            with self.subTest(v=v):
+                self.assertEqual(self.oku([{"anahtar": "z1", "sahip": "elektronik", "yer": v}])[0]["yer"], v)
+
+    def test_yer_sahipsiz_sayilan_zirhta_korunur(self):
+        # geçersiz sahip -> sahipsiz sayılır, geçerli yer korunur
+        self.assertEqual(self.oku([{"anahtar": "z1", "sahip": "../x", "yer": "vitrin"}])[0]["yer"], "vitrin")
+        # aynı sahibe ikinci zırh verilmez -> sahipsiz kalır, yeri korunur
+        s = self.oku([{"anahtar": "z1", "sahip": "ab"}, {"anahtar": "z2", "sahip": "ab", "yer": "platform"}])
+        self.assertEqual([(z["sahip"], z["yer"]) for z in s], [("ab", None), (None, "platform")])
+
+    def test_yedek_ve_yer_birlikte_sirayi_korur(self):
+        s = self.oku([{"anahtar": "zz", "yedek": True, "yer": "platform"}, {"anahtar": "aa"},
+                      {"anahtar": "mm", "yedek": True, "yer": "vitrin"}])
+        self.assertEqual([(z["anahtar"], z["yedek"], z["yer"]) for z in s],
+                         [("zz", True, "platform"), ("aa", False, None), ("mm", True, "vitrin")])
 
     def test_sira_korunur(self):
         self.assertEqual([z["anahtar"] for z in self.oku([{"anahtar": k} for k in ("zz", "aa", "mm")])], ["zz", "aa", "mm"])
@@ -993,8 +1028,8 @@ class ZirhKopruTest(yardimci.GeciciVeriTest):
         yol.write_text("x", encoding="utf-8")
 
     def galeri_kur(self, zirhlar=None, **ek):
-        zirhlar = zirhlar if zirhlar is not None else [{"anahtar": "mark1", "ad": "Mark I", "sahip": None},
-                                                       {"anahtar": "mark2", "ad": "Mark II", "sahip": None}]
+        zirhlar = zirhlar if zirhlar is not None else [{"anahtar": "mark1", "ad": "Mark I", "sahip": None, "yedek": True},
+                                                       {"anahtar": "mark2", "ad": "Mark II", "sahip": None, "yedek": True}]
         return galeri_yaz(self.galeri, zirhlar, **ek)
 
     def disk(self):
@@ -1069,15 +1104,15 @@ class ZirhKopruTest(yardimci.GeciciVeriTest):
     def test_ata_tanim_icerigi_okunmaz(self):
         self.galeri_kur()
         with mock.patch.object(Path, "read_text", side_effect=lambda *a, **k: self.fail("içerik okundu")) as _, \
-                mock.patch.object(ofis, "galeri_oku", return_value=[{"anahtar": "z", "ad": "z", "sahip": None}]), \
+                mock.patch.object(ofis, "galeri_oku", return_value=[{"anahtar": "z", "ad": "z", "sahip": None, "yedek": True, "yer": None}]), \
                 mock.patch.object(ofis, "_json_oku", return_value={}), mock.patch.object(ofis, "_json_yaz"), \
                 mock.patch.object(ofis, "olay_yaz"):
             self.assertTrue(self.kopru.zirh_ata("elektronik")["yeni"])
 
     def test_ata_ilk_bos_zirh_atanir_ve_yazilir(self):
         self.galeri_kur([{"anahtar": "mark1", "ad": "Mark I", "sahip": "proje-izci"},
-                         {"anahtar": "mark2", "ad": "Mark II", "sahip": None},
-                         {"anahtar": "mark3", "ad": "Mark III", "sahip": None}])
+                         {"anahtar": "mark2", "ad": "Mark II", "sahip": None, "yedek": True},
+                         {"anahtar": "mark3", "ad": "Mark III", "sahip": None, "yedek": True}])
         self.assertEqual(self.kopru.zirh_ata("elektronik"), {"zirh": "mark2", "ad": "Mark II", "yeni": True})
         z = self.disk()["zirhlar"]
         self.assertEqual([x["sahip"] for x in z], ["proje-izci", "elektronik", None])
@@ -1090,13 +1125,14 @@ class ZirhKopruTest(yardimci.GeciciVeriTest):
         self.assertEqual((d["surum"], d["aciklama"]), (3, "not"))
 
     def test_ata_dosyadaki_gecersiz_oge_yazimda_temizlenir(self):
-        self.galeri_kur(["ham", {"anahtar": "../x"}, {"anahtar": "mark1", "ad": "M\u200b1"}])
+        self.galeri_kur(["ham", {"anahtar": "../x"}, {"anahtar": "mark1", "ad": "M\u200b1", "yedek": True}])
         self.kopru.zirh_ata("elektronik")
-        self.assertEqual(self.disk()["zirhlar"], [{"anahtar": "mark1", "ad": "M 1", "sahip": "elektronik"}])
+        self.assertEqual(self.disk()["zirhlar"], [{"anahtar": "mark1", "ad": "M 1", "sahip": "elektronik",
+                                                    "yedek": True, "yer": None}])
 
     def test_ata_zaten_zirhli_yeni_false_ve_yazmaz(self):
         self.galeri_kur([{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik"},
-                         {"anahtar": "mark2", "ad": "Mark II", "sahip": None}])
+                         {"anahtar": "mark2", "ad": "Mark II", "sahip": None, "yedek": True}])
         once = self.galeri.read_bytes()
         for _ in range(2):
             self.assertEqual(self.kopru.zirh_ata("elektronik"), {"zirh": "mark1", "ad": "Mark I", "yeni": False})
@@ -1138,6 +1174,49 @@ class ZirhKopruTest(yardimci.GeciciVeriTest):
         self.assertEqual(self.kopru.zirh_ata("mekanik-donanim"), {"hata": "Galeride boş zırh kalmadı.", "bos_yok": True})
         self.assertEqual(self.galeri.read_bytes(), once)
         self.assertEqual(len(self.olaylar()), 2)
+
+    def test_ata_dekor_yedek_olmayan_zirh_verilmez(self):
+        self.galeri_kur([{"anahtar": "dekor1", "ad": "Dekor", "sahip": None},
+                         {"anahtar": "dekor2", "ad": "Dekor 2", "sahip": None, "yedek": False, "yer": "vitrin"}])
+        once = self.galeri.read_bytes()
+        self.assertEqual(self.kopru.zirh_ata("elektronik"), {"hata": "Galeride boş zırh kalmadı.", "bos_yok": True})
+        self.assertEqual(self.galeri.read_bytes(), once)
+        self.assertEqual(self.olaylar(), [])
+
+    def test_ata_yedek_yalniz_tam_true_dekor_sayilir(self):
+        # "true", 1, "evet" yedek değildir
+        self.galeri_kur([{"anahtar": "z1", "yedek": v} for v in ("true", 1, "evet", [True], None)])
+        self.assertTrue(self.kopru.zirh_ata("elektronik").get("bos_yok"))
+
+    def test_ata_dekor_atlanir_ilk_yedek_verilir(self):
+        self.galeri_kur([{"anahtar": "dekor1", "ad": "D1", "sahip": None},
+                         {"anahtar": "yedek1", "ad": "Y1", "sahip": None, "yedek": True},
+                         {"anahtar": "yedek2", "ad": "Y2", "sahip": None, "yedek": True}])
+        self.assertEqual(self.kopru.zirh_ata("elektronik"), {"zirh": "yedek1", "ad": "Y1", "yeni": True})
+        self.assertEqual([x["sahip"] for x in self.disk()["zirhlar"]], [None, "elektronik", None])
+        self.assertEqual(self.olaylar()[0]["ayrinti"], "yedek1")
+
+    def test_ata_yedek_sirasi_korunur(self):
+        self.galeri_kur([{"anahtar": k, "ad": k, "sahip": None, "yedek": True} for k in ("zz", "aa", "mm")])
+        sonuc = [self.kopru.zirh_ata(a)["zirh"] for a in ("elektronik", "proje-izci", "mekanik-donanim")]
+        self.assertEqual(sonuc, ["zz", "aa", "mm"])
+        self.assertFalse(self.kopru.zirh_ata("elektronik")["yeni"])
+
+    def test_ata_sahipli_yedek_zirh_verilmez(self):
+        self.galeri_kur([{"anahtar": "mark1", "ad": "M1", "sahip": "proje-izci", "yedek": True},
+                         {"anahtar": "mark2", "ad": "M2", "sahip": None, "yedek": True}])
+        self.assertEqual(self.kopru.zirh_ata("elektronik")["zirh"], "mark2")
+
+    def test_ata_yer_alani_dosyada_korunur(self):
+        self.galeri_kur([{"anahtar": "dekor1", "ad": "D", "sahip": None, "yer": "vitrin"},
+                         {"anahtar": "mark1", "ad": "M1", "sahip": None, "yedek": True, "yer": "platform"},
+                         {"anahtar": "mark2", "ad": "M2", "sahip": None, "yedek": True, "yer": "vitrin"}])
+        self.assertEqual(self.kopru.zirh_ata("elektronik")["zirh"], "mark1")
+        yer = {z["anahtar"]: z["yer"] for z in self.disk()["zirhlar"]}
+        self.assertEqual(yer, {"dekor1": "vitrin", "mark1": "platform", "mark2": "vitrin"})
+        # zirhlar() yeri giyildikten sonra da gösterir (vitrin sırası kaymaz)
+        g = {z["anahtar"]: (z["sahip"], z["yer"]) for z in self.kopru.zirhlar()["zirhlar"]}
+        self.assertEqual(g, {"dekor1": (None, "vitrin"), "mark1": ("elektronik", "platform"), "mark2": (None, "vitrin")})
 
     def test_ata_galeri_yoksa_veya_bossa_bos_yok(self):
         self.assertTrue(self.kopru.zirh_ata("elektronik").get("bos_yok"))   # dosya yok

@@ -73,7 +73,10 @@ def galeri_oku(yol: Path) -> list[dict]:
         anahtarlar.add(z["anahtar"])
         if sahip:
             sahipler.add(sahip)
-        sonuc.append({"anahtar": z["anahtar"], "ad": _tek_satir(z.get("ad"), 30) or z["anahtar"], "sahip": sahip})
+        sonuc.append({"anahtar": z["anahtar"], "ad": _tek_satir(z.get("ad"), 30) or z["anahtar"], "sahip": sahip,
+                      "yedek": z.get("yedek") is True,
+                      # yer giyildikten sonra da korunur: boşalan vitrin sırası kaymaz, plakası yanar
+                      "yer": z.get("yer") if z.get("yer") in ("vitrin", "platform") else None})
     return sonuc
 
 
@@ -140,7 +143,7 @@ class Kopru:
         return {"atolye": self._aktif, "zirhlar": galeri_oku(yol)}
 
     def zirh_ata(self, ajan: str) -> dict:
-        """Tanımı olan ama zırhı olmayan ajana vitrindeki ilk boş zırhı verir; giyme sahnesi 'zirh_giydi' olayıyla
+        """Tanımı olan ama zırhı olmayan ajana ilk boş 'yedek' zırhı verir; giyme sahnesi 'zirh_giydi' olayıyla
         oynar. Ajan adı yalnız desenle ve tanım dosyasının VARLIĞIyla doğrulanır (içerik okunmaz)."""
         yol, a = GALERILER.get(self._aktif), self._atolye
         if not yol:
@@ -152,7 +155,8 @@ class Kopru:
             var = next((z for z in zirhlar if z["sahip"] == ajan), None)
             if var:
                 return {"zirh": var["anahtar"], "ad": var["ad"], "yeni": False}
-            bos = next((z for z in zirhlar if not z["sahip"]), None)
+            # yalnız 'yedek' işaretli zırh giyilir; diğerleri vitrinde dekor (Görkem 2026-10-15)
+            bos = next((z for z in zirhlar if not z["sahip"] and z["yedek"]), None)
             if not bos:
                 return {"hata": "Galeride boş zırh kalmadı.", "bos_yok": True}
             bos["sahip"] = ajan

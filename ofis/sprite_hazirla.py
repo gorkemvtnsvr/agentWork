@@ -28,8 +28,9 @@ KOYU = 70              # dış çizgi parlaklık eşiği
 # temizlikci: 3. kare kırmızı şapkalı (diğerleri sarı)
 DISLA = {"arastirma-izci": (2,), "tasarruf-denetcisi": (2,), "ogretmen": (0, 1, 5), "caylak": (3, 7),
          "temizlikci": (3,),
-         # Demir zırhları (anahtar zırh adı): rescue 6-8. kareler küçük/çömelmiş
-         "rescue": (5, 6, 7)}
+         # Demir zırhları (anahtar zırh adı): rescue 6-8. kareler küçük/çömelmiş; mark40 3. kare kafasız;
+         # silver-centurion 2/5/8. kareler kırmızı-altın; mark38 yalnız ilk 3 karede baret var
+         "rescue": (5, 6, 7), "mark40": (2,), "silver-centurion": (1, 4, 7), "mark38": (3, 4, 5, 6, 7)}
 
 
 def karakter_maskesi(g: Image.Image) -> list[list[bool]]:

@@ -211,3 +211,14 @@ Görsel gelince konumlar ve tahta dikdörtgeni gerekirse `SAHNELER.demir`'de inc
   henüz eski atölyede; durağan dosya no-store ile okunuyor).
 - Açık: giyinme sahnesinin ortası (parça parça takma) ve yeni silüet konturu başsız Edge'de görüntülenemedi (yerel sunucu
   bellek baskısıyla kapandı); gerçek uygulamada gözle doğrulanmalı. Tahta küçük (241 px): maddeler kısalıyor.
+
+2026-10-15 | Galeri kuralları değişti (Görkem): yeni şema sahip/yedek/yer | Vitrin yeri artık dizi sırasından değil
+  `yer:"vitrin"` sırasından (z.sira) gelir; 11 vitrin hep dolu (dekor + yedek), platform zırhı (Mark 40) platformda bekler.
+  Köprü atamada `yer`i dosyada koruduğu için giyilen yedeğin vitrin sırası kaymaz, cam boş kalır (altın plaka).
+  Boş yedek plakası camgöbeği ve hızlı nabız + "Yedek · yeni ajan giyebilir"; dekor plakası sönük, ipucu "Koleksiyon zırhı".
+  Platform zırhı sırası gelince havada süzülür; sahne vitrinden uçmadan platformdan başlar. gelmedi/bos_yok/demo artık
+  yalnız `yedek` zırhları sayar.
+- Doğrulandı (başsız Edge, demo): 11 vitrin dolu, 2 yedek plakası camgöbeği; &giyinme=1 ile Elektronik platformda, zırh
+  alttan yarıya açılmış, robot kol ışını ve silüet konturu görünür. Yerel sunucu yalnız çekim süresince açık tutuldu
+  (önceki sefer bellek baskısıyla kapanmıştı).
+- Ders: dosya şeması değişince konumu dizi sırasına bağlamak kırılgan; konumu veri alanına (yer) bağla.

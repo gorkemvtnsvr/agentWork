@@ -200,8 +200,10 @@ async function atolyeYukle(anahtar) {
 
 // ---------------------------------------------------------------- zırh galerisi (Demir Atölye)
 // Görkem 2026-10-15: "Tony Stark'ın atölyesi gibi arkada Iron Man zırhları olsun, yeni gelen ajanlar o kostümleri giysin."
-// zirhlar.json sırası vitrin sırasıdır (soldan sağa 11 vitrin, 12. zırh giyinme platformunda bekler). Sahibi olan
-// zırhın vitrini boştur, plakası yanar. Mantıksal sahiplik olay gelir gelmez değişir; `gorunum` yalnız sahnedir:
+// Görkem 2026-10-15 (2): ekip zırhları yalnız ajanların üstünde; `yer:"vitrin"` olan 11 zırh sırayla 11 vitrini doldurur
+// (dekor + `yedek`), `yer:"platform"` olan giyinme platformunda bekler. Yeni ajan ilk boş yedeği alır (köprü zirh_ata):
+// platformdaki önce, sonra vitrin yedekleri (o vitrin boşalır, plakası yanar). Mantıksal sahiplik olay gelir gelmez
+// değişir; `gorunum` yalnız sahnedir:
 // "vitrin" (camda/platformda duruyor), "ucuyor" (vitrinden platforma), "bos" (giyildi).
 const zirhKareleri = {};   // zırh anahtarı → kareler
 const galeri = { zirhlar: [], aktif: null, kuyruk: [], hud: null, istendi: new Set(), bosYok: [] };
@@ -219,11 +221,16 @@ async function galeriOku(p) {
   if (!liste) return;
   if (DEMO) liste = liste.map(z => (z && demoZirh.atanan[z.anahtar] ? { ...z, sahip: demoZirh.atanan[z.anahtar] } : z));
   const eski = new Map(galeri.zirhlar.map(z => [z.anahtar, z]));
+  let sira = 0;
   galeri.zirhlar = liste.filter(z => z && typeof z.anahtar === "string" && /^[a-z0-9][a-z0-9-]{1,29}$/.test(z.anahtar))
     .map(z => {
       const sahip = typeof z.sahip === "string" && z.sahip ? z.sahip : null, o = eski.get(z.anahtar);
-      // sahne ortasındaki zırh (giyiliyor) görünümünü korur
-      return { anahtar: z.anahtar, ad: String(z.ad || z.anahtar).slice(0, 30), sahip,
+      // yer: "vitrin" (sırayla 11 vitrin) | "platform" | yok (ekip zırhı, yalnız ajanın üstünde). Köprü atamada `yer`i
+      // dosyada korur: giyilen yedeğin vitrin sırası kaymaz, vitrini boş kalır.
+      const yer = z.yer === "vitrin" || z.yer === "platform" ? z.yer : null;
+      return { anahtar: z.anahtar, ad: String(z.ad || z.anahtar).slice(0, 30), sahip, yedek: z.yedek === true, yer,
+        sira: yer === "vitrin" ? sira++ : -1,
+        // sahne ortasındaki zırh (giyiliyor) görünümünü korur
         gorunum: o && galeri.aktif && galeri.aktif.zirh === o ? o.gorunum : sahip ? "bos" : "vitrin" };
     });
   if (galeri.aktif) galeri.aktif.zirh = galeri.zirhlar.find(z => z.anahtar === galeri.aktif.zirh.anahtar) || galeri.aktif.zirh;
@@ -304,7 +311,7 @@ function atolyeKur(anahtar) {
       yol: [], yolSonu: null, ayna: false, balon: null, ikon: null, tasinan: null,
       ip: 0, faz: Math.random() * 6, sonrakiHal: zaman() + rastgele(4, 10), izSayac: 0,
       // galeri atölyesinde zırhsız ajan henüz gelmedi: giyinme sahnesiyle kapıdan girer (galerede boş zırh yoksa rozetle durur)
-      zirh: z ? z.ad : "", gelmedi: !!profil.galeri && !z && galeri.zirhlar.some(x => !x.sahip),
+      zirh: z ? z.ad : "", gelmedi: !!profil.galeri && !z && galeri.zirhlar.some(x => !x.sahip && x.yedek),
     };
   }
   sahneSec(profil.sahne);
@@ -933,7 +940,7 @@ function galeriSifirla() {
   galeri.aktif = null; galeri.kuyruk = []; galeri.hud = null;
   for (const z of galeri.zirhlar) z.gorunum = z.sahip ? "bos" : "vitrin";
   if (!profil.galeri) return;
-  const bosVar = galeri.zirhlar.some(x => !x.sahip), kareler = kareOnbellek[aktifAtolye] || {};
+  const bosVar = galeri.zirhlar.some(x => !x.sahip && x.yedek), kareler = kareOnbellek[aktifAtolye] || {};
   for (const a of Object.values(ajanlar)) {
     a.giyiniyor = false; a.siluet = false; a.giyimT0 = 0; a.hiz = null;
     a.gelmedi = !zirhOf(a.anahtar) && bosVar;
@@ -941,12 +948,13 @@ function galeriSifirla() {
   }
 }
 
-// i. zırhın sahnedeki yeri: ilk 11'i vitrinde, 12.si giyinme platformunda bekler
-function zirhYeri(i) {
+// zırhın sahnedeki yeri: yer "vitrin" olanlar sırayla 11 vitrinde, "platform" olan giyinme platformunda; yeri olmayan
+// (ekip zırhı) yalnız ajanın üstünde görünür
+function zirhYeri(z) {
   const v = sahne.vitrinler, p = sahne.platform;
-  if (!v || i < 0) return null;
-  if (i < v.length) return { ...v[i], vitrin: true };
-  return i === v.length && p ? { x: p.x, y: p.y, ust: p.y - 140, vitrin: false } : null;
+  if (!v || !z) return null;
+  if (z.yer === "vitrin") return z.sira >= 0 && z.sira < v.length ? { ...v[z.sira], vitrin: true } : null;
+  return z.yer === "platform" && p ? { x: p.x, y: p.y, ust: p.y - 140, vitrin: false } : null;
 }
 
 // Olay: sahiplik hemen değişir (kart, panel avatarı); sahne kuyruğa girer. Açılıştaki geçmiş olaylar sahnesiz işlenir.
@@ -975,7 +983,7 @@ function giyinmeSiradaki() {
   const is = galeri.kuyruk.shift(); if (!is) return;
   const { ajan: a, zirh: z } = is;
   if (ajanlar[a.anahtar] !== a) { giyinmeSiradaki(); return; }   // atölye değişti: eski nesne
-  const i = galeri.zirhlar.indexOf(z), yer = zirhYeri(i), p = sahne.platform, sef = ajanlar.sef;
+  const i = galeri.zirhlar.indexOf(z), yer = zirhYeri(z), p = sahne.platform, sef = ajanlar.sef;
   const g = galeri.aktif = { ajan: a, zirh: z, i, faz: "giris", t0: zaman() };
   const surdu = () => galeri.aktif === g;
   const hud = `${kisaZirh(z.ad)} · ${a.ad} · çevrimiçi`.toLocaleUpperCase("tr");
@@ -1603,22 +1611,26 @@ function zirhCiz(z, x, y, s, t, i, cam) {
   c.restore();
 }
 
-// Vitrinler: sahibi olmayan zırh camında durur; sahibi olanın camı boş, plakası yanar. 12. zırh platformda bekler.
+// Vitrinler: 11 vitrin zırhı (dekor + yedek) camında durur; giyilen yedeğin camı boş kalır, plakası altın yanar.
+// Giyilmeyi bekleyen yedeğin plakası camgöbeği nabız atar. Platform zırhı giyinme platformunda bekler.
 function galeriCiz(t) {
   if (!sahne.vitrinler || !profil.galeri) return;
   const g = galeri.aktif;
   galeri.zirhlar.forEach((z, i) => {
-    const yer = zirhYeri(i); if (!yer) return;
-    if (yer.vitrin && z.sahip && z.gorunum === "bos") plakaCiz(yer, t, i);
+    const yer = zirhYeri(z); if (!yer) return;
+    if (yer.vitrin && z.sahip && z.gorunum === "bos") plakaCiz(yer, t, i, "255,212,71", "255,236,160");
+    else if (yer.vitrin && z.yedek && !z.sahip) plakaCiz(yer, t, i, "98,240,255", "200,250,255", true);
     if (z.gorunum !== "vitrin") return;
     if (yer.vitrin) { zirhCiz(z, yer.x, yer.y, vitrinOlcegi(yer.y), t, i, yer); return; }
     // platformda bekleyen: giyinme sürerken kenara çekilir
-    const kenar = g && g.zirh !== z;
-    zirhCiz(z, yer.x + (kenar ? 92 : 0), yer.y - (kenar ? 34 : 0), ajanOlcek(yer.y), t, i, null);
+    // sırası gelen platform zırhı sahibini havada süzülerek bekler
+    const kenar = g && g.zirh !== z, bekliyor = g && g.zirh === z;
+    const suzul = bekliyor ? 16 + (HAREKET_AZ ? 0 : Math.sin(t * 3) * 4) : 0;
+    zirhCiz(z, yer.x + (kenar ? 92 : 0), yer.y - (kenar ? 34 : 0) - suzul, ajanOlcek(yer.y), t, i, null);
   });
   // açılan vitrin: cam boyunca yukarı kayan ışık
   if (g && g.acilis) {
-    const k = (zaman() - g.acilis) / 0.7, yer = zirhYeri(g.i);
+    const k = (zaman() - g.acilis) / 0.7, yer = zirhYeri(g.zirh);
     if (k < 1 && yer) {
       c.save(); c.globalCompositeOperation = "lighter";
       c.fillStyle = `rgba(150,250,255,${0.55 * (1 - k)})`; c.fillRect(yer.x - 31, yer.ust, 62, yer.y - yer.ust);
@@ -1629,14 +1641,14 @@ function galeriCiz(t) {
   }
 }
 
-// Yanan plaka: altın ışık (renk + parlaklık; sahibin adı fareyle görünür)
-function plakaCiz(yer, t, i) {
-  const x = yer.x, y = yer.y + 66, nabiz = HAREKET_AZ ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.3 + i);
+// Yanan plaka: altın = giyildi (sahibin adı fareyle), camgöbeği = yedek, yeni ajan giyebilir (renk + nabız hızı + ipucu)
+function plakaCiz(yer, t, i, isik, yuz, hizli = false) {
+  const x = yer.x, y = yer.y + 66, nabiz = HAREKET_AZ ? 0.5 : 0.5 + 0.5 * Math.sin(t * (hizli ? 3.2 : 1.3) + i);
   c.save(); c.globalCompositeOperation = "lighter";
   const gr = c.createRadialGradient(x, y, 2, x, y, 34);
-  gr.addColorStop(0, `rgba(255,212,71,${0.42 + 0.12 * nabiz})`); gr.addColorStop(1, "rgba(255,212,71,0)");
+  gr.addColorStop(0, `rgba(${isik},${0.42 + 0.12 * nabiz})`); gr.addColorStop(1, `rgba(${isik},0)`);
   c.fillStyle = gr; c.fillRect(x - 34, y - 34, 68, 68);
-  c.fillStyle = `rgba(255,236,160,${0.5 + 0.15 * nabiz})`; c.fillRect(x - 13, y - 6, 26, 12);
+  c.fillStyle = `rgba(${yuz},${0.5 + 0.15 * nabiz})`; c.fillRect(x - 13, y - 6, 26, 12);
   c.restore();
 }
 
@@ -1697,7 +1709,7 @@ function galeriUstCiz(t) {
 function vitrinBul(p) {
   if (!sahne.vitrinler || !profil.galeri) return null;
   for (let i = 0; i < galeri.zirhlar.length; i++) {
-    const yer = zirhYeri(i);
+    const yer = zirhYeri(galeri.zirhlar[i]);
     if (yer && yer.vitrin && Math.abs(p.x - yer.x) < 36 && p.y > yer.ust - 30 && p.y < yer.y + 82) return galeri.zirhlar[i];
   }
   return null;
@@ -1870,10 +1882,11 @@ tuval.addEventListener("mousemove", e => {
   tuval.classList.toggle("uzerinde", !!a || tahta.uzerinde || !!(z && z.sahip));
   fareUstunde = a;
   if (z) {   // vitrin: "Mark 39 · Araştırmacı" ya da bekleyen zırh
-    const yer = zirhYeri(galeri.zirhlar.indexOf(z));
+    const yer = zirhYeri(z);
     const b = document.createElement("b"); b.textContent = z.sahip ? `${kisaZirh(z.ad)} · ${guzelAd(z.sahip)}` : z.ad;
     const is = document.createElement("div");
-    is.textContent = z.sahip ? `${z.ad}: ${guzelAd(z.sahip)} giydi, vitrin boş` : "Vitrinde bekliyor: yeni gelen ajan giyer";
+    is.textContent = z.sahip ? `${z.ad}: ${guzelAd(z.sahip)} giydi, vitrin boş`
+      : z.yedek ? "Yedek · yeni ajan giyebilir" : "Koleksiyon zırhı (dekor)";
     ip.replaceChildren(b, is);
     ip.style.left = `${yer.x / GEN * p.r.width}px`; ip.style.top = `${(yer.ust - 6) / YUK * p.r.height}px`;
     ip.hidden = false; return;
@@ -3555,7 +3568,7 @@ const DEMO_ATOLYE = {
     if (this.aktif !== "demir") return { hata: "Bu atölyede zırh galerisi yok." };
     if (!Object.hasOwn(DEMIR_AJANLAR, ajan)) return { hata: "Ajan bulunamadı." };
     const var_ = zirhOf(ajan); if (var_) return { zirh: var_.anahtar, ad: var_.ad, yeni: false };
-    const bos = galeri.zirhlar.find(z => !z.sahip && !demoZirh.atanan[z.anahtar]);
+    const bos = galeri.zirhlar.find(z => !z.sahip && z.yedek && !demoZirh.atanan[z.anahtar]);
     if (!bos) return { hata: "Galeride boş zırh kalmadı.", bos_yok: true };
     demoZirh.atanan[bos.anahtar] = ajan;
     setTimeout(() => demoOlay(ajan, "zirh_giydi", bos.anahtar), 400);   // gerçek köprüde olay yoklamayla gelir
