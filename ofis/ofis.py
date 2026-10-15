@@ -15,6 +15,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
 from datetime import date, datetime
 from pathlib import Path
@@ -52,6 +53,30 @@ def _tek_satir(metin, sinir: int) -> str:
     return re.sub(r"\s+", " ", GORUNMEZ.sub(" ", str(metin or ""))).strip()[:sinir]
 
 
+GALERILER = {"demir": KOK / "arayuz" / "sprite" / "demir" / "zirhlar.json"}   # atölye → zırh galerisi
+AJAN_DESENI = re.compile(r"[a-z0-9][a-z0-9\-]{1,39}")
+ZIRH_DESENI = re.compile(r"[a-z0-9][a-z0-9\-]{1,29}")
+
+
+def galeri_oku(yol: Path) -> list[dict]:
+    """zirhlar.json'u biçime zorlar: geçersiz anahtar atılır, aynı ajana ikinci zırh verilmez."""
+    ham = _json_oku(yol, {})
+    liste = ham.get("zirhlar") if isinstance(ham, dict) and isinstance(ham.get("zirhlar"), list) else []
+    sonuc, sahipler, anahtarlar = [], set(), set()
+    for z in liste:
+        if not isinstance(z, dict) or not isinstance(z.get("anahtar"), str) or not ZIRH_DESENI.fullmatch(z["anahtar"]):
+            continue
+        if z["anahtar"] in anahtarlar:
+            continue
+        sahip = z.get("sahip")
+        sahip = sahip if isinstance(sahip, str) and AJAN_DESENI.fullmatch(sahip) and sahip not in sahipler else None
+        anahtarlar.add(z["anahtar"])
+        if sahip:
+            sahipler.add(sahip)
+        sonuc.append({"anahtar": z["anahtar"], "ad": _tek_satir(z.get("ad"), 30) or z["anahtar"], "sahip": sahip})
+    return sonuc
+
+
 def tahta_oku(yol: Path) -> dict:
     """tahta.json'u biçime zorlar: bozuk alan atılır, en fazla 8 madde, yazan yalnız sef/gorkem."""
     ham = _json_oku(yol, {})
@@ -82,6 +107,7 @@ class Kopru:
         self._atolyeler = atolyeleri_yukle()
         self._aktif = ANA
         self._sohbetler = {ANA: Sohbet()}   # her atölyenin kendi Şef'i ve sohbet geçmişi; kapı ortak
+        self._galeri_kilit = threading.Lock()   # iki eşzamanlı zirh_ata aynı zırhı almasın
 
     # --- atölyeler (ayarlar/atolyeler.json; Görkem 2026-10-15) -------------------------------------
     @property
@@ -105,6 +131,38 @@ class Kopru:
         a = self._atolye
         self._ses.olay = olay_yaz if a.ana else functools.partial(olay_yaz, klasor=a.olaylar)
         return {"aktif": anahtar}
+
+    # --- zırh galerisi (Demir Atölye; Görkem 2026-10-15: "yeni gelen ajanlar o kostümleri giyer") --------
+    def zirhlar(self) -> dict:
+        yol = GALERILER.get(self._aktif)
+        if not yol:
+            return {"hata": "Bu atölyede zırh galerisi yok."}
+        return {"atolye": self._aktif, "zirhlar": galeri_oku(yol)}
+
+    def zirh_ata(self, ajan: str) -> dict:
+        """Tanımı olan ama zırhı olmayan ajana vitrindeki ilk boş zırhı verir; giyme sahnesi 'zirh_giydi' olayıyla
+        oynar. Ajan adı yalnız desenle ve tanım dosyasının VARLIĞIyla doğrulanır (içerik okunmaz)."""
+        yol, a = GALERILER.get(self._aktif), self._atolye
+        if not yol:
+            return {"hata": "Bu atölyede zırh galerisi yok."}
+        if not isinstance(ajan, str) or not AJAN_DESENI.fullmatch(ajan) or not (a.tanimlar / f"{ajan}.md").is_file():
+            return {"hata": "Ajan bulunamadı."}
+        with self._galeri_kilit:   # oku-seç-yaz tek adım
+            zirhlar = galeri_oku(yol)
+            var = next((z for z in zirhlar if z["sahip"] == ajan), None)
+            if var:
+                return {"zirh": var["anahtar"], "ad": var["ad"], "yeni": False}
+            bos = next((z for z in zirhlar if not z["sahip"]), None)
+            if not bos:
+                return {"hata": "Galeride boş zırh kalmadı.", "bos_yok": True}
+            bos["sahip"] = ajan
+            ham = _json_oku(yol, {})
+            try:
+                _json_yaz(yol, {**(ham if isinstance(ham, dict) else {}), "zirhlar": zirhlar})
+            except OSError:
+                return {"hata": "Galeri yazılamadı."}
+        olay_yaz(ajan, "zirh_giydi", bos["anahtar"], klasor=a.olaylar)
+        return {"zirh": bos["anahtar"], "ad": bos["ad"], "yeni": True}
 
     def karar_tahtasi(self) -> dict:
         a = self._atolye

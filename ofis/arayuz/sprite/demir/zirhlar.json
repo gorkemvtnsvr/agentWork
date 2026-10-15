@@ -1,0 +1,65 @@
+{
+ "_aciklama": "Demir Atölye zırh galerisi (11 vitrin + giyinme platformu). sahip: zırhı giyen ajan; null = bekleyen yedek. Görsel: sprite/demir/<anahtar>/<n>.png. Yeni ajan gelince köprü (zirh_ata) listedeki ilk boş zırhı verir; elektronik ilk açılışta Mark 40'ı giyer.",
+ "zirhlar": [
+  {
+   "anahtar": "mark85",
+   "ad": "Mark 85",
+   "sahip": "sef"
+  },
+  {
+   "anahtar": "mark16",
+   "ad": "Mark 16 Gizli",
+   "sahip": "proje-izci"
+  },
+  {
+   "anahtar": "mark39",
+   "ad": "Mark 39 Gemini",
+   "sahip": "arastirmaci"
+  },
+  {
+   "anahtar": "hulkbuster",
+   "ad": "Hulkbuster",
+   "sahip": "mekanik-donanim"
+  },
+  {
+   "anahtar": "silver-centurion",
+   "ad": "Silver Centurion",
+   "sahip": "yazilim-yz"
+  },
+  {
+   "anahtar": "mark1",
+   "ad": "Mark 1",
+   "sahip": "seytanin-avukati"
+  },
+  {
+   "anahtar": "mark38",
+   "ad": "Mark 38 Igor",
+   "sahip": "proje-mimari"
+  },
+  {
+   "anahtar": "mark40",
+   "ad": "Mark 40 Shotgun",
+   "sahip": null
+  },
+  {
+   "anahtar": "iron-patriot",
+   "ad": "Iron Patriot",
+   "sahip": null
+  },
+  {
+   "anahtar": "rescue",
+   "ad": "Rescue",
+   "sahip": null
+  },
+  {
+   "anahtar": "war-machine",
+   "ad": "War Machine",
+   "sahip": null
+  },
+  {
+   "anahtar": "mark37",
+   "ad": "Mark 37 Hammerhead",
+   "sahip": null
+  }
+ ]
+}

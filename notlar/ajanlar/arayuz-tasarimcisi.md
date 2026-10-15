@@ -190,3 +190,24 @@ Atölye arka planı (`ofis/varliklar/demir/genis.png` → `arka_plan_demir.png`,
 Masa konumları (1600×900, ayak noktası): Şef 860,492 · izci 300,524 · araştırmacı 440,648 · avukat 282,780 ·
 mekanik 1330,524 · yazılım 1196,648 · mimar 1352,780 · tahta x590 y86 w540 h292 · tartışma masası merkez 860,700.
 Görsel gelince konumlar ve tahta dikdörtgeni gerekirse `SAHNELER.demir`'de ince ayarlanır.
+
+2026-10-15 | Demir Atölye: Higgsfield arka planı + 12 zırh yerleşti; zırh galerisi ve giyinme sahnesi | Konumlar görselden ölçüldü
+  (ızgaralı kırpma, 2-3x yakınlaştırma): 11 vitrin (x, halka y, cam üstü), plaka = halka+66, platform 990,800, robot kol
+  uçları 948,724 / 1084,648, kapı ön duvarda 292,846, tahta camı eğik (egim 0.078; yazı tek dönüşümle: translate+transform+scale).
+- Mimari: zırh ajan tablosunda değil galeride (zirhlar.json); kareler zırh adıyla yüklenir, galeriEsle sahipliği karelere,
+  panel avatarına ve karta bağlar. Mantıksal sahiplik zirh_giydi olayıyla hemen değişir; `gorunum` (vitrin/ucuyor/bos) yalnız sahne.
+  Zırhsız ajan `gelmedi` (sahnede yok, kapıdan girecek); boş zırh yoksa ya da zirh_ata hata verirse rozetle masasında durur.
+- Giyinme: kapı → vitrin önü (430 px/sn) → vitrin ışığı → zırh yay çizip platforma → ajan platforma → 5 parça (bot→kask), kol
+  ışınları + kıvılcım → KLANK! + HUD "MARK 40 · ELEKTRONİK · ÇEVRİMİÇİ" → masaya. Kuyruk: birden çok yeni ajan sırayla.
+  "Baştan oynat" bugünkü zirh_giydi'leri vitrine geri koyup yeniden oynatır. Azaltılmış harekette masasında belirir + HUD.
+- Ders: başsız Edge'de --virtual-time-budget ile rAF seyrek çalışıyor; yürüyüşü bekçi (setInterval) tamamlıyor. Ara anı
+  yakalamak için süre tahmini yetmiyor; sahne aşamalarını (vitrin önü, platformdaki zırh) ayrı ayrı doğruladım.
+- Ders: canvas `filter: brightness(0) drop-shadow(...)` konturu küçültülmüş görüntüde görünmedi → resim başına önbellekli
+  tek renkli silüet (source-in) + 4 yönlü 2 px kayık kontur. Piksel sanatta filtre yerine bu yol daha net.
+- Ders: Demir'in masaları sık; ajan ölçeği sahneye bağlandı (sahne.boy: Demir 0.98, varsayılan 1.15).
+- Ders: gerçek uygulama ilk Demir açılışında zirh_ata ile zirhlar.json'u ve olay günlüğünü gerçekten yazar (tasarım gereği);
+  deneme yalnız demo modunda yapılmalı (demoZirh bellek içi, dosyaya yazmaz).
+- Vazgeçilen: zırhsız ajanı masada silüetle beklet (spec "kapıdan girer" diyor) · zirhlar() köprüsünü geçişte okumak (köprü
+  henüz eski atölyede; durağan dosya no-store ile okunuyor).
+- Açık: giyinme sahnesinin ortası (parça parça takma) ve yeni silüet konturu başsız Edge'de görüntülenemedi (yerel sunucu
+  bellek baskısıyla kapandı); gerçek uygulamada gözle doğrulanmalı. Tahta küçük (241 px): maddeler kısalıyor.

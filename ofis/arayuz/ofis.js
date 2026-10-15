@@ -20,22 +20,29 @@ const SAHNELER = {
     // ders sırasında tahta parlar; öğrenci öğretmen masasının önünde, öğretmene dönük
     egitim: { parlama: { x: 1088, y: 432 }, ogrenci: [1010, 660] },
   },
-  // Demir Atölye (Görkem 2026-10-15): Iron Man'in atölyesi. Arka plan Higgsfield'den gelene kadar yer tutucu çizilir;
-  // görsel bu konumlara göre istenir (notlar/ajanlar/arayuz-tasarimcisi.md). Solda araştırma, sağda mühendislik,
-  // ortada arka duvarda karar tahtası, önünde Şef, sahnenin ortasında yuvarlak tartışma masası.
+  // Demir Atölye (Görkem 2026-10-15): Tony Stark'ın atölyesi (Higgsfield arka planı). Konumlar görselden ölçüldü:
+  // solda 3+3 masa (arkada araştırma, önde mühendislik), sağda 2 masa (Şef ve Mimar), arka duvarda 11 cam vitrin
+  // (zırh galerisi), ortada altın çerçeveli karar tahtası, önde yuvarlak holo masa, sağ önde giyinme platformu.
   demir: {
-    ad: "Demir atölye", resim: "arka_plan_demir.png", gece: true,
-    kapi: { x: 118, y: 610 }, lamba: null,
-    konum: {
-      "sef": [860, 492], "proje-izci": [300, 524], "arastirmaci": [440, 648], "seytanin-avukati": [282, 780],
-      "mekanik-donanim": [1330, 524], "yazilim-yz": [1196, 648], "proje-mimari": [1352, 780],
+    ad: "Demir atölye", resim: "arka_plan_demir.png", gece: true, boy: 0.98,
+    kapi: { x: 292, y: 846 }, lamba: null,   // ön duvardaki alçak kapı
+    konum: {   // ayak noktası: masanın sandalyesi
+      "proje-izci": [405, 652], "arastirmaci": [510, 602], "seytanin-avukati": [592, 566],
+      "mekanik-donanim": [318, 780], "elektronik": [392, 814], "yazilim-yz": [466, 852],
+      "sef": [812, 628], "proje-mimari": [890, 655],
     },
-    // karar tahtası arka duvarda (görselde boş bırakılan alan); yazı tuvalde çizilir
-    tahta: { x: 590, y: 86, w: 540, h: 292 },
-    // tartışma masası: Şef baş tarafta (tahtaya sırtı dönük), altı koltuk masanın çevresinde
-    tartisma: { merkez: { x: 860, y: 700 }, rx: 150, ry: 62, sef: { x: 860, y: 612 },
-      yuvalar: [{ x: 680, y: 660 }, { x: 1040, y: 660 }, { x: 630, y: 760 }, { x: 1090, y: 760 },
-        { x: 770, y: 826 }, { x: 950, y: 826 }] },
+    // karar tahtası: altın çerçevenin camı; cam sağa doğru hafif aşağı eğik (egim), yazı da aynı eğimle çizilir
+    tahta: { x: 667, y: 114, w: 241, h: 246, egim: 0.078, onu: { x: 790, y: 476 } },
+    // tartışma masası (holo masa): Şef arka başta, sekiz koltuk masanın çevresinde
+    tartisma: { merkez: { x: 656, y: 668 }, rx: 158, ry: 72, sef: { x: 656, y: 590 },
+      yuvalar: [{ x: 466, y: 640 }, { x: 846, y: 640 }, { x: 466, y: 712 }, { x: 842, y: 706 },
+        { x: 526, y: 762 }, { x: 788, y: 760 }, { x: 604, y: 786 }, { x: 708, y: 786 }] },
+    // zırh galerisi: vitrin camının ortası (x), camgöbeği taban halkası (y) ve camın üst kenarı (ust)
+    vitrinler: [[148, 578, 300], [252, 538, 255], [354, 490, 210], [458, 442, 160], [562, 405, 120],
+      [988, 435, 140], [1086, 480, 180], [1185, 525, 225], [1285, 567, 265], [1383, 608, 305], [1480, 650, 345]]
+      .map(([x, y, ust]) => ({ x, y, ust })),
+    // giyinme platformu: iki sarı robot kolun arası; uc = kolların uç noktaları (kıvılcım buradan çıkar)
+    platform: { x: 990, y: 800, uclar: [{ x: 948, y: 724 }, { x: 1084, y: 648 }] },
   },
 };
 
@@ -57,15 +64,17 @@ const BITIS_SESI = { "test-muhendisi": "YEŞİL!", "kalite-kontrolcu": "ONAY!", 
   "posta-analist": "OKUNDU!", "arastirma-izci": "BULDUM!", "tasarruf-denetcisi": "TASARRUF!", "ogretmen": "MEZUN!",
   "arayuz-tasarimcisi": "PİKSEL PİKSEL!", "temizlikci": "TERTEMİZ!" };
 
-// Demir Atölye kadrosu: herkes Demir Adam, her rol ayrı zırh. `zirh` görsel gelene kadar rozetin yazısıdır.
+// Demir Atölye kadrosu: herkes Demir Adam, her rol ayrı zırh. Zırh ajan tablosunda değil, galeride
+// (sprite/demir/zirhlar.json) tutulur: yeni gelen ajan vitrindeki ilk boş zırhı giyer. `rozet` zırhsız yer tutucunun yazısı.
 const DEMIR_AJANLAR = {
-  "sef":              { ad: "Atölye Şefi",       zirh: "Mark 85", rozet: "M85", is: "Tartışmayı yönetir, kararı kaydeder ve tahtaya yazar" },
-  "proje-izci":       { ad: "Proje İzci",        kisa: "İzci", zirh: "Mark 16 Gizli", rozet: "M16", is: "Aday projeleri ve benzerlerini bulur", iz: ["★", "?", "!"] },
-  "arastirmaci":      { ad: "Araştırmacı",       zirh: "Mark 42", rozet: "M42", is: "Makale, GitHub, veri sayfası: durum tespiti", iz: ["PDF", "{}", "?"] },
-  "mekanik-donanim":  { ad: "Mekanik & Donanım", kisa: "Mekanik", zirh: "Hulkbuster", rozet: "HB", is: "Mekanizma, aktüatör, sensör, güç, BOM", iz: ["Nm", "mm", "kg"] },
-  "yazilim-yz":       { ad: "Yazılım & YZ",      zirh: "Mark 50", rozet: "M50", is: "Gömülü yazılım, kontrol, ROS 2, algılama", iz: ["ROS", "01", "{}"] },
-  "seytanin-avukati": { ad: "Şeytanın Avukatı",  kisa: "Avukat", zirh: "Mark 1", rozet: "M1", is: "Risk, maliyet, zayıf nokta: neden olmaz?", iz: ["!", "?", "₺"] },
-  "proje-mimari":     { ad: "Proje Mimarı",      kisa: "Mimar", zirh: "Mark 7", rozet: "M7", is: "Kararı proje dosyasına çevirir: mimari, yol haritası", iz: ["→", "✓", "#"] },
+  "sef":              { ad: "Atölye Şefi",       rozet: "ŞEF", is: "Tartışmayı yönetir, kararı kaydeder ve tahtaya yazar" },
+  "proje-izci":       { ad: "Proje İzci",        kisa: "İzci", rozet: "İZ", is: "Aday projeleri ve benzerlerini bulur", iz: ["★", "?", "!"] },
+  "arastirmaci":      { ad: "Araştırmacı",       rozet: "AR", is: "Makale, GitHub, veri sayfası: durum tespiti", iz: ["PDF", "{}", "?"] },
+  "mekanik-donanim":  { ad: "Mekanik & Donanım", kisa: "Mekanik", rozet: "MD", is: "Mekanizma, aktüatör, sensör, güç, BOM", iz: ["Nm", "mm", "kg"] },
+  "elektronik":       { ad: "Elektronik",        rozet: "EL", is: "Devre, sensör, motor sürücü, güç elektroniği, PCB", iz: ["Ω", "mA", "PCB"] },
+  "yazilim-yz":       { ad: "Yazılım & YZ",      rozet: "YZ", is: "Gömülü yazılım, kontrol, ROS 2, algılama", iz: ["ROS", "01", "{}"] },
+  "seytanin-avukati": { ad: "Şeytanın Avukatı",  kisa: "Avukat", rozet: "ŞA", is: "Risk, maliyet, zayıf nokta: neden olmaz?", iz: ["!", "?", "₺"] },
+  "proje-mimari":     { ad: "Proje Mimarı",      kisa: "Mimar", rozet: "PM", is: "Kararı proje dosyasına çevirir: mimari, yol haritası", iz: ["→", "✓", "#"] },
 };
 
 // Atölye profilleri: sahne, kadro, sesler, sözler, tema ve açık bölümler. Yeni ekip = yeni profil + görseller.
@@ -82,20 +91,23 @@ const ATOLYELER = {
   },
   demir: {
     ad: "Demir Atölye", ekip: "Robotik ekibi", baslik: "Demir Atölye", no: "02", sahne: "demir", sprite: "sprite/demir",
-    ajanlar: DEMIR_AJANLAR, teslim: "masa",
+    ajanlar: DEMIR_AJANLAR, teslim: "masa", galeri: "sprite/demir/zirhlar.json",
     bitis: { "proje-izci": "HEDEF!", "arastirmaci": "KAYNAK!", "mekanik-donanim": "TORK!", "yazilim-yz": "DERLENDİ!",
-      "seytanin-avukati": "İTİRAZ!", "proje-mimari": "PLAN HAZIR!" },
+      "seytanin-avukati": "İTİRAZ!", "proje-mimari": "PLAN HAZIR!", "elektronik": "LEHİMLENDİ!" },
     bitisRenk: { "seytanin-avukati": "#ff5a5f" },
     ozellik: { telegram: false, rutin: false, toplanti: false, egitim: false },
     gorevSesi: "VIZZ!", gorevSesiRenk: "#62f0ff", gorevSozu: kisa => `${kisa}, zırhı ısıt!`,
     cevapSozu: { "proje-izci": "Radar açık", "arastirmaci": "Kaynak tarıyorum", "mekanik-donanim": "Tork hesabı bende",
-      "yazilim-yz": "Derleme başladı", "seytanin-avukati": "Bir itirazım var", "proje-mimari": "Plan masada" },
+      "yazilim-yz": "Derleme başladı", "seytanin-avukati": "Bir itirazım var", "proje-mimari": "Plan masada",
+      "elektronik": "Osiloskop açık" },
     cevapVarsayilan: "Sistemler hazır",
     // teslimde masaya bırakılan söz
     teslimSozu: { "proje-izci": "Adaylar masada", "arastirmaci": "Kaynaklar masada", "mekanik-donanim": "BOM hazır",
-      "yazilim-yz": "Mimari önerim hazır", "seytanin-avukati": "Üç riskim var", "proje-mimari": "PROJE.md hazır" },
+      "yazilim-yz": "Mimari önerim hazır", "seytanin-avukati": "Üç riskim var", "proje-mimari": "PROJE.md hazır",
+      "elektronik": "Şema ve PCB hazır" },
     toplantiSozu: { "proje-izci": "Adaylar bende", "arastirmaci": "Kaynaklar bende", "mekanik-donanim": "Mekanik bende",
-      "yazilim-yz": "Yazılım bende", "seytanin-avukati": "İtirazlarım hazır", "proje-mimari": "Kalem bende" },
+      "yazilim-yz": "Yazılım bende", "seytanin-avukati": "İtirazlarım hazır", "proje-mimari": "Kalem bende",
+      "elektronik": "Devre bende" },
     ip: { renk: "#62f0ff", golge: "rgba(5,7,15,.8)", kavis: 34, paket: "#f2b632" },
     isik: "242,182,50", toz: "255,190,120", giris: "hud", cikis: "itki", kartela: "ATÖLYE 02 · DEMİR",
     girisSozu: "Atölye çevrimiçi",
@@ -157,22 +169,83 @@ async function yukle(ilkAtolye) {
 // görsel geldiğinde (arka_plan_<x>.png, sprite/<x>/liste.json) kod değişmeden onu kullanır.
 async function atolyeYukle(anahtar) {
   const p = ATOLYELER[anahtar];
-  if (kareOnbellek[anahtar]) return;
+  if (p.galeri) await galeriOku(p);   // her açılışta: zırh eşlemesi değişmiş olabilir (zirh_ata)
+  if (kareOnbellek[anahtar]) { if (p.galeri) galeriEsle(anahtar); return; }
   if (!(p.sahne in resimler.arka)) resimler.arka[p.sahne] = await resimYukle(SAHNELER[p.sahne].resim);
   let liste = {};
   try { liste = await (await fetch(`${p.sprite}/liste.json`)).json(); } catch (_) { liste = {}; }
   if (!liste || typeof liste !== "object") liste = {};
-  const kareler = {}, var_ = new Set();
-  for (const ajan of Object.keys(p.ajanlar)) {
+  const kareYukle = async ad => {
     const k = [];
-    for (let i = 0; i < (Number(liste[ajan]) || 0) && i < 12; i++) {
-      const r = await resimYukle(`${p.sprite}/${ajan}/${i}.png`);
+    for (let i = 0; i < (Number(liste[ad]) || 0) && i < 12; i++) {
+      const r = await resimYukle(`${p.sprite}/${ad}/${i}.png`);
       if (r) k.push(r);
     }
+    return k;
+  };
+  if (p.galeri) {   // kareler zırh adıyla gelir; ajana galerideki sahiplik bağlar
+    for (const z of galeri.zirhlar) if (!zirhKareleri[z.anahtar]) zirhKareleri[z.anahtar] = await kareYukle(z.anahtar);
+    kareOnbellek[anahtar] = {};
+    galeriEsle(anahtar);
+    return;
+  }
+  const kareler = {}, var_ = new Set();
+  for (const ajan of Object.keys(p.ajanlar)) {
+    const k = await kareYukle(ajan);
     if (k.length) var_.add(ajan); else k.push(rozetTuvali(anahtar, ajan));
     kareler[ajan] = k;
   }
   kareOnbellek[anahtar] = kareler; spriteVar[anahtar] = var_;
+}
+
+// ---------------------------------------------------------------- zırh galerisi (Demir Atölye)
+// Görkem 2026-10-15: "Tony Stark'ın atölyesi gibi arkada Iron Man zırhları olsun, yeni gelen ajanlar o kostümleri giysin."
+// zirhlar.json sırası vitrin sırasıdır (soldan sağa 11 vitrin, 12. zırh giyinme platformunda bekler). Sahibi olan
+// zırhın vitrini boştur, plakası yanar. Mantıksal sahiplik olay gelir gelmez değişir; `gorunum` yalnız sahnedir:
+// "vitrin" (camda/platformda duruyor), "ucuyor" (vitrinden platforma), "bos" (giyildi).
+const zirhKareleri = {};   // zırh anahtarı → kareler
+const galeri = { zirhlar: [], aktif: null, kuyruk: [], hud: null, istendi: new Set(), bosYok: [] };
+const zirhOf = ajan => galeri.zirhlar.find(z => z.sahip === ajan) || null;
+const kisaZirh = ad => (/^Mark \d+/.exec(ad || "") || [ad || ""])[0];   // "Mark 40 Shotgun" → "Mark 40"
+
+// zirhlar.json durağan dosyadan okunur (geçişin ortasında köprü henüz eski atölyede olabilir; köprü zirhlar() yalnız
+// aktif atölyeye cevap verir). Yalnızca anahtar, ad ve sahip kullanılır. Demoda dosyaya yazılmaz: sahte atamalar üstüne eklenir.
+async function galeriOku(p) {
+  let liste = null;
+  try {
+    const r = await (await fetch(p.galeri, { cache: "no-store" })).json();
+    if (r && Array.isArray(r.zirhlar)) liste = r.zirhlar;
+  } catch (_) { liste = null; }
+  if (!liste) return;
+  if (DEMO) liste = liste.map(z => (z && demoZirh.atanan[z.anahtar] ? { ...z, sahip: demoZirh.atanan[z.anahtar] } : z));
+  const eski = new Map(galeri.zirhlar.map(z => [z.anahtar, z]));
+  galeri.zirhlar = liste.filter(z => z && typeof z.anahtar === "string" && /^[a-z0-9][a-z0-9-]{1,29}$/.test(z.anahtar))
+    .map(z => {
+      const sahip = typeof z.sahip === "string" && z.sahip ? z.sahip : null, o = eski.get(z.anahtar);
+      // sahne ortasındaki zırh (giyiliyor) görünümünü korur
+      return { anahtar: z.anahtar, ad: String(z.ad || z.anahtar).slice(0, 30), sahip,
+        gorunum: o && galeri.aktif && galeri.aktif.zirh === o ? o.gorunum : sahip ? "bos" : "vitrin" };
+    });
+  if (galeri.aktif) galeri.aktif.zirh = galeri.zirhlar.find(z => z.anahtar === galeri.aktif.zirh.anahtar) || galeri.aktif.zirh;
+}
+
+// Sahiplik → ajan kareleri, panel avatarı ve kart. Zırhsız ajan rozet taşır (ve giyinme sahnesine kadar sahnede yoktur).
+function galeriEsle(atolye = "demir") {
+  const p = ATOLYELER[atolye]; if (!p.galeri) return;
+  const kareler = kareOnbellek[atolye] || (kareOnbellek[atolye] = {}), var_ = new Set();
+  for (const ajan of Object.keys(p.ajanlar)) {
+    const z = zirhOf(ajan), k = z && zirhKareleri[z.anahtar];
+    if (k && k.length) { kareler[ajan] = k; var_.add(ajan); } else kareler[ajan] = [rozetTuvali(atolye, ajan)];
+    delete rozetAdresi[`${atolye}:${ajan}`];
+  }
+  spriteVar[atolye] = var_;
+  if (aktifAtolye !== atolye) return;
+  for (const a of Object.values(ajanlar)) {
+    const z = zirhOf(a.anahtar);
+    a.zirh = z ? z.ad : "";
+    if (!a.giyiniyor) { a.kareler = kareler[a.anahtar] || a.kareler; a.kare = 0; }
+  }
+  kartZirhlariniYaz();
 }
 
 // Yer tutucu: zırh adının baş harfleriyle ayaklı yuvarlak rozet (UI öğesi; karakter görseli değil)
@@ -200,7 +273,10 @@ function rozetTuvali(atolye, ajan) {
 // Panel ve çekmecedeki küçük resim: sprite varsa ilk kare, yoksa rozetin resmi (önbellekli)
 const rozetAdresi = {};
 function ajanResmi(anahtar, atolye = aktifAtolye) {
-  if ((spriteVar[atolye] || new Set()).has(anahtar)) return `${ATOLYELER[atolye].sprite}/${anahtar}/0.png`;
+  if ((spriteVar[atolye] || new Set()).has(anahtar)) {
+    const p = ATOLYELER[atolye], klasor = p.galeri ? (zirhOf(anahtar) || {}).anahtar : anahtar;
+    if (klasor) return `${p.sprite}/${klasor}/0.png`;
+  }
   const k = `${atolye}:${anahtar}`;
   if (!rozetAdresi[k]) {
     const kareler = kareOnbellek[atolye] && kareOnbellek[atolye][anahtar];
@@ -219,12 +295,16 @@ function atolyeKur(anahtar) {
   for (const k of Object.keys(misafirler)) delete misafirler[k];
   ucanlar.length = 0; patlamalar.length = 0; kivilcimlar.length = 0;
   sonTeslim = null; isaretli = null; fareUstunde = null; panelOzeti = "";
+  galeriSifirla();
   for (const [ajan, tanim] of Object.entries(profil.ajanlar)) {
+    const z = profil.galeri ? zirhOf(ajan) : null;
     ajanlar[ajan] = {
       anahtar: ajan, ...tanim, x: 0, y: 0, ev: { x: 0, y: 0 }, kareler: kareler[ajan] || [], kare: 0, kareSayac: 0,
       durum: tanim.pasif ? "uyuyor" : "bosta", basladi: null, hataBitis: 0, teslimde: false,
       yol: [], yolSonu: null, ayna: false, balon: null, ikon: null, tasinan: null,
       ip: 0, faz: Math.random() * 6, sonrakiHal: zaman() + rastgele(4, 10), izSayac: 0,
+      // galeri atölyesinde zırhsız ajan henüz gelmedi: giyinme sahnesiyle kapıdan girer (galerede boş zırh yoksa rozetle durur)
+      zirh: z ? z.ad : "", gelmedi: !!profil.galeri && !z && galeri.zirhlar.some(x => !x.sahip),
     };
   }
   sahneSec(profil.sahne);
@@ -245,7 +325,9 @@ function sahneSec(anahtar) {
 
 // ---------------------------------------------------------------- durum
 const olcek = y => 0.95 + (y - 450) / 450 * 0.3; // derinlik: arkadakiler küçük
-const basUstu = a => ({ x: a.x, y: a.y - 118 * olcek(a.y) });
+// sahne.boy: ajanların çizim ölçeği (Demir'in masaları sık: ajanlar biraz küçük)
+const ajanOlcek = y => olcek(y) * (sahne.boy || 1.15);
+const basUstu = a => ({ x: a.x, y: a.y - 118 * ajanOlcek(a.y) / 1.15 });
 const olayZamani = o => { const t = Date.parse(o.zaman || ""); return Number.isNaN(t) ? Date.now() : t; };
 
 function gorunurDurum(a) {
@@ -318,6 +400,7 @@ const METINLER = {
   toplanti_basladi: () => "Şef ekibi topladı",
   toplantida: a => `${a} toplantıda`,
   toplanti_bitti: () => "Toplantı hazır",
+  zirh_giydi: (a, ay) => `${a} ${(galeri.zirhlar.find(z => z.anahtar === ay) || { ad: ay || "yeni" }).ad} zırhını giydi`,
 };
 // Aynı olay adı bazı ajanlarda başka bir şey anlatır
 const OZEL_METIN = {
@@ -346,6 +429,8 @@ function olayIsle(o, { animasyon = true, simdiZamanli = false } = {}) {
   gunlugeEkle(o, animasyon);
   const t = simdiZamanli ? Date.now() : olayZamani(o);
   const ajan = ajanlar[o.ajan] || null;
+  if (o.olay === "zirh_giydi") { if (profil.galeri) zirhGiydi(o, ajan, animasyon); return; }
+  if (ajan && ajan.gelmedi) ajan.gelmedi = false;   // zırhı gelmeden iş aldı: sahnede görünsün (rozetle)
   if (!ajan && (o.olay === "basladi" || o.olay === "bitti")) {   // misafir alt ajan
     if (o.olay === "basladi") misafirler[o.ajan] = t; else delete misafirler[o.ajan];
     return;
@@ -364,6 +449,11 @@ function olayIsle(o, { animasyon = true, simdiZamanli = false } = {}) {
 function canlandir(o, ajan) {
   const sef = ajanlar.sef, kapi = sahne.kapi;
   if (!sef) return;
+  // giyinme sahnesindeki ajan yolundan alınmaz: iş başlangıcı/bitişi yalnız ses olarak görünür
+  if (ajan && ajan.giyiniyor && (o.olay === "basladi" || o.olay === "bitti")) {
+    if (o.olay === "bitti") patlat(profil.bitis[ajan.anahtar] || "TAMAM!", ajan.x, basUstu(ajan).y - 40);
+    return;
+  }
   switch (o.olay) {
     case "basladi": {
       if (!ajan || ajan === sef || ajan.pasif) break;
@@ -659,6 +749,7 @@ const DEMIR_KONU_KALIPLARI = {
   "proje-izci": ["proje", "aday", "benzer", "fikir"],
   "arastirmaci": ["makale", "araştır", "github", "veri sayfa", "literatür", "kaynak"],
   "mekanik-donanim": ["motor", "mekanizma", "aktüatör", "sensör", "bom", "malzeme", "donanım", "redüktör", "güç"],
+  "elektronik": ["elektronik", "devre", "pcb", "sürücü", "lehim", "voltaj", "akım", "batarya", "sensör", "güç elektroni"],
   "yazilim-yz": ["ros", "yazılım", "gömülü", "kontrol", "algıla", "yapay zeka", "öğrenme", "kamera"],
   "seytanin-avukati": ["risk", "maliyet", "neden olmaz", "itiraz", "bütçe", "zayıf"],
   "proje-mimari": ["proje dosya", "mimari", "yol harita", "gereksinim", "test planı", "plan"],
@@ -698,7 +789,8 @@ function yuvaKonumlari() {
 
 function toplantiyaCagir(a, soz, vardi = null) {
   const sef = ajanlar.sef;
-  if (!sef || !a || a === sef || a.toplanti || a.egitimde || a.temizlikte || a.teslimde || a === ogrenci) return false;
+  if (!sef || !a || a === sef || a.toplanti || a.egitimde || a.temizlikte || a.teslimde || a === ogrenci
+    || a.gelmedi || a.giyiniyor) return false;
   const yuvalar = yuvaKonumlari();
   // masası Şef'in solundaysa sol yuvalar önce: yollar çaprazlanmaz. Tartışma masasında en yakın boş koltuk.
   const sira = sahne.tartisma
@@ -815,7 +907,7 @@ function sefMasadanDon() {
   const sef = ajanlar.sef; if (!sef || !sef.masada || toplantiVar()) return;
   sef.masada = false;
   if (HAREKET_AZ || !sahne.tahta) { sef.x = sef.ev.x; sef.y = sef.ev.y; sef.yol = []; return; }
-  const t = sahne.tahta, onu = { x: t.x + t.w * 0.72, y: t.y + t.h + 96 };
+  const t = sahne.tahta, onu = t.onu ? { ...t.onu } : { x: t.x + t.w * 0.72, y: t.y + t.h + 96 };
   yuru(sef, [onu], () => {
     if (sef.masada) return;
     balon(sef, "Kararı tahtaya yazıyorum", 2.2); sef.yaziyor = true;
@@ -827,6 +919,146 @@ function sefMasadanDon() {
       tahtaYukle();
     }, 2000);
   });
+}
+
+// ---------------------------------------------------------------- giyinme sahnesi (zirh_giydi olayı)
+// Ajan kapıdan zırhsız silüet olarak girer, zırhının vitrinine yürür; vitrin açılır, zırh platforma uçar; ajan
+// platforma çıkar, robot kollar kıvılcımlarla parça parça takar (kare aşağıdan yukarı açılır), HUD yazısı yanar,
+// ajan masasına yürür. ~5 sn. Birden çok yeni ajan sırayla giyinir. Azaltılmış harekette yerinde belirir + HUD.
+const ZIRH_ADIM = 430;     // giyinme yürüyüşü (px/sn): normal yürüyüşün iki katı, sahne kısa kalsın
+const ZIRH_PARCA = 5;      // bot, bacak, gövde, kollar, kask
+const ZIRH_GIYIM = 1.5;    // sn: robot kolların takma süresi
+
+function galeriSifirla() {
+  galeri.aktif = null; galeri.kuyruk = []; galeri.hud = null;
+  for (const z of galeri.zirhlar) z.gorunum = z.sahip ? "bos" : "vitrin";
+  if (!profil.galeri) return;
+  const bosVar = galeri.zirhlar.some(x => !x.sahip), kareler = kareOnbellek[aktifAtolye] || {};
+  for (const a of Object.values(ajanlar)) {
+    a.giyiniyor = false; a.siluet = false; a.giyimT0 = 0; a.hiz = null;
+    a.gelmedi = !zirhOf(a.anahtar) && bosVar;
+    if (kareler[a.anahtar]) a.kareler = kareler[a.anahtar];
+  }
+}
+
+// i. zırhın sahnedeki yeri: ilk 11'i vitrinde, 12.si giyinme platformunda bekler
+function zirhYeri(i) {
+  const v = sahne.vitrinler, p = sahne.platform;
+  if (!v || i < 0) return null;
+  if (i < v.length) return { ...v[i], vitrin: true };
+  return i === v.length && p ? { x: p.x, y: p.y, ust: p.y - 140, vitrin: false } : null;
+}
+
+// Olay: sahiplik hemen değişir (kart, panel avatarı); sahne kuyruğa girer. Açılıştaki geçmiş olaylar sahnesiz işlenir.
+function zirhGiydi(o, ajan, animasyon) {
+  const z = galeri.zirhlar.find(x => x.anahtar === o.ayrinti);
+  if (!z) return;
+  for (const x of galeri.zirhlar) if (x !== z && x.sahip === o.ajan) { x.sahip = null; x.gorunum = "vitrin"; }
+  const sahneli = animasyon && ajan && sahne.vitrinler && z.gorunum !== "bos";
+  z.sahip = o.ajan;
+  if (DEMO) demoZirh.atanan[z.anahtar] = o.ajan;
+  galeriEsle(aktifAtolye);
+  ekipDenetimiGoster(sonDenetim);
+  if (!sahneli) {
+    z.gorunum = "bos";
+    if (ajan && !ajan.giyiniyor) { ajan.gelmedi = false; ajan.siluet = false; }
+    return;
+  }
+  if (galeri.kuyruk.some(k => k.ajan === ajan) || (galeri.aktif && galeri.aktif.ajan === ajan)) return;
+  ajan.gelmedi = true;   // sırası gelene kadar sahnede yok
+  galeri.kuyruk.push({ ajan, zirh: z });
+  if (!galeri.aktif) giyinmeSiradaki();
+}
+
+function giyinmeSiradaki() {
+  galeri.aktif = null;
+  const is = galeri.kuyruk.shift(); if (!is) return;
+  const { ajan: a, zirh: z } = is;
+  if (ajanlar[a.anahtar] !== a) { giyinmeSiradaki(); return; }   // atölye değişti: eski nesne
+  const i = galeri.zirhlar.indexOf(z), yer = zirhYeri(i), p = sahne.platform, sef = ajanlar.sef;
+  const g = galeri.aktif = { ajan: a, zirh: z, i, faz: "giris", t0: zaman() };
+  const surdu = () => galeri.aktif === g;
+  const hud = `${kisaZirh(z.ad)} · ${a.ad} · çevrimiçi`.toLocaleUpperCase("tr");
+  const k = zirhKareleri[z.anahtar];
+  if (k && k.length) a.kareler = k;
+  a.gelmedi = false; a.giyiniyor = true; a.siluet = true; a.giyimT0 = 0; a.kare = 0;
+  a.yol = []; a.yolSonu = null; a.teslimde = false; a.tasinan = null; a.balon = null;
+  if (HAREKET_AZ || !yer || !p) {   // kısa geçiş: masasında belirir, HUD okunur
+    z.gorunum = "bos"; a.siluet = false; a.giyiniyor = false; a.x = a.ev.x; a.y = a.ev.y;
+    galeri.hud = { metin: hud, x: a.ev.x, y: a.ev.y - 150, t0: zaman(), sure: 3.2 };
+    giyinmeSiradaki();
+    return;
+  }
+  a.x = sahne.kapi.x; a.y = sahne.kapi.y; a.hiz = ZIRH_ADIM;
+  if (sef && !sef.balon && !sefHal) balon(sef, `Hoş geldin ${kisaAd(a)}!`, 2);
+  const platformaCik = () => { if (surdu()) yuru(a, [{ x: p.x, y: p.y }], () => { if (surdu()) giy(); }); };
+  const giy = () => {
+    g.faz = "giy"; z.gorunum = "bos"; a.ayna = false; a.giyimT0 = zaman(); a.hiz = null;
+    for (let n = 1; n <= ZIRH_PARCA; n++) {
+      setTimeout(() => { if (surdu()) parcaTakildi(a, n); }, (n - 0.7) / ZIRH_PARCA * ZIRH_GIYIM * 1000);
+    }
+    setTimeout(() => {
+      if (!surdu()) return;
+      a.siluet = false; g.faz = "hud";
+      patlat("KLANK!", p.x, p.y - 196, "#62f0ff", 1.0); sars(3);
+      galeri.hud = { metin: hud, x: p.x, y: p.y - 150, t0: zaman(), sure: 2.8 };
+      setTimeout(() => {
+        if (!surdu()) return;
+        balon(a, "Masama geçiyorum", 1.4);
+        yuru(a, [{ ...a.ev }], () => { a.giyiniyor = false; });
+        giyinmeSiradaki();   // sıradaki ajan kapıdan girebilir
+      }, 1000);
+    }, ZIRH_GIYIM * 1000 + 60);
+  };
+  if (!yer.vitrin) { platformaCik(); return; }   // 12. zırh zaten platformda
+  yuru(a, [{ x: yer.x, y: Math.min(YUK - 40, yer.y + 104) }], () => {
+    if (!surdu()) return;
+    g.faz = "acilis"; g.acilis = zaman(); a.ayna = false;
+    for (let n = 0; n < 10; n++) {
+      kivilcimlar.push({ metin: sec(["*", "+", "·"]), x: yer.x + rastgele(-30, 30), y: yer.y - rastgele(20, 200),
+        t0: zaman() + n * 0.02, sure: 0.9, v: rastgele(20, 50), renk: "#9ff6ff" });
+    }
+    setTimeout(() => {
+      if (!surdu()) return;
+      z.gorunum = "ucuyor"; g.ucus = { t0: zaman(), sure: 0.75, a: { x: yer.x, y: yer.y }, b: { x: p.x, y: p.y } };
+      platformaCik();
+    }, 280);
+  });
+}
+
+// her parça takılınca dikiş çizgisinde kıvılcım ve hafif sarsıntı
+function parcaTakildi(a, n) {
+  const s = ajanOlcek(a.y), h = (a.kareler[0] ? a.kareler[0].height : 114) * s;
+  const y = a.y - h * n / ZIRH_PARCA;
+  for (let j = 0; j < 7; j++) {
+    kivilcimlar.push({ metin: sec(["*", "+", "·", "✦"]), x: a.x + rastgele(-34, 34), y: y + rastgele(-6, 6),
+      t0: zaman(), sure: 0.7, v: rastgele(30, 70), renk: sec(["#ffd447", "#ffffff", "#62f0ff"]) });
+  }
+  sars(1.5);
+}
+
+// Ekip denetimi "tanımı var, zırhı yok" dediyse köprüden zırh istenir (her ajan için oturumda bir kez, sırayla).
+// Köprü zırhı dosyaya yazar ve olay günlüğüne zirh_giydi ekler: sahne yoklamayla gelen o olayla oynar.
+async function zirhlariDagit(liste, atolye) {
+  if (!ATOLYELER[aktifAtolye].galeri || !Array.isArray(liste)) return;
+  const nesil = gecisNesli;
+  // açılış yoklaması bitsin: zirh_giydi ilk yüklemeye düşerse sahnesiz işlenir
+  for (let i = 0; i < 60 && !DEMO && !durum.ilkYuklendi; i++) await new Promise(r => setTimeout(r, 100));
+  for (const ajan of liste) {
+    if (nesil !== gecisNesli || (atolye && atolye !== aktifAtolye)) return;
+    if (typeof ajan !== "string" || galeri.istendi.has(ajan) || zirhOf(ajan)) continue;
+    galeri.istendi.add(ajan);
+    const r = await kopruCagir("zirh_ata", ajan);
+    if (nesil !== gecisNesli) return;
+    if (r.bos_yok) {
+      galeri.bosYok = liste.filter(x => typeof x === "string" && !zirhOf(x));
+      for (const k of galeri.bosYok) if (ajanlar[k]) ajanlar[k].gelmedi = false;   // rozetle masasında durur
+      ekipDenetimiGoster(sonDenetim);
+      return;
+    }
+    if (!r.hata && r.zirh && !r.yeni) zirhGiydi({ ajan, ayrinti: r.zirh }, ajanlar[ajan] || null, false);
+    else if (r.hata && ajanlar[ajan] && !zirhOf(ajan)) ajanlar[ajan].gelmedi = false;   // zırh verilemedi: rozetle durur
+  }
 }
 
 // ---------------------------------------------------------------- panel
@@ -858,7 +1090,11 @@ function ekipKur() {
     const ad = document.createElement("span"); ad.className = "ad"; ad.textContent = a.ad.replace(" ", "\n");
     ad.style.whiteSpace = "pre-line";
     const d = document.createElement("span"); d.className = "durum";
-    li.append(avatar(a.anahtar, 34), ad, d);
+    const resim = avatar(a.anahtar, 34);
+    li.append(resim, ad);
+    let zr = null;
+    if (profil.galeri) { zr = document.createElement("span"); zr.className = "zirh-ad"; li.append(zr); }   // giydiği zırh
+    li.append(d);
     if (profil.ozellik.rutin && TEK_AJAN.has(a.anahtar)) {   // yalnız bu ajanın turu: veri çekilir, ajan çalışır, Telegram'a kendi bölümü gider
       const c = document.createElement("button"); c.type = "button"; c.className = "tek-calistir";
       c.textContent = "Çalıştır"; c.title = `Yalnız ${a.ad} turunu şimdi çalıştır`;
@@ -872,9 +1108,22 @@ function ekipKur() {
     const isaretle = () => { isaretli = { ajan: a.anahtar, bitis: zaman() + 2.5 }; };
     li.addEventListener("click", isaretle);
     li.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); isaretle(); } });
-    ekipOgeleri[a.anahtar] = { li, d };
+    ekipOgeleri[a.anahtar] = { li, d, zr, resim };
     return li;
   }));
+  kartZirhlariniYaz();
+}
+
+// Kartta zırh adı ve avatar: galeri değişince (zirh_giydi) yenilenir
+function kartZirhlariniYaz() {
+  if (!profil.galeri) return;
+  for (const a of Object.values(ajanlar)) {
+    const o = ekipOgeleri[a.anahtar]; if (!o || !o.zr) continue;
+    o.zr.textContent = a.zirh || "zırh bekliyor";
+    o.zr.classList.toggle("bekliyor", !a.zirh);
+    o.li.title = a.zirh ? `${a.zirh} · ${a.is}` : `${a.is} (zırh bekliyor)`;
+    if (o.resim && o.resim.tagName === "IMG") o.resim.src = ajanResmi(a.anahtar);
+  }
 }
 
 let panelOzeti = "";
@@ -933,7 +1182,9 @@ function saatGuncelle() {
 
 // ---------------------------------------------------------------- güncelleme
 // sahnedeki herkes: ajanlar + (masası olmayan) çaylak öğrenci
-const herkes = () => (ogrenci && ogrenci.caylak ? [...Object.values(ajanlar), ogrenci] : Object.values(ajanlar));
+// (zırhı gelmemiş ajan sahnede yok: giyinme sahnesiyle kapıdan girer)
+const herkes = () => (ogrenci && ogrenci.caylak ? [...Object.values(ajanlar), ogrenci] : Object.values(ajanlar))
+  .filter(a => !a.gelmedi);
 
 function guncelle(dt) {
   const simdi = zaman();
@@ -997,7 +1248,7 @@ function guncelle(dt) {
     }
     // boşta hayat: etrafa bakar, iki adım atar, düşünür (panelde konuşan Şef yerinde durur)
     // toplantıdaki ajan yerinde Şef'e dönük kalır; toplantı sürerken Şef de gezinmez
-    if (g === "bosta" && !yuruyor && !a.pasif && !a.egitimde && !a.toplanti && !a.masada
+    if (g === "bosta" && !yuruyor && !a.pasif && !a.egitimde && !a.toplanti && !a.masada && !a.giyiniyor
       && !(a === ajanlar.sef && (sefHal || toplantiVar()))
       && simdi > a.sonrakiHal && canliMod && !HAREKET_AZ) {
       a.sonrakiHal = simdi + rastgele(7, 15);
@@ -1112,8 +1363,22 @@ function ipCiz(a, t) {
   c.restore();
 }
 
+// Karenin tek renkli silüeti (giyinme sahnesi): resim başına renk başına bir kez üretilir
+const siluetOnbellek = new WeakMap();
+function renkliSiluet(r, renk) {
+  let m = siluetOnbellek.get(r);
+  if (!m) siluetOnbellek.set(r, m = {});
+  if (!m[renk]) {
+    const k = document.createElement("canvas"); k.width = r.width; k.height = r.height;
+    const x = k.getContext("2d");
+    x.drawImage(r, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = renk; x.fillRect(0, 0, k.width, k.height);
+    m[renk] = k;
+  }
+  return m[renk];
+}
+
 function ajanCiz(a, t, balonlar) {
-  const s = olcek(a.y) * 1.15, g = gorunurDurum(a);
+  const s = ajanOlcek(a.y), g = gorunurDurum(a);
   const r = a.kareler[a.kare] || a.kareler[0];
   const nefes = g === "bosta" || g === "uyuyor" ? Math.sin(t * 2.2 + a.faz) : 0;
   // işaretlendi (panelden tıklandı)
@@ -1131,7 +1396,18 @@ function ajanCiz(a, t, balonlar) {
     if (g === "uyuyor") c.globalAlpha = 0.8;
     if (g === "hata" && Math.sin(t * 14) > 0) c.filter = "brightness(1.6) saturate(1.4)";
     c.imageSmoothingEnabled = false;
-    c.drawImage(r, -w / 2, -h, w, h);
+    if (a.siluet) {   // giyinme: zırhsız silüet (camgöbeği kontur), zırh aşağıdan yukarı parça parça açılır
+      const gecen = a.giyimT0 ? Math.min(1, (zaman() - a.giyimT0) / ZIRH_GIYIM) * ZIRH_PARCA : 0;
+      const acik = Math.min(1, (Math.floor(gecen) + Math.min(1, (gecen % 1) * 3)) / ZIRH_PARCA);
+      const kontur = renkliSiluet(r, "#62f0ff"), koyu = renkliSiluet(r, "#0b1420");
+      c.globalAlpha = 0.55 + 0.35 * (HAREKET_AZ ? 1 : 0.5 + 0.5 * Math.sin(t * 8));
+      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) c.drawImage(kontur, -w / 2 + dx, -h + dy, w, h);
+      c.globalAlpha = 1; c.drawImage(koyu, -w / 2, -h, w, h);
+      if (acik > 0) {
+        c.save(); c.beginPath(); c.rect(-w / 2 - 4, -h * acik, w + 8, h * acik + 2); c.clip();
+        c.drawImage(r, -w / 2, -h, w, h); c.restore();
+      }
+    } else c.drawImage(r, -w / 2, -h, w, h);
     c.restore();
   }
   const ust = basUstu(a);
@@ -1267,6 +1543,7 @@ function ciz(t) {
   else { c.fillStyle = "#17214a"; c.fillRect(0, 0, GEN, YUK); }
   egitimAlaniCiz(t);
   tahtaCiz(t, !arka);
+  if (arka) galeriCiz(t);   // vitrinler görselin içinde: görsel yokken galeri çizilmez
   isikCiz(t);
   for (const a of Object.values(ajanlar)) ipCiz(a, t);
   const balonlar = [];
@@ -1287,6 +1564,7 @@ function ciz(t) {
     const x = u.a.x + (u.b.x - u.a.x) * e, y = u.a.y + (u.b.y - u.a.y) * e - Math.sin(k * Math.PI) * 120;
     ikonCiz(u.ad, x, y, 42, u.ad === "ucak" ? Math.sin(k * Math.PI) * 0.3 : 0);
   }
+  galeriUstCiz(t);
   if (gd && gd.efekt.sahneIci && sefG) gd.efekt.sahneIci(gd.k01, t, sefG);
   if (sefAsil) { sefG.x = sefAsil.x; sefG.y = sefAsil.y; }
   for (const b of balonlar) balonCiz(...b);
@@ -1298,6 +1576,131 @@ function ciz(t) {
   }
   c.restore();
   if (gecis) gecisCiz(t);
+}
+
+// ---------------------------------------------------------------- zırh galerisi: çizim
+const vitrinOlcegi = y => olcek(y) * 0.88;   // camın içine sığsın: ajandan biraz küçük
+
+// Vitrindeki zırh: idle karesi, yavaş nefes; önünde cam (ince ışık), tabanında camgöbeği halka nabzı
+function zirhCiz(z, x, y, s, t, i, cam) {
+  const r = (zirhKareleri[z.anahtar] || [])[0]; if (!r) return;
+  const nefes = HAREKET_AZ ? 0 : Math.sin(t * 1.6 + i * 0.9);
+  const w = r.width * s, h = r.height * s * (1 + nefes * 0.01);
+  c.save(); c.imageSmoothingEnabled = false;
+  c.drawImage(r, x - w / 2, y - 4 - h, w, h);
+  c.globalCompositeOperation = "lighter";
+  const guc = 0.16 + 0.07 * nefes;
+  const gr = c.createRadialGradient(x, y - 6, 4, x, y - 6, 46);
+  gr.addColorStop(0, `rgba(98,240,255,${guc})`); gr.addColorStop(1, "rgba(98,240,255,0)");
+  c.fillStyle = gr; c.fillRect(x - 46, y - 52, 92, 92);
+  if (cam) {   // camın ön yüzü: zırhın üstünden geçen soluk ışık ve parlak kenar çizgisi
+    const ust = cam.ust, cg = c.createLinearGradient(x - 32, 0, x + 32, 0);
+    cg.addColorStop(0, "rgba(140,250,255,.16)"); cg.addColorStop(0.3, "rgba(140,250,255,.03)");
+    cg.addColorStop(0.75, "rgba(140,250,255,.05)"); cg.addColorStop(1, "rgba(140,250,255,.14)");
+    c.fillStyle = cg; c.fillRect(x - 31, ust, 62, y - ust - 6);
+    c.fillStyle = "rgba(255,255,255,.16)"; c.fillRect(x - 21, ust + 8, 3, y - ust - 30);
+  }
+  c.restore();
+}
+
+// Vitrinler: sahibi olmayan zırh camında durur; sahibi olanın camı boş, plakası yanar. 12. zırh platformda bekler.
+function galeriCiz(t) {
+  if (!sahne.vitrinler || !profil.galeri) return;
+  const g = galeri.aktif;
+  galeri.zirhlar.forEach((z, i) => {
+    const yer = zirhYeri(i); if (!yer) return;
+    if (yer.vitrin && z.sahip && z.gorunum === "bos") plakaCiz(yer, t, i);
+    if (z.gorunum !== "vitrin") return;
+    if (yer.vitrin) { zirhCiz(z, yer.x, yer.y, vitrinOlcegi(yer.y), t, i, yer); return; }
+    // platformda bekleyen: giyinme sürerken kenara çekilir
+    const kenar = g && g.zirh !== z;
+    zirhCiz(z, yer.x + (kenar ? 92 : 0), yer.y - (kenar ? 34 : 0), ajanOlcek(yer.y), t, i, null);
+  });
+  // açılan vitrin: cam boyunca yukarı kayan ışık
+  if (g && g.acilis) {
+    const k = (zaman() - g.acilis) / 0.7, yer = zirhYeri(g.i);
+    if (k < 1 && yer) {
+      c.save(); c.globalCompositeOperation = "lighter";
+      c.fillStyle = `rgba(150,250,255,${0.55 * (1 - k)})`; c.fillRect(yer.x - 31, yer.ust, 62, yer.y - yer.ust);
+      c.fillStyle = `rgba(255,255,255,${0.8 * (1 - k)})`;
+      c.fillRect(yer.x - 33, yer.y - (yer.y - yer.ust) * Math.min(1, k * 1.6) - 3, 66, 4);
+      c.restore();
+    }
+  }
+}
+
+// Yanan plaka: altın ışık (renk + parlaklık; sahibin adı fareyle görünür)
+function plakaCiz(yer, t, i) {
+  const x = yer.x, y = yer.y + 66, nabiz = HAREKET_AZ ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.3 + i);
+  c.save(); c.globalCompositeOperation = "lighter";
+  const gr = c.createRadialGradient(x, y, 2, x, y, 34);
+  gr.addColorStop(0, `rgba(255,212,71,${0.42 + 0.12 * nabiz})`); gr.addColorStop(1, "rgba(255,212,71,0)");
+  c.fillStyle = gr; c.fillRect(x - 34, y - 34, 68, 68);
+  c.fillStyle = `rgba(255,236,160,${0.5 + 0.15 * nabiz})`; c.fillRect(x - 13, y - 6, 26, 12);
+  c.restore();
+}
+
+// Ajanların üstünde: uçan zırh, robot kol ışınları, HUD yazısı
+function galeriUstCiz(t) {
+  const g = galeri.aktif, p = sahne.platform;
+  if (g && p) {
+    const z = g.zirh, r = (zirhKareleri[z.anahtar] || [])[0];
+    if (r && z.gorunum === "ucuyor" && g.ucus) {   // vitrinden platforma yay çizerek uçar, ışık izi bırakır
+      const k = Math.min(1, (zaman() - g.ucus.t0) / g.ucus.sure), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const x = g.ucus.a.x + (g.ucus.b.x - g.ucus.a.x) * e, y = g.ucus.a.y + (g.ucus.b.y - g.ucus.a.y) * e - Math.sin(k * Math.PI) * 90;
+      const s = vitrinOlcegi(g.ucus.a.y) + (ajanOlcek(p.y) - vitrinOlcegi(g.ucus.a.y)) * e;
+      if (k < 1 && Math.random() < 0.7) {
+        kivilcimlar.push({ metin: "·", x: x + rastgele(-10, 10), y: y - rastgele(0, 40), t0: zaman(), sure: 0.5, v: 10, renk: "#9ff6ff" });
+      }
+      c.save(); c.imageSmoothingEnabled = false;
+      c.filter = "drop-shadow(0 0 6px rgba(98,240,255,.9))";
+      c.drawImage(r, x - r.width * s / 2, y - r.height * s, r.width * s, r.height * s);
+      c.restore();
+    }
+    if (g.faz === "giy" && g.ajan.giyimT0) {   // robot kolların uçlarından dikiş çizgisine titreşen ışın
+      const a = g.ajan, k = Math.min(1, (zaman() - a.giyimT0) / ZIRH_GIYIM);
+      const h = (a.kareler[0] ? a.kareler[0].height : 114) * ajanOlcek(a.y), sy = a.y - h * Math.min(1, k + 0.08);
+      c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+      p.uclar.forEach((u, j) => {
+        const hx = a.x + (j ? 18 : -18) + rastgele(-4, 4), titre = 0.55 + 0.45 * Math.random();
+        c.strokeStyle = `rgba(98,240,255,${0.5 * titre})`; c.lineWidth = 7;
+        c.beginPath(); c.moveTo(u.x, u.y); c.lineTo(hx, sy); c.stroke();
+        c.strokeStyle = `rgba(255,255,255,${0.85 * titre})`; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(u.x, u.y); c.lineTo(hx, sy); c.stroke();
+        const gr = c.createRadialGradient(u.x, u.y, 1, u.x, u.y, 18);
+        gr.addColorStop(0, "rgba(255,240,180,.9)"); gr.addColorStop(1, "rgba(255,212,71,0)");
+        c.fillStyle = gr; c.fillRect(u.x - 18, u.y - 18, 36, 36);
+      });
+      c.restore();
+    }
+  }
+  const hud = galeri.hud; if (!hud) return;
+  const k = (zaman() - hud.t0) / hud.sure;
+  if (k >= 1) { galeri.hud = null; return; }
+  // HUD: köşe parantezli koyu cam şerit, yazı soldan açılır (azaltılmış harekette hemen tam)
+  c.save(); c.font = `600 19px ${YAZI}`; c.textBaseline = "middle"; c.textAlign = "left";
+  const tam = c.measureText(hud.metin).width, w = tam + 30, h = 34;
+  const x = Math.min(Math.max(hud.x - w / 2, 10), GEN - w - 10), y = hud.y - h / 2;
+  const oran = HAREKET_AZ ? 1 : Math.min(1, (zaman() - hud.t0) / 0.55);
+  c.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
+  c.fillStyle = "rgba(4,18,26,.86)"; c.fillRect(x, y, w, h);
+  c.strokeStyle = "#62f0ff"; c.lineWidth = 2.5;
+  for (const [kx, ky, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+    c.beginPath(); c.moveTo(kx + dx * 12, ky); c.lineTo(kx, ky); c.lineTo(kx, ky + dy * 12); c.stroke();
+  }
+  const metin = hud.metin.slice(0, Math.ceil(hud.metin.length * oran));
+  c.fillStyle = "#bff9ff"; c.fillText(metin, x + 15, y + h / 2 + 1);
+  c.restore();
+}
+
+// fare: vitrin üstünde mi (cam + taban + plaka)
+function vitrinBul(p) {
+  if (!sahne.vitrinler || !profil.galeri) return null;
+  for (let i = 0; i < galeri.zirhlar.length; i++) {
+    const yer = zirhYeri(i);
+    if (yer && yer.vitrin && Math.abs(p.x - yer.x) < 36 && p.y > yer.ust - 30 && p.y < yer.y + 82) return galeri.zirhlar[i];
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- yer tutucu sahne (görsel gelene kadar)
@@ -1325,7 +1728,7 @@ function yerTutucuCiz(t) {
   for (const [ajan, [x, y]] of Object.entries(sahne.konum)) {
     c.beginPath(); c.roundRect(x - 82, y - 62, 164, 46, 6); c.stroke();
     c.fillStyle = "rgba(242,182,50,.45)"; c.font = `600 13px ${YAZI}`; c.textAlign = "center";
-    c.fillText(((profil.ajanlar[ajan] || {}).zirh || "").toLocaleUpperCase("tr"), x, y - 70);
+    c.fillText(((zirhOf(ajan) || {}).ad || (profil.ajanlar[ajan] || {}).ad || "").toLocaleUpperCase("tr"), x, y - 70);
   }
   const m = sahne.tartisma;
   if (m) {   // tartışma masası: camgöbeği halka
@@ -1358,9 +1761,14 @@ function sigdir(metin, genislik) {
 }
 
 function tahtaCiz(t, cerceve) {
-  const b = sahne.tahta; if (!b) return;
+  const T = sahne.tahta; if (!T) return;
   const simdi = zaman();
+  // tahta yerel koordinatta çizilir: görseldeki camın eğimi (egim) ve küçük camda yazı ölçeği (o) tek dönüşümle
+  const o = Math.min(1, Math.max(0.8, T.w / 400)), egim = T.egim || 0;
+  const b = { x: 0, y: 0, w: T.w / o, h: T.h / o };
+  const dunya = (x, y) => ({ x: T.x + x * o, y: T.y + (y + egim * x) * o });   // kıvılcımlar sahne koordinatında
   c.save();
+  c.translate(T.x, T.y); c.transform(1, egim, 0, 1, 0, 0); c.scale(o, o);
   if (cerceve) {   // yer tutucu: koyu cam pano, altın çerçeve (görselde tahta çizili gelecek)
     c.fillStyle = "rgba(8,26,34,.82)"; c.fillRect(b.x, b.y, b.w, b.h);
     c.strokeStyle = RENK.murekkep; c.lineWidth = 8; c.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
@@ -1422,7 +1830,8 @@ function tahtaCiz(t, cerceve) {
     if (pay < 1 && !HAREKET_AZ) {   // kalem ucu: yazının ucunda kıvılcım
       const ux = b.x + pad + 30 + c.measureText(metin).width + 3;
       c.fillStyle = "#ffffff"; c.fillRect(ux, y + 4, 3, 16);
-      if (Math.random() < 0.5) kivilcimlar.push({ metin: sec(["·", "*"]), x: ux, y: y + 10, t0: simdi, sure: 0.6, v: 30, renk: "#62f0ff" });
+      const d = dunya(ux, y + 10);
+      if (Math.random() < 0.5) kivilcimlar.push({ metin: sec(["·", "*"]), x: d.x, y: d.y, t0: simdi, sure: 0.6, v: 30, renk: "#62f0ff" });
     }
     if (proje && pay >= 1) {
       c.font = `600 13px ${YAZI}`; c.fillStyle = "rgba(160,240,255,.7)"; c.textAlign = "right";
@@ -1452,13 +1861,23 @@ function tuvalNoktasi(e) {
 }
 function ajanBul(p) {
   return herkes().sort((a, b) => b.y - a.y)
-    .find(a => Math.abs(p.x - a.x) < 42 * olcek(a.y) && p.y < a.y + 30 && p.y > a.y - 135 * olcek(a.y)) || null;
+    .find(a => Math.abs(p.x - a.x) < 42 * ajanOlcek(a.y) / 1.15 && p.y < a.y + 30 && p.y > a.y - 135 * ajanOlcek(a.y) / 1.15) || null;
 }
 tuval.addEventListener("mousemove", e => {
   const p = tuvalNoktasi(e), a = gecis ? null : ajanBul(p), ip = document.getElementById("ipucu");
   tahta.uzerinde = !a && !gecis && tahtaUstunde(p);
-  tuval.classList.toggle("uzerinde", !!a || tahta.uzerinde);
+  const z = !a && !tahta.uzerinde && !gecis ? vitrinBul(p) : null;
+  tuval.classList.toggle("uzerinde", !!a || tahta.uzerinde || !!(z && z.sahip));
   fareUstunde = a;
+  if (z) {   // vitrin: "Mark 39 · Araştırmacı" ya da bekleyen zırh
+    const yer = zirhYeri(galeri.zirhlar.indexOf(z));
+    const b = document.createElement("b"); b.textContent = z.sahip ? `${kisaZirh(z.ad)} · ${guzelAd(z.sahip)}` : z.ad;
+    const is = document.createElement("div");
+    is.textContent = z.sahip ? `${z.ad}: ${guzelAd(z.sahip)} giydi, vitrin boş` : "Vitrinde bekliyor: yeni gelen ajan giyer";
+    ip.replaceChildren(b, is);
+    ip.style.left = `${yer.x / GEN * p.r.width}px`; ip.style.top = `${(yer.ust - 6) / YUK * p.r.height}px`;
+    ip.hidden = false; return;
+  }
   if (!a) { ip.hidden = true; return; }
   const g = gorunurDurum(a);
   const ek = g === "calisiyor" ? ` · ${sureYaz(Date.now() - a.basladi)}` : "";
@@ -1472,11 +1891,17 @@ tuval.addEventListener("mousemove", e => {
   ip.hidden = false;
 });
 tuval.addEventListener("mouseleave", () => { document.getElementById("ipucu").hidden = true; fareUstunde = null; tahta.uzerinde = false; });
-const tahtaUstunde = p => { const b = sahne.tahta; return !!b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; };
+const tahtaUstunde = p => {
+  const b = sahne.tahta; if (!b) return false;
+  const y = p.y - (b.egim || 0) * (p.x - b.x);   // eğik cam
+  return p.x >= b.x && p.x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+};
 tuval.addEventListener("click", e => {
   if (gecis) return;
   const p = tuvalNoktasi(e), a = ajanBul(p);
   if (!a && tahtaUstunde(p)) { tahtaDuzenAc(true); return; }
+  const z = !a ? vitrinBul(p) : null;   // boş vitrine tıklayınca zırhın sahibi işaretlenir
+  if (z && z.sahip && ajanlar[z.sahip]) { isaretli = { ajan: z.sahip, bitis: zaman() + 2.5 }; return; }
   if (!a) return;
   isaretli = { ajan: a.anahtar, bitis: zaman() + 2.5 };
   if (gorunurDurum(a) === "bosta") balon(a, sec(["Buradayım", "Hazırım", "İş var mı?"]), 1.6);
@@ -1541,6 +1966,14 @@ async function bugunuOynat() {
     x.durum = x.pasif ? "uyuyor" : "bosta"; x.basladi = null; x.yol = []; x.x = x.ev.x; x.y = x.ev.y;
     x.tasinan = null; x.teslimde = false; x.ip = 0;
   }
+  // bugün zırh giyenler baştan oynar: zırh vitrinine döner, ajan kapının dışında bekler
+  galeriSifirla();
+  for (const o of liste) {
+    if (o.olay !== "zirh_giydi") continue;
+    const z = galeri.zirhlar.find(x => x.anahtar === o.ayrinti);
+    if (z) z.gorunum = "vitrin";
+    if (ajanlar[o.ajan]) ajanlar[o.ajan].gelmedi = true;
+  }
   for (const o of liste) {
     if (canliMod) return;
     olayIsle(o, { simdiZamanli: true });
@@ -1568,6 +2001,7 @@ function sifirla() {
     x.durum = x.pasif ? "uyuyor" : "bosta"; x.basladi = null; x.teslimde = false; x.tasinan = null;
     x.yol = []; x.yolSonu = null; x.x = x.ev.x; x.y = x.ev.y; x.temizlikte = false; x.supuruyor = 0;
   }
+  galeriSifirla();
   sefHalKur(null);
 }
 
@@ -1576,7 +2010,8 @@ const demoGecmisi = [];
 const DEMO_DEMIR_SIRASI = [
   ["proje-izci", "basladi"], ["arastirmaci", "basladi"], ["proje-izci", "bitti"], ["mekanik-donanim", "basladi"],
   ["arastirmaci", "bitti"], ["yazilim-yz", "basladi"], ["mekanik-donanim", "bitti"], ["seytanin-avukati", "basladi"],
-  ["yazilim-yz", "bitti"], ["seytanin-avukati", "bitti"], ["proje-mimari", "basladi"], ["proje-mimari", "bitti"],
+  ["yazilim-yz", "bitti"], ["elektronik", "basladi"], ["seytanin-avukati", "bitti"], ["proje-mimari", "basladi"],
+  ["elektronik", "bitti"], ["proje-mimari", "bitti"],
   ["sef", "tahta"], ["sef", "bekle"], ["sef", "bekle"], ["sef", "bekle"], ["sef", "bekle"], ["sef", "bekle"],
 ];
 const demoSayac = { orumcek: 0, demir: 0 };
@@ -2483,16 +2918,27 @@ function telegramGoster(d) {
 
 // Açılışta bir kez (0 token): .claude/agents/ altındaki her ajanın görseli, kartı ve masası var mı
 const EKSIK_ADI = { gorsel: "görsel", kart: "kart", masa: "masa" };
+let sonDenetim = null;   // galeri değişince (boş zırh kalmadı) kutu yeniden çizilir
 function ekipDenetimiGoster(s) {
+  sonDenetim = s;
   const kutu = document.getElementById("ekip-denetim"), sayac = document.getElementById("ekip-sayac");
   if (!s || s.hata) { sayac.textContent = ""; kutu.hidden = true; return; }
+  // zırh bekleyen ajan eksik sayılmaz (uygulama zırhı kendisi verir); yalnız galeride boş zırh kalmadıysa bilgi düşer
+  const zirhsiz = profil.galeri ? galeri.bosYok.filter(k => !zirhOf(k)) : [];
   const sorunlu = s.eksikler.length + s.fazla.length > 0;
   sayac.textContent = `${s.tam}/${s.toplam}`;
   sayac.className = `ekip-sayac ${sorunlu ? "eksik" : "tam"}`;
   sayac.title = sorunlu ? "Uygulamada eksik ajan var" : "Tanımlı tüm ajanlar ofiste";
-  kutu.hidden = !sorunlu;
-  if (!sorunlu) return;
-  const satirlar = s.eksikler.map(e => {
+  kutu.hidden = !sorunlu && !zirhsiz.length;
+  kutu.classList.toggle("bilgi", !sorunlu && zirhsiz.length > 0);
+  if (kutu.hidden) return;
+  const zirhSatiri = zirhsiz.length ? [(() => {
+    const li = document.createElement("li");
+    const ad = document.createElement("b"); ad.textContent = zirhsiz.map(adi).join(", ");
+    li.append(ad, " zırh bekliyor: galeride boş zırh kalmadı (yeni zırh görseli gerekiyor)");
+    return li;
+  })()] : [];
+  const satirlar = zirhSatiri.concat(s.eksikler.map(e => {
     const li = document.createElement("li");
     const ad = document.createElement("b"); ad.textContent = adi(e.ajan);
     li.append(ad, ` eksik: ${e.eksik.map(x => EKSIK_ADI[x] || x).join(", ")}`);
@@ -2502,15 +2948,21 @@ function ekipDenetimiGoster(s) {
     const ad = document.createElement("b"); ad.textContent = adi(f);
     li.append(ad, " ofiste var ama tanımı yok");
     return li;
-  }));
-  const baslik = document.createElement("p"); baslik.textContent = "Ekip denetimi";
+  })));
+  const baslik = document.createElement("p"); baslik.textContent = sorunlu ? "Ekip denetimi" : "Zırh galerisi";
   const ul = document.createElement("ul"); ul.append(...satirlar);
   kutu.replaceChildren(baslik, ul);
 }
 
+// Denetim "tanımı var, zırhı yok" derse (Demir) zırh dağıtımı başlar: giyinme sahnesi olayla oynar
 async function ekipDenetle() {
   const a = api(); if (!a || typeof a.ekip_denetimi !== "function") return;
-  try { ekipDenetimiGoster(await a.ekip_denetimi()); } catch (_) { ekipDenetimiGoster(null); }
+  const nesil = gecisNesli;
+  let s = null;
+  try { s = await a.ekip_denetimi(); } catch (_) { s = null; }
+  if (nesil !== gecisNesli) return;
+  ekipDenetimiGoster(s);
+  if (s && !s.hata && Array.isArray(s.zirh_bekliyor) && s.zirh_bekliyor.length) zirhlariDagit(s.zirh_bekliyor, s.atolye);
 }
 
 async function telegramYokla() {
@@ -3094,8 +3546,21 @@ const demoTahta = {
   ],
   guncelleme: demoTarihi(0, "21:30"),
 };
+// demo zırh atamaları (zirhlar.json'a yazılmaz). &giyinme=1 yoksa Elektronik Mark 40'ı çoktan giymiş sayılır;
+// &giyinme=1 ile zırhsız başlar, Demir açılınca demo zirh_ata giyinme sahnesini olayla oynatır.
+const demoZirh = { atanan: new URLSearchParams(location.search).has("giyinme") ? {} : { mark40: "elektronik" } };
 const DEMO_ATOLYE = {
   aktif: "orumcek",
+  async zirh_ata(ajan) {
+    if (this.aktif !== "demir") return { hata: "Bu atölyede zırh galerisi yok." };
+    if (!Object.hasOwn(DEMIR_AJANLAR, ajan)) return { hata: "Ajan bulunamadı." };
+    const var_ = zirhOf(ajan); if (var_) return { zirh: var_.anahtar, ad: var_.ad, yeni: false };
+    const bos = galeri.zirhlar.find(z => !z.sahip && !demoZirh.atanan[z.anahtar]);
+    if (!bos) return { hata: "Galeride boş zırh kalmadı.", bos_yok: true };
+    demoZirh.atanan[bos.anahtar] = ajan;
+    setTimeout(() => demoOlay(ajan, "zirh_giydi", bos.anahtar), 400);   // gerçek köprüde olay yoklamayla gelir
+    return { zirh: bos.anahtar, ad: bos.ad, yeni: true };
+  },
   async atolyeler() {
     return { aktif: this.aktif, liste: Object.entries(ATOLYELER).map(([anahtar, p]) => ({ anahtar, ad: p.ad, ekip: p.ekip,
       karar_tahtasi: !!SAHNELER[p.sahne].tahta })) };
@@ -3131,7 +3596,9 @@ function demoTahtaDegistir() {
 function demoAtolyeAcildi() {
   baglantiYaz(`Demo: ${profil.ad} · örnek olaylar`, "acik");
   const n = Object.keys(profil.ajanlar).length;
-  ekipDenetimiGoster({ toplam: n, tam: n, eksikler: [], fazla: [] });
+  const bekleyen = profil.galeri ? Object.keys(profil.ajanlar).filter(k => !zirhOf(k)) : [];
+  ekipDenetimiGoster({ toplam: n, tam: n, eksikler: [], fazla: [], zirh_bekliyor: bekleyen });
+  if (bekleyen.length) setTimeout(() => zirhlariDagit(bekleyen, aktifAtolye), 1200);
 }
 
 // demo ekip toplantısı (toplanti.py çıktısının yapısında; içerik uydurma)

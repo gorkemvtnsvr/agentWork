@@ -7,6 +7,8 @@ Uygulama açılışta ve atölye değişince Kopru.ekip_denetimi() ile aynı den
 Karşılaştırılan kaynaklar (yalnızca ADLAR okunur, ajan tanımlarının içeriği okunmaz):
   tanım : <atölye klasörü>/.claude/agents/<ajan>.md (+ şef: oturumun kendisi; + kod karakterleri, ör. temizlikçi)
   görsel: <sprite klasörü>/liste.json'da kare sayısı > 0 ve <sprite klasörü>/<ajan>/0.png var
+          Demir'de görsel ajan adıyla değil zırhla bulunur: zirhlar.json'da ajanın sahibi olduğu zırhın kareleri.
+          Tanımı olup zırhı olmayan ajan eksik sayılmaz, "zirh_bekliyor" listesine girer (uygulama zırhı kendisi verir).
   kart  : ofis.js → atölyenin ajan tablosu (ekip panelindeki kart: ad + iş tanımı)
   masa  : ofis.js → SAHNELER.<sahne>.konum (sahnedeki yeri)
 Atölye klasörü ayarlar/atolyeler.json'daki "klasor" alanından okunur (agentWork'e göre); yoksa varsayılan kullanılır.
@@ -25,6 +27,7 @@ SPRITE = KOK / "arayuz" / "sprite"
 OFIS_JS = KOK / "arayuz" / "ofis.js"
 ATOLYE_AYARI = PROJE / "ayarlar" / "atolyeler.json"
 ANAHTAR = re.compile(r'"([a-z0-9\-]+)"\s*:')
+ZIRH = re.compile(r"[a-z0-9][a-z0-9\-]{1,39}")   # zırh ve ajan anahtarı (zirhlar.json)
 
 # Atölye → ofis.js'teki bloklar ve görsel klasörü. Yeni atölye = yeni satır (+ ofis.js'te profil).
 ATOLYELER = {
@@ -32,8 +35,27 @@ ATOLYELER = {
                 "yardimci": {"caylak"},          # eğitim sahnesindeki öğrenci: ajan değil, görsel
                 "kod": {"temizlikci"}},          # model değil kod/kanca çalıştırır (.claude/agents'ta tanımı yok)
     "demir": {"klasor": "../demirAtolye", "kart": "const DEMIR_AJANLAR", "sahne": "demir", "sprite": SPRITE / "demir",
-              "yardimci": set(), "kod": set()},
+              "yardimci": set(), "kod": set(),
+              "galeri": SPRITE / "demir" / "zirhlar.json"},   # ajan → zırh eşlemesi (görsel zırhın adıyla)
 }
+
+
+def _sahiplik(yol: Path) -> dict[str, str]:
+    """zirhlar.json → {ajan: zırh anahtarı}. Bozuk dosya boş sayılır; bir ajana ilk zırhı geçerlidir."""
+    try:
+        ham = json.loads(yol.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    liste = ham.get("zirhlar") if isinstance(ham, dict) else None
+    sonuc: dict[str, str] = {}
+    for z in liste if isinstance(liste, list) else []:
+        if not isinstance(z, dict):
+            continue
+        anahtar, sahip = z.get("anahtar"), z.get("sahip")
+        if isinstance(anahtar, str) and ZIRH.fullmatch(anahtar) and isinstance(sahip, str) and ZIRH.fullmatch(sahip) \
+                and sahip not in sonuc:
+            sonuc[sahip] = anahtar
+    return sonuc
 
 
 def _blok(metin: str, baslangic: str) -> str:
@@ -87,26 +109,40 @@ def kaynaklar(atolye: str = "orumcek") -> dict[str, set[str]]:
         liste = {}
     if not isinstance(liste, dict):
         liste = {}
-    gorsel = {ad for ad, n in liste.items() if isinstance(n, int) and n > 0 and (sprite / ad / "0.png").exists()}
+    kareli = {ad for ad, n in liste.items() if isinstance(n, int) and n > 0 and (sprite / ad / "0.png").exists()}
+    if "galeri" in p:   # Demir: ajanın görseli sahibi olduğu zırhın kareleri
+        sahiplik = _sahiplik(p["galeri"])
+        gorsel = {ajan for ajan, zirh in sahiplik.items() if zirh in kareli}
+    else:
+        sahiplik, gorsel = None, kareli
     js = OFIS_JS.read_text(encoding="utf-8") if OFIS_JS.exists() else ""
     kart = _ust_anahtarlar(_blok(js, p["kart"]))
     masa = _ust_anahtarlar(_blok(_blok(_blok(js, "const SAHNELER"), f"{p['sahne']}:"), "konum:"))
-    return {"tanim": tanim, "gorsel": gorsel - p["yardimci"], "kart": kart, "masa": masa}
+    k = {"tanim": tanim, "gorsel": gorsel - p["yardimci"], "kart": kart, "masa": masa}
+    if sahiplik is not None:
+        k["zirhli"] = set(sahiplik)
+    return k
 
 
 def denetle(atolye: str = "orumcek") -> dict:
     if atolye not in ATOLYELER:
         return {"toplam": 0, "tam": 0, "eksikler": [], "fazla": [], "hata": True, "atolye": atolye}
     k = kaynaklar(atolye)
+    galeri = "zirhli" in k
+    # zırhı hiç olmayan tanımlı ajan: görseli eksik sayılmaz, zırh bekler (zırhı olup karesi yoksa gerçekten eksik)
+    bekleyen = sorted(k["tanim"] - k["zirhli"]) if galeri else []
     eksikler = []
     for ajan in sorted(k["tanim"]):
-        eksik = [ad for ad in ("gorsel", "kart", "masa") if ajan not in k[ad]]
+        eksik = [ad for ad in ("gorsel", "kart", "masa") if ajan not in k[ad] and not (ad == "gorsel" and ajan in bekleyen)]
         if eksik:
             eksikler.append({"ajan": ajan, "eksik": eksik})
     # Uygulamada olup tanımı silinmiş ajan (eski kalıntı)
     fazla = sorted((k["kart"] | k["masa"] | k["gorsel"]) - k["tanim"])
-    return {"toplam": len(k["tanim"]), "tam": len(k["tanim"]) - len(eksikler), "eksikler": eksikler, "fazla": fazla,
-            "atolye": atolye}
+    sonuc = {"toplam": len(k["tanim"]), "tam": len(k["tanim"]) - len(eksikler), "eksikler": eksikler, "fazla": fazla,
+             "atolye": atolye}
+    if galeri:
+        sonuc["zirh_bekliyor"] = bekleyen
+    return sonuc
 
 
 AD = {"gorsel": "karakter görseli", "kart": "ekip kartı", "masa": "masa (sahnedeki yer)"}
@@ -123,6 +159,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  EKSİK {e['ajan']}: " + ", ".join(AD[x] for x in e["eksik"]))
     for ad in s["fazla"]:
         print(f"  FAZLA {ad}: uygulamada var, .claude/agents/ altında tanımı yok")
+    for ad in s.get("zirh_bekliyor", []):   # bilgi: eksik sayılmaz, uygulama açılışta galeriden zırh verir
+        print(f"  ZIRH BEKLİYOR {ad}: tanımı var, zırhı yok (Demir açılınca vitrindeki ilk boş zırhı giyer)")
     return 1 if s["eksikler"] or s["fazla"] else 0
 
 

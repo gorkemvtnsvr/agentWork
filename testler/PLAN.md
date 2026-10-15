@@ -20,3 +20,6 @@
 # Test planı (2026-10-15)
 - Telegram şifresiz akış: telegram_kapi (hiz_asildi, acil_kilitle, oturumu_tazele, kilit-ac), mesaj_isle (kimlik -> 0 token -> kilit -> /kilitle -> hız -> tazele -> isle),
   kilitliyken claude çağrılmaz, sef_izinleri + bolmeler.json, şef modu yönlendirmesi, GUNDEM_ATFI, gonderi_baglantilari.
+
+# Test planı (2026-10-15 zırh galerisi)
+- ofis.galeri_oku (biçim zorlama), Kopru.zirhlar/zirh_ata (geçici GALERILER + atölye klasörü), sprite_hazirla.spritelari_hazirla (sentetik görsel), demir eşlemeleri. Gerçek zirhlar.json'a yazılmaz.

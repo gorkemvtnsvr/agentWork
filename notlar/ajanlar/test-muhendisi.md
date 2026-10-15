@@ -29,3 +29,6 @@
 ## 2026-10-15 atölyeler
 - testler/test_atolyeler.py (104 test) eklendi; test_ofis.py `olaylar` beklentisi `atolye` alanına uyduruldu.
 - Bulgu: atolyeler.py:17 ve atolyeye_aktar.py:28 regex `$` sondaki satır sonunu kabul ediyor (fullmatch/\Z). Rapor: notlar/test-raporlari/2026-10-15-atolyeler.md
+
+## 2026-10-15 zırh galerisi
+57 yeni test (test_atolyeler.py). 2 üretim hatası: galeri_oku sayısal anahtar kabulü (ofis.py:66), boş/görünmez ad anahtara düşmüyor (ofis.py:75). Rapor: notlar/test-raporlari/2026-10-15-zirh-galerisi.md.

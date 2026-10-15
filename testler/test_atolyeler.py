@@ -852,5 +852,475 @@ class EkipDenetleAtolyeTest(yardimci.GeciciVeriTest):
             ekip_denetle.main(["--atolye", "yok"])
 
 
+def galeri_yaz(yol: Path, zirhlar, **ek) -> Path:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(json.dumps({**ek, "zirhlar": zirhlar}, ensure_ascii=False), encoding="utf-8")
+    return yol
+
+
+class GaleriOkuTest(yardimci.GeciciVeriTest):
+    """ofis.galeri_oku: zirhlar.json'u biçime zorlar."""
+
+    def setUp(self):
+        super().setUp()
+        self.yol = self.veri / "zirhlar.json"
+
+    def oku(self, zirhlar):
+        return ofis.galeri_oku(galeri_yaz(self.yol, zirhlar))
+
+    def test_gecerli(self):
+        s = self.oku([{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik"}, {"anahtar": "mark2", "ad": "Mark II"}])
+        self.assertEqual(s, [{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik"},
+                             {"anahtar": "mark2", "ad": "Mark II", "sahip": None}])
+
+    def test_dosya_yok_ve_bozuk_json(self):
+        self.assertEqual(ofis.galeri_oku(self.veri / "yok.json"), [])
+        for ham in ("{bozuk", "", "[]", "null", "5", '"x"', '{"zirhlar": "x"}', '{"zirhlar": {"a": 1}}',
+                    '{"zirhlar": null}', "{}"):
+            with self.subTest(ham=ham):
+                self.yol.write_text(ham, encoding="utf-8")
+                self.assertEqual(ofis.galeri_oku(self.yol), [])
+
+    def test_liste_ogeleri_dict_degilse_atlanir(self):
+        self.assertEqual([z["anahtar"] for z in self.oku(["metin", 5, None, ["x"], {"anahtar": "mark1"}])], ["mark1"])
+
+    def test_gecersiz_anahtar_atlanir(self):
+        kotu = ["", "a", "A", "Mark1", "-ab", "a b", "../x", "x/y", "a\\b", "x" * 31, None, [], {}, "çay", "ab\n", "ab\x00"]
+        s = self.oku([{"anahtar": k, "ad": "x"} for k in kotu] + [{"ad": "anahtarsız"}])
+        self.assertEqual(s, [])
+
+    def test_anahtar_sinirlari(self):
+        for k in ("ab", "a" * 30, "a-", "a1", "9z"):
+            with self.subTest(k=k):
+                self.assertEqual([z["anahtar"] for z in self.oku([{"anahtar": k}])], [k])
+
+    def test_sayisal_anahtar_reddedilir(self):
+        # HATA ofis.py ZIRH_DESENI/galeri_oku: str(55) desene uyar, anahtar int olarak (55) kabul edilir
+        self.assertEqual(self.oku([{"anahtar": 55}, {"anahtar": 100}]), [])
+
+    def test_tekrar_eden_anahtar_ilki_kalir(self):
+        s = self.oku([{"anahtar": "mark1", "ad": "Birinci", "sahip": "a-b"}, {"anahtar": "mark1", "ad": "Ikinci"}])
+        self.assertEqual(len(s), 1)
+        self.assertEqual((s[0]["ad"], s[0]["sahip"]), ("Birinci", "a-b"))
+
+    def test_ayni_sahibe_ikinci_zirh_verilmez(self):
+        s = self.oku([{"anahtar": "z1", "sahip": "proje-izci"}, {"anahtar": "z2", "sahip": "proje-izci"},
+                      {"anahtar": "z3", "sahip": "elektronik"}])
+        self.assertEqual([z["sahip"] for z in s], ["proje-izci", None, "elektronik"])
+
+    def test_gecersiz_sahip_none_olur(self):
+        for sahip in ("../x", "A", "a", "x" * 41, "", 5, ["x"], {"a": 1}, "ab\n", "sef elektronik"):
+            with self.subTest(sahip=sahip):
+                self.assertIsNone(self.oku([{"anahtar": "z1", "sahip": sahip}])[0]["sahip"])
+
+    def test_sahip_sinirlari(self):
+        for sahip in ("ab", "a" * 40, "a-b-c"):
+            with self.subTest(sahip=sahip):
+                self.assertEqual(self.oku([{"anahtar": "z1", "sahip": sahip}])[0]["sahip"], sahip)
+
+    def test_gecersiz_sahip_ayni_sahibi_tuketmez(self):
+        s = self.oku([{"anahtar": "z1", "sahip": "../x"}, {"anahtar": "z2", "sahip": "elektronik"},
+                      {"anahtar": "z3", "sahip": "elektronik"}])
+        self.assertEqual([z["sahip"] for z in s], [None, "elektronik", None])
+
+    def test_ad_30_karakterle_sinirlanir(self):
+        self.assertEqual(self.oku([{"anahtar": "z1", "ad": "a" * 90}])[0]["ad"], "a" * 30)
+
+    def test_ad_gorunmez_ve_kontrol_karakter_temizligi(self):
+        s = self.oku([{"anahtar": "z1", "ad": "Ma\u200brk\u202e\x00 I\r\nI\ufeff"}])
+        self.assertEqual(s[0]["ad"], "Ma rk I I")
+        self.assertNotIn("\u200b", json.dumps(s, ensure_ascii=False))
+
+    def test_ad_yoksa_bossa_anahtara_duser(self):
+        for ad in (None, "", "   ", "\u200b\u200b", 0):
+            with self.subTest(ad=ad):
+                self.assertEqual(self.oku([{"anahtar": "z1", "ad": ad}])[0]["ad"], "z1")
+        self.assertEqual(self.oku([{"anahtar": "z1"}])[0]["ad"], "z1")
+
+    def test_ad_sayi_ve_liste_cokertmez(self):
+        for ad in (5, ["x"], {"a": 1}, True):
+            with self.subTest(ad=ad):
+                self.assertIsInstance(self.oku([{"anahtar": "z1", "ad": ad}])[0]["ad"], str)
+
+    def test_cikti_yalniz_uc_alan(self):
+        s = self.oku([{"anahtar": "z1", "ad": "x", "sahip": "ab", "gizli": "sızmasın", "yol": "C:/x"}])
+        self.assertEqual(set(s[0]), {"anahtar", "ad", "sahip"})
+
+    def test_sira_korunur(self):
+        self.assertEqual([z["anahtar"] for z in self.oku([{"anahtar": k} for k in ("zz", "aa", "mm")])], ["zz", "aa", "mm"])
+
+    def test_gercek_galeri_kaydi(self):
+        self.assertEqual(set(ofis.GALERILER), {"demir"})
+        self.assertEqual(ofis.GALERILER["demir"], ofis.KOK / "arayuz" / "sprite" / "demir" / "zirhlar.json")
+        if ofis.GALERILER["demir"].exists():   # yalnız okunur
+            s = ofis.galeri_oku(ofis.GALERILER["demir"])
+            self.assertGreater(len(s), 0)
+            sahipler = [z["sahip"] for z in s if z["sahip"]]
+            self.assertEqual(len(sahipler), len(set(sahipler)))
+
+
+class ZirhKopruTest(yardimci.GeciciVeriTest):
+    """Kopru.zirhlar / zirh_ata (galeri ve atölye klasörleri geçici dizinde)."""
+
+    def setUp(self):
+        super().setUp()
+        self.gercek = ofis.GALERILER["demir"]
+        self.gercek_once = self.gercek.read_bytes() if self.gercek.exists() else None
+        self.addCleanup(self.gercek_dokunulmadi)
+        self.galeri = self.veri / "sprite" / "zirhlar.json"
+        y = mock.patch.dict(ofis.GALERILER, {"demir": self.galeri})
+        y.start()
+        self.addCleanup(y.stop)
+        self.demir = atolye_kur(self.veri / "demirAtolye")
+        self.duz = atolye_kur(self.veri / "duzAtolye", karar_tahtasi=False, anahtar="duz")
+        self.ana_olaylar = self.veri / "ana_olaylar"
+        y2 = mock.patch.object(ofis, "OLAYLAR", self.ana_olaylar)
+        y2.start()
+        self.addCleanup(y2.stop)
+        self.kopru = ofis.Kopru()
+        self.kopru._atolyeler = {"orumcek": atolyeler.VARSAYILAN, "demir": self.demir, "duz": self.duz}
+        self.kopru.atolye_sec("demir")
+        for ad in ("proje-izci", "elektronik", "mekanik-donanim"):
+            self.tanim(ad)
+
+    def gercek_dokunulmadi(self):
+        sonra = self.gercek.read_bytes() if self.gercek.exists() else None
+        self.assertEqual(sonra, self.gercek_once, "gerçek zirhlar.json değişti")
+
+    def tanim(self, ad):
+        yol = self.demir.tanimlar / f"{ad}.md"
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        yol.write_text("x", encoding="utf-8")
+
+    def galeri_kur(self, zirhlar=None, **ek):
+        zirhlar = zirhlar if zirhlar is not None else [{"anahtar": "mark1", "ad": "Mark I", "sahip": None},
+                                                       {"anahtar": "mark2", "ad": "Mark II", "sahip": None}]
+        return galeri_yaz(self.galeri, zirhlar, **ek)
+
+    def disk(self):
+        return json.loads(self.galeri.read_text(encoding="utf-8"))
+
+    def olaylar(self):
+        d = self.demir.olaylar / f"{date.today().isoformat()}.jsonl"
+        return [json.loads(s) for s in d.read_text(encoding="utf-8").splitlines()] if d.exists() else []
+
+    # --- zirhlar ---
+    def test_zirhlar_demirde(self):
+        self.galeri_kur()
+        s = self.kopru.zirhlar()
+        self.assertEqual(s["atolye"], "demir")
+        self.assertEqual([z["anahtar"] for z in s["zirhlar"]], ["mark1", "mark2"])
+
+    def test_zirhlar_galeri_dosyasi_yoksa_bos(self):
+        self.assertEqual(self.kopru.zirhlar(), {"atolye": "demir", "zirhlar": []})
+
+    def test_zirhlar_demir_disinda_hata(self):
+        self.galeri_kur()
+        for anahtar in ("orumcek", "duz"):
+            with self.subTest(a=anahtar):
+                self.kopru.atolye_sec(anahtar)
+                self.assertEqual(self.kopru.zirhlar(), {"hata": "Bu atölyede zırh galerisi yok."})
+
+    def test_zirhlar_klasor_sizdirmaz(self):
+        self.galeri_kur()
+        self.assertNotIn(str(self.veri), json.dumps(self.kopru.zirhlar()))
+
+    # --- zirh_ata ---
+    def test_ata_demir_disinda_hata_ve_yazmaz(self):
+        self.galeri_kur()
+        once = self.galeri.read_bytes()
+        for anahtar in ("orumcek", "duz"):
+            with self.subTest(a=anahtar):
+                self.kopru.atolye_sec(anahtar)
+                self.assertEqual(self.kopru.zirh_ata("elektronik"), {"hata": "Bu atölyede zırh galerisi yok."})
+        self.assertEqual(self.galeri.read_bytes(), once)
+        self.assertEqual(self.olaylar(), [])
+
+    def test_ata_gecersiz_ajan_adi(self):
+        self.galeri_kur()
+        once = self.galeri.read_bytes()
+        (self.demir.klasor / ".claude" / "x.md").parent.mkdir(parents=True, exist_ok=True)
+        (self.demir.klasor / ".claude" / "x.md").write_text("x", encoding="utf-8")
+        kotu = ["../x", "..\\x", "../../.claude/x", "", "A", "Elektronik", "a", "x" * 41, "elektronik.md",
+                "elektronik\n", "elektronik\x00", "elek tronik", "/elektronik", None, 5, ["elektronik"],
+                {"a": 1}, True, b"elektronik"]
+        for k in kotu:
+            with self.subTest(k=k):
+                self.assertEqual(self.kopru.zirh_ata(k), {"hata": "Ajan bulunamadı."})
+        self.assertEqual(self.galeri.read_bytes(), once)
+        self.assertEqual(self.olaylar(), [])
+
+    def test_ata_tanim_dosyasi_yok(self):
+        self.galeri_kur()
+        self.assertEqual(self.kopru.zirh_ata("olmayan-ajan"), {"hata": "Ajan bulunamadı."})
+        self.assertEqual(self.disk()["zirhlar"][0]["sahip"], None)
+        self.assertEqual(self.olaylar(), [])
+
+    def test_ata_tanim_klasorse_reddedilir(self):
+        self.galeri_kur()
+        (self.demir.tanimlar / "klasor-ajan.md").mkdir()
+        self.assertEqual(self.kopru.zirh_ata("klasor-ajan"), {"hata": "Ajan bulunamadı."})
+
+    def test_ata_tanim_klasoru_hic_yoksa(self):
+        self.galeri_kur()
+        self.kopru._atolyeler["demir"] = atolye_kur(self.veri / "bosAtolye", anahtar="demir")
+        self.assertEqual(self.kopru.zirh_ata("elektronik"), {"hata": "Ajan bulunamadı."})
+
+    def test_ata_tanim_icerigi_okunmaz(self):
+        self.galeri_kur()
+        with mock.patch.object(Path, "read_text", side_effect=lambda *a, **k: self.fail("içerik okundu")) as _, \
+                mock.patch.object(ofis, "galeri_oku", return_value=[{"anahtar": "z", "ad": "z", "sahip": None}]), \
+                mock.patch.object(ofis, "_json_oku", return_value={}), mock.patch.object(ofis, "_json_yaz"), \
+                mock.patch.object(ofis, "olay_yaz"):
+            self.assertTrue(self.kopru.zirh_ata("elektronik")["yeni"])
+
+    def test_ata_ilk_bos_zirh_atanir_ve_yazilir(self):
+        self.galeri_kur([{"anahtar": "mark1", "ad": "Mark I", "sahip": "proje-izci"},
+                         {"anahtar": "mark2", "ad": "Mark II", "sahip": None},
+                         {"anahtar": "mark3", "ad": "Mark III", "sahip": None}])
+        self.assertEqual(self.kopru.zirh_ata("elektronik"), {"zirh": "mark2", "ad": "Mark II", "yeni": True})
+        z = self.disk()["zirhlar"]
+        self.assertEqual([x["sahip"] for x in z], ["proje-izci", "elektronik", None])
+        self.assertFalse(self.galeri.with_suffix(".tmp").exists())
+
+    def test_ata_diger_galeri_alanlari_korunur(self):
+        self.galeri_kur(surum=3, aciklama="not")
+        self.kopru.zirh_ata("elektronik")
+        d = self.disk()
+        self.assertEqual((d["surum"], d["aciklama"]), (3, "not"))
+
+    def test_ata_dosyadaki_gecersiz_oge_yazimda_temizlenir(self):
+        self.galeri_kur(["ham", {"anahtar": "../x"}, {"anahtar": "mark1", "ad": "M\u200b1"}])
+        self.kopru.zirh_ata("elektronik")
+        self.assertEqual(self.disk()["zirhlar"], [{"anahtar": "mark1", "ad": "M 1", "sahip": "elektronik"}])
+
+    def test_ata_zaten_zirhli_yeni_false_ve_yazmaz(self):
+        self.galeri_kur([{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik"},
+                         {"anahtar": "mark2", "ad": "Mark II", "sahip": None}])
+        once = self.galeri.read_bytes()
+        for _ in range(2):
+            self.assertEqual(self.kopru.zirh_ata("elektronik"), {"zirh": "mark1", "ad": "Mark I", "yeni": False})
+        self.assertEqual(self.galeri.read_bytes(), once)
+        self.assertEqual(self.olaylar(), [])
+
+    def test_ata_zaten_zirhli_olsa_bile_bos_yok_demez(self):
+        self.galeri_kur([{"anahtar": "mark1", "ad": "Mark I", "sahip": "elektronik"}])
+        self.assertFalse(self.kopru.zirh_ata("elektronik")["yeni"])
+
+    def test_ata_olay_atolye_olay_klasorune(self):
+        self.galeri_kur()
+        self.kopru.zirh_ata("elektronik")
+        o = self.olaylar()
+        self.assertEqual(len(o), 1)
+        self.assertEqual((o[0]["ajan"], o[0]["olay"], o[0]["ayrinti"]), ("elektronik", "zirh_giydi", "mark1"))
+        self.assertFalse(self.ana_olaylar.exists())
+
+    def test_ata_olay_aktif_atolye_ne_olursa_olsun_demir_klasorune(self):
+        # aktif=demir iken olay, atölyenin kendi klasörüne gider (ana veri/olaylar'a değil)
+        self.galeri_kur()
+        with mock.patch.object(ofis, "olay_yaz") as o:
+            self.kopru.zirh_ata("elektronik")
+        o.assert_called_once_with("elektronik", "zirh_giydi", "mark1", klasor=self.demir.olaylar)
+
+    def test_ata_iki_ajan_iki_farkli_zirh(self):
+        self.galeri_kur()
+        a = self.kopru.zirh_ata("elektronik")
+        b = self.kopru.zirh_ata("proje-izci")
+        self.assertEqual((a["zirh"], b["zirh"]), ("mark1", "mark2"))
+        self.assertEqual([x["sahip"] for x in self.disk()["zirhlar"]], ["elektronik", "proje-izci"])
+        self.assertEqual(len(self.olaylar()), 2)
+
+    def test_ata_bos_zirh_kalmazsa_bos_yok(self):
+        self.galeri_kur()
+        self.kopru.zirh_ata("elektronik")
+        self.kopru.zirh_ata("proje-izci")
+        once = self.galeri.read_bytes()
+        self.assertEqual(self.kopru.zirh_ata("mekanik-donanim"), {"hata": "Galeride boş zırh kalmadı.", "bos_yok": True})
+        self.assertEqual(self.galeri.read_bytes(), once)
+        self.assertEqual(len(self.olaylar()), 2)
+
+    def test_ata_galeri_yoksa_veya_bossa_bos_yok(self):
+        self.assertTrue(self.kopru.zirh_ata("elektronik").get("bos_yok"))   # dosya yok
+        self.assertFalse(self.galeri.exists())                              # yoktan dosya yaratılmaz
+        self.galeri_kur([])
+        self.assertTrue(self.kopru.zirh_ata("elektronik").get("bos_yok"))
+
+    def test_ata_bozuk_galeri_uzerine_yazilmaz(self):
+        self.galeri.parent.mkdir(parents=True)
+        self.galeri.write_text("{bozuk", encoding="utf-8")
+        self.assertTrue(self.kopru.zirh_ata("elektronik").get("bos_yok"))
+        self.assertEqual(self.galeri.read_text(encoding="utf-8"), "{bozuk")
+
+    def test_ata_yazilamazsa_hata_ve_olay_yok(self):
+        self.galeri_kur()
+        once = self.galeri.read_bytes()
+        with mock.patch.object(ofis, "_json_yaz", side_effect=OSError("dolu")):
+            self.assertEqual(self.kopru.zirh_ata("elektronik"), {"hata": "Galeri yazılamadı."})
+        self.assertEqual(self.galeri.read_bytes(), once)
+        self.assertEqual(self.olaylar(), [])
+
+    def test_ata_kapi_gerektirmez_ve_panel_kilitliyken_calisir(self):
+        # Kasıtlı: zırh atama salt görsel eşleme; kapı kapalıyken de çalışır (kapı kapalıysa ofis yine de açılır)
+        self.galeri_kur()
+        self.assertFalse(self.kopru._kapi.acik)
+        self.assertTrue(self.kopru.zirh_ata("elektronik")["yeni"])
+
+    def test_ata_yol_enjeksiyonu_gercek_dosyaya_ulasmaz(self):
+        self.galeri_kur()
+        gercek = ofis.PROJE / "CLAUDE"
+        self.assertEqual(self.kopru.zirh_ata("../../agentWork/CLAUDE"), {"hata": "Ajan bulunamadı."})
+        self.assertFalse(gercek.with_suffix(".md.tmp").exists())
+
+
+try:
+    from test_ofis import sprite as sprite_modul   # numpy/PIL yoksa None
+    from PIL import Image, ImageDraw
+except ImportError:
+    sprite_modul = None
+
+
+def sayfa_ciz(yol: Path, kutular, boyut=768, kirinti=False):
+    """Beyaz zeminde kalın koyu çizgili, içi renkli dikdörtgenler: sentetik 'karakter sayfası'."""
+    g = Image.new("RGB", (boyut, boyut), (255, 255, 255))
+    c = ImageDraw.Draw(g)
+    for x0, y0, x1, y1 in kutular:
+        c.rectangle((x0, y0, x1, y1), outline=(0, 0, 0), width=6, fill=(210, 120, 60))
+    if kirinti:
+        c.rectangle((700, 700, 705, 705), outline=(0, 0, 0), width=6, fill=(0, 0, 0))
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    g.save(yol)
+    return yol
+
+
+IKI_SATIR = [(20 + 180 * i, 50, 140 + 180 * i, 200) for i in range(4)] + \
+            [(20 + 180 * i, 350, 140 + 180 * i, 500) for i in range(4)]
+
+
+@unittest.skipIf(sprite_modul is None, "numpy/PIL yok")
+class SpriteHazirlaTest(yardimci.GeciciVeriTest):
+    def setUp(self):
+        super().setUp()
+        self.ham = self.veri / "ham"
+        self.cikti = self.veri / "cikti"
+        self.gercek_demir = sprite_modul.CIKTI / "demir" / "zirhlar.json"
+        self.once = self.gercek_demir.read_bytes() if self.gercek_demir.exists() else None
+        self.addCleanup(lambda: self.assertEqual(
+            self.gercek_demir.read_bytes() if self.gercek_demir.exists() else None, self.once))
+
+    def calistir(self, ham=None, cikti=None):
+        with redirect_stdout(io.StringIO()) as c:
+            sprite_modul.spritelari_hazirla(ham or self.ham, cikti or self.cikti)
+        return c.getvalue()
+
+    def liste(self, cikti=None):
+        return json.loads(((cikti or self.cikti) / "liste.json").read_text(encoding="utf-8"))
+
+    def test_kareler_bolunur_ve_liste_yazilir(self):
+        sayfa_ciz(self.ham / "mark1.png", IKI_SATIR[:4])
+        cikti = self.calistir()
+        self.assertIn("mark1: 4 kare", cikti)
+        self.assertEqual(self.liste(), {"mark1": 4})
+        pngler = sorted(p.name for p in (self.cikti / "mark1").glob("*.png"))
+        self.assertEqual(pngler, ["0.png", "1.png", "2.png", "3.png"])
+
+    def test_kareler_ayni_tuvalde_ve_hedef_boyda(self):
+        sayfa_ciz(self.ham / "mark1.png", IKI_SATIR[:3])
+        self.calistir()
+        boyutlar = {Image.open(p).size for p in (self.cikti / "mark1").glob("*.png")}
+        self.assertEqual(len(boyutlar), 1)
+        self.assertEqual(boyutlar.pop()[1], sprite_modul.HEDEF_BOY + 2)
+        self.assertEqual(Image.open(self.cikti / "mark1" / "0.png").mode, "RGBA")
+
+    def test_kare_bulunamazsa_atlanir_liste_yine_yazilir(self):
+        self.ham.mkdir()
+        Image.new("RGB", (768, 768), (255, 255, 255)).save(self.ham / "bos.png")
+        sayfa_ciz(self.ham / "mark2.png", IKI_SATIR[:2])
+        cikti = self.calistir()
+        self.assertIn("bos: kare bulunamadı", cikti)
+        self.assertFalse((self.cikti / "bos").exists())
+        self.assertEqual(self.liste(), {"mark2": 2})
+
+    def test_hic_png_yoksa_bos_liste(self):
+        self.ham.mkdir()
+        self.calistir()
+        self.assertEqual(self.liste(), {})
+
+    def test_ham_klasoru_yoksa_cokmez_bos_liste(self):
+        self.calistir()
+        self.assertEqual(self.liste(), {})
+
+    def test_en_fazla_kare(self):
+        sayfa_ciz(self.ham / "mark1.png", IKI_SATIR)
+        self.calistir()
+        self.assertEqual(self.liste(), {"mark1": sprite_modul.EN_FAZLA_KARE})
+
+    def test_disla_demir_rescue(self):
+        self.assertEqual(sprite_modul.DISLA["rescue"], (5, 6, 7))
+        sayfa_ciz(self.ham / "rescue.png", IKI_SATIR)
+        self.calistir()
+        self.assertEqual(self.liste(), {"rescue": 5})   # 8 kare - 3 elenen
+
+    def test_kenara_kesik_ve_kirinti_elenir(self):
+        sayfa_ciz(self.ham / "mark1.png", [(0, 50, 120, 200), (200, 50, 320, 200), (400, 50, 520, 200)], kirinti=True)
+        self.calistir()
+        self.assertEqual(self.liste(), {"mark1": 2})   # soldaki kenara kesik, köşedeki küçük parça kırıntı
+
+    def test_yeniden_calistirma_eski_kareleri_siler(self):
+        sayfa_ciz(self.ham / "mark1.png", IKI_SATIR[:4])
+        self.calistir()
+        sayfa_ciz(self.ham / "mark1.png", IKI_SATIR[:2])
+        self.calistir()
+        self.assertEqual(sorted(p.name for p in (self.cikti / "mark1").glob("*.png")), ["0.png", "1.png"])
+        self.assertEqual(self.liste(), {"mark1": 2})
+
+    def test_png_olmayan_dosya_yok_sayilir(self):
+        self.ham.mkdir()
+        (self.ham / "not.txt").write_text("x", encoding="utf-8")
+        (self.ham / "alt").mkdir()
+        self.calistir()
+        self.assertEqual(self.liste(), {})
+
+    def test_liste_sirali(self):
+        for ad in ("zz", "aa"):
+            sayfa_ciz(self.ham / f"{ad}.png", IKI_SATIR[:2])
+        self.calistir()
+        self.assertEqual(list(self.liste()), ["aa", "zz"])
+
+    def test_demir_eslemeleri(self):
+        self.assertEqual(sprite_modul.ATOLYE_SPRITELARI, ("demir",))
+        self.assertEqual(sprite_modul.ARKA_PLANLAR["demir/genis.png"], "arka_plan_demir.png")
+        self.assertEqual(sprite_modul.ARKA_PLANLAR["atolye/genis.png"], "arka_plan_atolye.png")
+
+    def test_arka_plan_demir_1600x900(self):
+        kok = self.veri / "ofis"
+        (kok / "varliklar" / "demir").mkdir(parents=True)
+        (kok / "arayuz").mkdir()
+        Image.new("RGB", (400, 225), (10, 20, 30)).save(kok / "varliklar" / "demir" / "genis.png")
+        with mock.patch.object(sprite_modul, "KOK", kok):
+            sprite_modul.arka_plani_hazirla()
+        self.assertEqual(Image.open(kok / "arayuz" / "arka_plan_demir.png").size, (1600, 900))
+        self.assertFalse((kok / "arayuz" / "arka_plan_atolye.png").exists())   # ham yoksa atlanır
+
+    def test_main_demir_alt_klasoru_ayri_cikti_ve_liste(self):
+        sayfa_ciz(self.ham / "ana-ajan.png", IKI_SATIR[:2])
+        sayfa_ciz(self.ham / "demir" / "mark1.png", IKI_SATIR[:3])
+        with mock.patch.object(sprite_modul, "HAM", self.ham), mock.patch.object(sprite_modul, "CIKTI", self.cikti), \
+                mock.patch.object(sprite_modul, "ikonlari_hazirla"), mock.patch.object(sprite_modul, "arka_plani_hazirla"), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(sprite_modul.main(), 0)
+        self.assertEqual(self.liste(), {"ana-ajan": 2})
+        self.assertEqual(self.liste(self.cikti / "demir"), {"mark1": 3})
+        self.assertTrue((self.cikti / "demir" / "mark1" / "0.png").is_file())
+        self.assertFalse((self.cikti / "demir" / "zirhlar.json").exists())   # galeriyi betik yazmaz
+
+    def test_main_demir_ham_klasoru_yoksa_atlanir(self):
+        sayfa_ciz(self.ham / "ana-ajan.png", IKI_SATIR[:2])
+        with mock.patch.object(sprite_modul, "HAM", self.ham), mock.patch.object(sprite_modul, "CIKTI", self.cikti), \
+                mock.patch.object(sprite_modul, "ikonlari_hazirla"), mock.patch.object(sprite_modul, "arka_plani_hazirla"), \
+                redirect_stdout(io.StringIO()):
+            sprite_modul.main()
+        self.assertFalse((self.cikti / "demir").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

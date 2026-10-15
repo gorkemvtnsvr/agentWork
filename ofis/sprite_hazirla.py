@@ -27,7 +27,9 @@ KOYU = 70              # dış çizgi parlaklık eşiği
 # ogretmen: ilk satır çubuksuz/kitapsız, 5. kare sırttan görünüm; caylak: 3. ve 7. kare sırttan görünüm
 # temizlikci: 3. kare kırmızı şapkalı (diğerleri sarı)
 DISLA = {"arastirma-izci": (2,), "tasarruf-denetcisi": (2,), "ogretmen": (0, 1, 5), "caylak": (3, 7),
-         "temizlikci": (3,)}
+         "temizlikci": (3,),
+         # Demir zırhları (anahtar zırh adı): rescue 6-8. kareler küçük/çömelmiş
+         "rescue": (5, 6, 7)}
 
 
 def karakter_maskesi(g: Image.Image) -> list[list[bool]]:
@@ -147,7 +149,10 @@ def ikonlari_hazirla() -> None:
 
 
 # Higgsfield ham çıktısı (varliklar/) → uygulamadaki sahne görseli (1600×900)
-ARKA_PLANLAR = {"atolye/genis.png": "arka_plan_atolye.png"}
+ARKA_PLANLAR = {"atolye/genis.png": "arka_plan_atolye.png", "demir/genis.png": "arka_plan_demir.png"}
+# Diğer atölyelerin sprite'ları: varliklar/ham/<atölye>/<ad>.png → arayuz/sprite/<atölye>/<ad>/ (+ kendi liste.json'u).
+# Demir'de <ad> zırhın anahtarıdır (sprite/demir/zirhlar.json ajanı zırha bağlar).
+ATOLYE_SPRITELARI = ("demir",)
 
 
 def arka_plani_hazirla() -> None:
@@ -157,17 +162,15 @@ def arka_plani_hazirla() -> None:
             Image.open(ham).convert("RGB").resize((1600, 900), Image.LANCZOS).save(KOK / "arayuz" / hedef, optimize=True)
 
 
-def main() -> int:
-    ikonlari_hazirla()
-    arka_plani_hazirla()
+def spritelari_hazirla(ham: Path, cikti: Path) -> None:
     liste = {}
-    for yol in sorted(HAM.glob("*.png")):
+    for yol in sorted(ham.glob("*.png")):
         ajan = yol.stem
         kareler = kareleri_bul(yol)
         if not kareler:
             print(f"{ajan}: kare bulunamadı")
             continue
-        klasor = CIKTI / ajan
+        klasor = cikti / ajan
         klasor.mkdir(parents=True, exist_ok=True)
         for eski in klasor.glob("*.png"):
             eski.unlink()
@@ -175,7 +178,17 @@ def main() -> int:
             kare.save(klasor / f"{i}.png")
         liste[ajan] = len(kareler)
         print(f"{ajan}: {len(kareler)} kare")
-    (CIKTI / "liste.json").write_text(json.dumps(liste, ensure_ascii=False, indent=1), encoding="utf-8")
+    cikti.mkdir(parents=True, exist_ok=True)
+    (cikti / "liste.json").write_text(json.dumps(liste, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def main() -> int:
+    ikonlari_hazirla()
+    arka_plani_hazirla()
+    spritelari_hazirla(HAM, CIKTI)
+    for atolye in ATOLYE_SPRITELARI:
+        if (HAM / atolye).is_dir():
+            spritelari_hazirla(HAM / atolye, CIKTI / atolye)
     return 0
 
 

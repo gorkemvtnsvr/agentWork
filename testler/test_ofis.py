@@ -387,5 +387,80 @@ class DislaTest(unittest.TestCase):
         self.assertEqual(sprite.DISLA["caylak"], (3, 7))
 
 
+sys.path.insert(0, str(yardimci.KOK / "ofis"))
+import ekip_denetle  # noqa: E402
+
+
+class ZirhGalerisiDenetimTest(yardimci.GeciciVeriTest):
+    """ekip_denetle (demir): görsel zırh eşlemesiyle bulunur; zırhsız tanımlı ajan eksik değil, zirh_bekliyor."""
+
+    def kur(self, sahiplik, kareli=("mark1", "mark2")):
+        sprite = self.veri / "sprite"
+        for z in kareli:
+            (sprite / z).mkdir(parents=True)
+            (sprite / z / "0.png").write_bytes(b"x")
+        (sprite / "liste.json").write_text(json.dumps({z: 6 for z in kareli}), encoding="utf-8")
+        galeri = sprite / "zirhlar.json"
+        galeri.write_text(json.dumps({"zirhlar": [{"anahtar": z, "ad": z, "sahip": s} for z, s in sahiplik]}),
+                          encoding="utf-8")
+        tanim = self.veri / "demir" / ".claude" / "agents"
+        tanim.mkdir(parents=True)
+        for ad in ("proje-izci", "elektronik"):
+            (tanim / f"{ad}.md").write_text("x", encoding="utf-8")
+        ayar = self.veri / "ayar.json"
+        ayar.write_text(json.dumps({"atolyeler": [{"anahtar": "demir", "klasor": str(self.veri / "demir")}]}),
+                        encoding="utf-8")
+        p = {**ekip_denetle.ATOLYELER["demir"], "sprite": sprite, "galeri": galeri}
+        for yama in (mock.patch.dict(ekip_denetle.ATOLYELER, {"demir": p}),
+                     mock.patch.object(ekip_denetle, "ATOLYE_AYARI", ayar)):
+            yama.start()
+            self.addCleanup(yama.stop)
+
+    def test_zirhsiz_ajan_eksik_sayilmaz(self):
+        self.kur([("mark1", "proje-izci"), ("mark2", "sef"), ("mark3", None)])
+        s = ekip_denetle.denetle("demir")
+        self.assertEqual(s["zirh_bekliyor"], ["elektronik"])
+        self.assertNotIn("gorsel", {x for e in s["eksikler"] if e["ajan"] == "elektronik" for x in e["eksik"]})
+        self.assertNotIn("proje-izci", {e["ajan"] for e in s["eksikler"] if "gorsel" in e["eksik"]})
+
+    def test_zirhi_var_karesi_yoksa_gorsel_eksik(self):
+        self.kur([("mark9", "proje-izci")])
+        s = ekip_denetle.denetle("demir")
+        self.assertIn("gorsel", next(e["eksik"] for e in s["eksikler"] if e["ajan"] == "proje-izci"))
+        self.assertNotIn("proje-izci", s["zirh_bekliyor"])
+
+    def test_tanimsiz_sahip_fazla(self):
+        self.kur([("mark1", "eski-ajan")])
+        self.assertIn("eski-ajan", ekip_denetle.denetle("demir")["fazla"])
+
+    def test_bozuk_galeri_cokmez(self):
+        self.kur([])
+        ekip_denetle.ATOLYELER["demir"]["galeri"].write_text("{bozuk", encoding="utf-8")
+        s = ekip_denetle.denetle("demir")
+        self.assertIn("elektronik", s["zirh_bekliyor"])
+
+    def test_orumcek_ciktisinda_zirh_yok(self):
+        self.assertNotIn("zirh_bekliyor", ekip_denetle.denetle("orumcek"))
+
+
+class DemirSahnesiTest(unittest.TestCase):
+    """ofis.js ile galeri dosyaları tutarlı: her zırhın karesi var, 11 vitrin, kadronun hepsinin masası var."""
+
+    def test_galeri_ve_sahne(self):
+        demir = yardimci.KOK / "ofis" / "arayuz" / "sprite" / "demir"
+        zirhlar = json.loads((demir / "zirhlar.json").read_text(encoding="utf-8"))["zirhlar"]
+        liste = json.loads((demir / "liste.json").read_text(encoding="utf-8"))
+        for z in zirhlar:
+            self.assertGreater(liste.get(z["anahtar"], 0), 0, z["anahtar"])
+        js = (yardimci.KOK / "ofis" / "arayuz" / "ofis.js").read_text(encoding="utf-8")
+        sahne = ekip_denetle._blok(ekip_denetle._blok(js, "const SAHNELER"), "demir:")
+        self.assertEqual(sahne.split("vitrinler:")[1].split(".map")[0].count("["), 12)   # dış dizi + 11 vitrin
+        kart = ekip_denetle._ust_anahtarlar(ekip_denetle._blok(js, "const DEMIR_AJANLAR"))
+        masa = ekip_denetle._ust_anahtarlar(ekip_denetle._blok(sahne, "konum:"))
+        self.assertEqual(kart, masa)
+        self.assertIn("elektronik", kart)
+        self.assertGreaterEqual(sahne.split("yuvalar:")[1].split("]")[0].count("{"), len(kart) - 1)
+
+
 if __name__ == "__main__":
     unittest.main()
