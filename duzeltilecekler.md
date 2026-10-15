@@ -30,7 +30,9 @@
   işaret yazmadığı için sonraki açılışta tamamlanır.
 - 6: Yapıldı. `\agentWork\Sabah rutini kontrol` 10:00, `sabah_rutini.ps1 -Kontrol` (makine o saatte kapalıysa çalışmaz;
   açılışta zaten rutin çalışır).
-- 7: Görkem'de: Ayarlar > Windows Update > Gelişmiş > Etkin saatler.
+- 7: Görkem'de: Ayarlar > Windows Update > Gelişmiş > Etkin saatler **07:00-01:00** (en fazla 18 sa; 08:00, 10:00, 21:00,
+  22:30 görevleri içinde). Ek: Hesaplar > Oturum açma seçenekleri > "güncelleme sonrası kurulumu otomatik tamamlamak için
+  oturum açma bilgilerimi kullan" açık olmalı; yoksa yeniden başlatma sonrası oturum açılmaz ve rutin bekler.
 
 ## Akış
 Şef yazar → kalite-kontrolcu ONAY → commit + push. Görev Zamanlayıcı ayarı (1, 2) Görkem'in onayıyla uygulanır.
