@@ -211,7 +211,9 @@ class RutinTurTest(unittest.TestCase):
         sonuc = self.kopru.rutin_calistir()
         self.popen.assert_called_once()
         self.assertNotIn("-Yalniz", self._komut())
-        self.assertTrue(self._komut()[-1].endswith("sabah_rutini.ps1"))
+        # Elle tam tur günde-bir-kez korumasından muaf: -Zorla ile çağrılır
+        self.assertTrue(self._komut()[-2].endswith("sabah_rutini.ps1"))
+        self.assertEqual(self._komut()[-1], "-Zorla")
         self.assertNotIn("hata", sonuc)
 
     def test_izinli_ajanlar_dogru_yalniz_degeri(self):

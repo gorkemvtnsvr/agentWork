@@ -3,7 +3,9 @@
 # Ajanlar not dosyalarini okumaz/yazmaz: orkestratorun "<ajan>: <ozet>" satirlarini KOD not dosyalarina ekler.
 # -Yalniz posta|arastirma|sosyal: Ajan Ofisi'nden tek ajan turu (Gorkem 2026-10-14). Yalniz o ajanin verisi
 # cekilir, yalniz o ajan calisir, Telegram'a yalniz onun bolumu gider; 08:15 beklenmez.
-param([ValidateSet("", "posta", "arastirma", "sosyal")][string]$Yalniz = "")
+# -Zorla: Ajan Ofisi'nden elle tam tur (gunde-bir-kez ve 08:00 oncesi korumasi uygulanmaz).
+# -Kontrol: 10:00 zamanli denetim; tam tur bugun bitmediyse ve calismiyorsa Telegram'dan uyarir (0 token).
+param([ValidateSet("", "posta", "arastirma", "sosyal")][string]$Yalniz = "", [switch]$Zorla, [switch]$Kontrol)
 $Tam = $Yalniz -eq ""
 $ErrorActionPreference = "Continue"
 $Kok = Split-Path -Parent $PSScriptRoot
@@ -14,14 +16,42 @@ New-Item -ItemType Directory -Force (Split-Path $Kayit) | Out-Null
 $env:PYTHONIOENCODING = "utf-8"
 
 # Tek tur kilidi: 08:00 zamanli tur ile Ajan Ofisi'ndeki "Rutini simdi calistir" ayni anda calismasin.
-# 60 dk'dan eski kilit olu sayilir (yarida kalan tur kilidi sonsuza dek tutmasin).
+# 60 dk'dan eski kilit ya da sureci olmus kilit (yeniden baslatma, 0xC000013A) olu sayilir; yarida kalan tur tamamlanabilsin.
 $Kilit = Join-Path $Kok "veri\rutin.kilit"
-if ((Test-Path $Kilit) -and ((Get-Date) - (Get-Item $Kilit).LastWriteTime).TotalMinutes -lt 60) {
+function KilitCanli {
+    if (-not (Test-Path $Kilit)) { return $false }
+    if (((Get-Date) - (Get-Item $Kilit).LastWriteTime).TotalMinutes -ge 60) { return $false }
+    $KilitPid = ((Get-Content $Kilit -Raw) -split '\s+')[1]
+    if ($KilitPid -match '^\d+$') { return [bool](Get-Process -Id ([int]$KilitPid) -ErrorAction SilentlyContinue) }
+    return $true
+}
+
+# Gunde bir kez (Gorkem 2026-10-15): tam tur Telegram'i basariyla gonderince bugunun tarihi yazilir.
+# Oturum acilis tetikleyicisi rutini gun icinde tekrar cagirir: bitmisse cikar, bitmemisse (kacti/yarida kaldi) tamamlar.
+$SonDosya = Join-Path $Kok "veri\rutin_son.txt"
+$BugunBitti = (Test-Path $SonDosya) -and ("$(Get-Content $SonDosya -Raw)".Trim() -eq $Tarih)
+if ($Kontrol) {
+    if (-not $BugunBitti -and -not (KilitCanli)) {
+        "=== $(Get-Date -Format HH:mm:ss) kontrol: rutin bugun calismadi, uyari gonderildi ===" | Out-File $Kayit -Append -Encoding utf8
+        python betikler\telegram_bot.py gonder "Sabah rutini bugün çalışmadı (10:00 kontrolü). Bilgisayar açıksa Ajan Ofisi'nden çalıştırabilirsin." *>&1 | Out-File $Kayit -Append -Encoding utf8
+    }
+    exit 0
+}
+if ($Tam -and -not $Zorla) {
+    if ($BugunBitti) { exit 0 }
+    # Gece/sabah erken oturum acilisinda brifing erken gitmesin; 08:00 tetikleyicisi calistirir
+    if ((Get-Date).Hour -lt 8) {
+        "=== $(Get-Date -Format HH:mm:ss) atlandi: 08:00 oncesi ===" | Out-File $Kayit -Append -Encoding utf8
+        exit 0
+    }
+}
+
+if (KilitCanli) {
     "=== $(Get-Date -Format HH:mm:ss) atlandi: baska bir tur calisiyor ===" | Out-File $Kayit -Append -Encoding utf8
     exit 0
 }
 New-Item -ItemType Directory -Force (Split-Path $Kilit) | Out-Null
-Set-Content -Path $Kilit -Value (Get-Date -Format o) -Encoding ascii
+Set-Content -Path $Kilit -Value "$(Get-Date -Format o) $PID" -Encoding ascii
 
 function Adim($Ad, [scriptblock]$Is) {
     "=== $(Get-Date -Format HH:mm:ss) $Ad ===" | Out-File $Kayit -Append -Encoding utf8
@@ -135,6 +165,8 @@ if ($Tam) {
     $Bekle = ((Get-Date -Hour 8 -Minute 15 -Second 0) - (Get-Date)).TotalSeconds
     if ($Bekle -gt 0 -and $Bekle -lt 3600) { Start-Sleep -Seconds ([int]$Bekle) }
     Adim "telegram" { python betikler\telegram_bot.py gonder --dosya "veri\rapor\$Tarih-telegram.md" }
+    # Brifing gittiyse gun tamam: oturum tetikleyicisi tekrar calistirip ikinci brifing gondermesin
+    if ($LASTEXITCODE -eq 0) { Set-Content -Path $SonDosya -Value $Tarih -Encoding ascii }
 } else {
     # Tek ajan turu: tam brifing de tazelenir ama Telegram'a yalniz o ajanin bolumu gider
     Adim "brifing ($Yalniz)" { python betikler\brifing_olustur.py --bolum $Yalniz }

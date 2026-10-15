@@ -100,7 +100,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
 - İzin listeleri `ayarlar/bolmeler.json`; profil `ayarlar/gorkem_profil.md` (öneriler onaysız işlenmez).
 
 ## Günlük rutin (Windows Görev Zamanlayıcı)
-- **08:00** `sabah_rutini.ps1` (Telegram brifingi **08:15**; bilgisayar geç açılırsa açılınca çalışır): betikler → `claude -p` (iki ayrı oturum: istemler/posta.md web'siz, istemler/arastirma.md mail'siz) → takvim → brifing → Telegram → git.
+- **08:00** `sabah_rutini.ps1` (Telegram brifingi **08:15**; uyandırır, oturum açılınca da tetiklenir; günde bir kez, `veri/rutin_son.txt`; 08:00 öncesi çalışmaz; 10:00'da bitmediyse Telegram uyarısı `-Kontrol`; ofisten elle tur `-Zorla`): betikler → `claude -p` (iki ayrı oturum: istemler/posta.md web'siz, istemler/arastirma.md mail'siz) → takvim → brifing → Telegram → git.
 - **21:00** `aksam_rutini.ps1 -Mod sor`: "Yarın için ekstra görev?" sorusu. Cevapları dinleyici anında işler; dinleyici kapalıysa sabah `topla` toplar.
 - **22:30** `toplanti.py`: ekip toplantısı (kartlar kodla, Şef özeti araçsız Sonnet) → panelde kartlar + sesli; panelden istekle de.
 - **Pazar** ek olarak `istemler/haftalik.md`. Gün içi tek ajan: ofiste kartta "Çalıştır" → `sabah_rutini.ps1 -Yalniz posta|arastirma|sosyal`.

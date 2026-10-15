@@ -126,7 +126,7 @@ class Kopru:
         ajan verilirse yalnız o ajanın turu (-Yalniz): izin listesi TEK_AJAN_TURU, başka değer reddedilir."""
         if self.rutin_durum()["calisiyor"]:
             return {**self.rutin_durum(), "hata": "Rutin zaten çalışıyor."}
-        ek = []
+        ek = ["-Zorla"]  # elle tur: günde-bir-kez ve 08:00 öncesi korumasından muaf
         if ajan:
             if ajan not in TEK_AJAN_TURU:
                 return {**self.rutin_durum(), "hata": "Bu ajan tek başına çalıştırılamaz."}

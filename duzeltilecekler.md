@@ -20,5 +20,17 @@
 6. **Uyarı:** Rutin 10:00'a kadar çalışmadıysa Telegram'dan Görkem'e "sabah rutini çalışmadı" bildirimi (kodla, 0 token).
 7. **Windows Update saatleri:** Etkin saatleri 07:00-23:00 dışına kaydırmak ya da yeniden başlatmayı 08:00 sonrasına bırakmak (Görkem ayarlar).
 
+## Durum (2026-10-15)
+- 1, 2: Yapıldı. `\agentWork\Sabah rutini`: 08:00 + oturum açılışı tetikleyicisi, `WakeToRun=True`. Güç planı: uyandırma
+  zamanlayıcısı prizdeyken açık (AC=1); pilde kapalı bırakıldı (çantada uyanmasın).
+- 3, 4: Yapıldı. `veri/rutin_son.txt` yalnız brifing Telegram'a başarıyla gidince yazılır; 08:00 öncesi tam tur çıkar.
+  `-Yalniz` ve ofisteki elle tur (`-Zorla`) muaf.
+- 5: 0xC000013A = Ctrl+C/konsol kapanışı sinyali (14.10 10:02'de tur yarıda kesildi, 10:02:50'de yeniden başladı; ofis.py
+  aynı gün ayrı süreç grubuyla düzeltilmişti). Artık kilit PID tutar; süreci ölmüş kilit beklenmez, yarıda kalan tur
+  işaret yazmadığı için sonraki açılışta tamamlanır.
+- 6: Yapıldı. `\agentWork\Sabah rutini kontrol` 10:00, `sabah_rutini.ps1 -Kontrol` (makine o saatte kapalıysa çalışmaz;
+  açılışta zaten rutin çalışır).
+- 7: Görkem'de: Ayarlar > Windows Update > Gelişmiş > Etkin saatler.
+
 ## Akış
 Şef yazar → kalite-kontrolcu ONAY → commit + push. Görev Zamanlayıcı ayarı (1, 2) Görkem'in onayıyla uygulanır.
