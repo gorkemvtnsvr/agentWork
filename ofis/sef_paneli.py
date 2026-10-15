@@ -1,7 +1,7 @@
 """Şef paneli: Görkem'in Ajan Ofisi içinden Şef'le özel konuştuğu hat (yazılı + sesli).
 
 Karar (Görkem, 2026-10-14):
-  - Uygulama her açılışta BİR KEZ şifre ister (Telegram şifresiyle aynı özet; 3 yanlışta 1 saat kilit).
+  - Uygulama her açılışta BİR KEZ şifre ister (secrets/telegram_parola.ozet; 3 yanlışta 1 saat kilit).
     Doğrulanan pencere kapanana kadar açık kalır. Telegram'daki 30 dk kuralı panelde yok.
   - Panel tam Claude Code oturumudur (etkileşimli oturumla eşdeğer, anayasa md. 9). CLAUDE.md, ekip ve kancalar
     olduğu gibi yüklenir; alt ajanlar sahnede canlı görünür. İzinler `--permission-mode auto` ile sınıflandırıcıdan

@@ -21,3 +21,7 @@
 - +73 test (test_sosyal_cek.py yeni; BolumTest, TekAjanTuruTest, RutinTurTest). 589 test geçti, 1 bilinen hata işaretli. Apify/Popen mock.
 - Bulgular: --tumu görülen listesine yinelenen yazıyor; test_calistir.py emojili hatada UnicodeEncodeError ile çöküyor.
 - Ders: kodlama ve kaçış sorunlarında (heredoc içinde \n) test dosyalarını Write/Edit ile yaz; Python heredoc'ta ters bölü dizileri bozulabiliyor.
+
+## 2026-10-15 · Telegram şifresiz akış, şef modu
+- Şifreli akış testleri güncellendi; +hız sınırı, acil kilit, oturumu_tazele, kilitliyken model çağrılmaz, sef_izinleri, şef yönlendirmesi, GUNDEM_ATFI, gonderi_baglantilari. 259 test (5 modül) geçti. Hata yok; 3 gözlem raporda.
+- Ders: Python/bash heredoc içinde kesme işareti ve üçlü tırnak komutu bozdu; uzun test bloklarını Write ile dosyaya yazıp küçük bir yama betiğiyle birleştir.

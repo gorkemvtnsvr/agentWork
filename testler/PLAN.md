@@ -16,3 +16,7 @@
 # Test planı (2026-10-13 akşam)
 - telegram_kapi (özet/kimlik/oturum/kilit), telegram_dinleyici (niyet_coz, mesaj_isle, izinler, claude_calistir stdin, aktiflik), telegram_bot (topla/gorev_tarihi),
   butunluk (depo, HARIC), brifing gundem_numarala, olay_kancasi, ofis Kopru (Popen mock), bolmeler.json <-> sabah_rutini.ps1 eşitliği.
+
+# Test planı (2026-10-15)
+- Telegram şifresiz akış: telegram_kapi (hiz_asildi, acil_kilitle, oturumu_tazele, kilit-ac), mesaj_isle (kimlik -> 0 token -> kilit -> /kilitle -> hız -> tazele -> isle),
+  kilitliyken claude çağrılmaz, sef_izinleri + bolmeler.json, şef modu yönlendirmesi, GUNDEM_ATFI, gonderi_baglantilari.

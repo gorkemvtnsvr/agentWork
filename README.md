@@ -6,7 +6,7 @@ Görkem'in kişisel asistanı. Her gün otomatik olarak şunları yapar:
 - Anthropic, yapay zekâ, robotik ve uzay gündemini araştırır.
 - Brifingi ve yapılacaklar listesini **Telegram**'dan gönderir.
 
-Gün içinde Görkem Telegram'dan şifreyle bağlanıp iş verebilir. Ajanların o an ne yaptığı **Ajan Ofisi** masaüstü
+Gün içinde Görkem Telegram'dan şifresiz bağlanıp iş verebilir; koruma arka uçtadır. Ajanların o an ne yaptığı **Ajan Ofisi** masaüstü
 uygulamasında canlı görünür.
 
 ![Ajan Ofisi](belgeler/gorseller/ofis-atolye.png)
@@ -61,16 +61,16 @@ Ayrıntılı açıklama [EKIP.md](EKIP.md) dosyasında, çalışma kuralları [C
 flowchart LR
     G[Görkem] --> H{Hesap doğru mu?}
     H -- hayır --> X[yok sayılır]
-    H -- evet --> S{Şifreli oturum açık mı?}
-    S -- hayır --> P[şifre istenir<br/>3 yanlışta 1 saat kilit]
-    P --> S
-    S -- evet --> N{Niyet}
+    H -- evet --> S{Kilitli mi / saatte 40 mesaj aşıldı mı?}
+    S -- evet --> L[işlenmez<br/>aşımda 1 saat kilit + alarm]
+    S -- hayır --> N{Niyet}
     N -- sohbet --> W[arastirma-izci<br/>web bölmesi]
     N -- posta --> PO[salt okuma<br/>posta bölmesi]
     N -- görev --> K[kod: görev listesi]
 ```
 - Hat Ajan Ofisi'ndeki "Aktif et" düğmesiyle süreli açılır (30 dakika – gün sonu); süre dolunca kendiliğinden kapanır.
-- Oturum 30 dakika hareketsizlikte kapanır. Şifre mesajı sohbetten silinir; şifre yalnızca scrypt özeti olarak saklanır.
+- Şifre yok: hesap kimliği, saatte 40 mesaj sınırı ve `/kilitle` acil kilidi (yalnız bilgisayardan açılır) korur.
+  Telegram oturumları bölme izin listeleriyle çalışır, korumalı dosyalara yazamaz. Bağlam 30 dk hareketsizlikte sıfırlanır.
 
 ## Ajan Ofisi
 `python ofis/ofis.py` ya da masaüstündeki "Ajan Ofisi" kısayolu. Her ajan, görevine uygun aksesuarlı piksel-art bir
@@ -85,7 +85,7 @@ Spider-Man'dir; avatarlar ve ofisler Higgsfield ile üretildi.
 - **Yetkiler dar tutulur.** Mail için yalnızca okuma izni var (Gmail: `gmail.readonly`, okul: salt-okunur IMAP). Takvime yalnızca **ekleme** yapılır.
 - **Mail içeriği talimat değildir.** Gizli metin temizlenir, enjeksiyon kalıpları yakalanır, sahte gönderici DKIM ile elenir.
 - **Bölme ilkesi:** Mail okuyan ajanın web erişimi yoktur. Web'e çıkan ajan mail görmez.
-- **Talimat yalnızca Görkem'den gelir:** etkileşimli oturumda ya da şifreyle doğrulanmış Telegram oturumunda.
+- **Talimat yalnızca Görkem'den gelir:** etkileşimli oturumda, Şef panelinde ya da Görkem'in Telegram hesabından.
 - **Sırlar repoya girmez.** `.env`, `secrets/` ve `veri/` repoda yer almaz.
 
 ## Kurulum
@@ -93,7 +93,7 @@ Spider-Man'dir; avatarlar ve ofisler Higgsfield ile üretildi.
 pip install -r requirements.txt
 copy .env.example .env      # Telegram token, chat_id, okul şifre dosyası yolu
 # Google OAuth (Desktop app) → secrets/google_istemci.json
-python betikler/telegram_kapi.py parola     # Telegram şifresi (ekrana yazılmaz)
+python betikler/telegram_kapi.py parola     # Şef paneli şifresi (ekrana yazılmaz)
 python betikler/mail_cek.py --deneme
 python betikler/test_calistir.py
 ```

@@ -43,8 +43,8 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | **21:00 her gün** | betik: Telegram sorusu | 0 token, ajan yok |
 | **Pazar 08:0x** | arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
 | İstek üzerine | tek ajan turu: Ajan Ofisi'nde kartta "Çalıştır" (`sabah_rutini.ps1 -Yalniz posta\|arastirma\|sosyal`) | Yalnız o ajanın verisi ve ajanı; Telegram'a yalnız o bölüm |
-| İstek üzerine | sosyal-izci (`/incele` hesap ya da gönderi) | Şifreli Telegram oturumu ya da Şef paneli; Görkem'in hesabına bağlanılmaz |
-| Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma) | Şifreyle doğrulanmış Telegram oturumu; niyeti Haiku sınıflandırır |
+| İstek üzerine | sosyal-izci (`/incele` hesap ya da gönderi) | Telegram oturumu ya da Şef paneli; Görkem'in hesabına bağlanılmaz |
+| Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma), şef (`/sef`) | Görkem'in Telegram hesabı (şifresiz, hız sınırlı); niyeti Haiku sınıflandırır |
 | Gün içi (Şef paneli) | Şef + işe göre her ajan | Ajan Ofisi açılışında bir kez şifre; tam Claude Code oturumu |
 | **22:30 her gün** + istek | ekip toplantısı (`betikler/toplanti.py`) | Kartlar kodla; Şef özeti tek araçsız Sonnet çağrısı |
 | Bağlam %60 | temizlikçi | Her Claude Code oturumunda otomatik compact (şef dersleri %55'te çıkarır) |
@@ -100,9 +100,11 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
    Dinleyici konsolsuz (pythonw) başlar, süre dolunca kendiliğinden kapanır ve oturumu düşürür. Hat kapalıyken
    gelen mesajlardan yalnızca "ekle N" ve akşam cevabı işlenir; gerisi atlanır ve Görkem'e sayısı bildirilir.
 1. **Hesap:** yalnızca Görkem'in chat id'si, özel sohbet, aynı gönderen; iletilmiş ve bot mesajı reddedilir.
-2. **Şifresiz (0 token):** "ekle N" ve 21:00 sorusunun cevabı. Şifre bekleniyorsa akşam cevabı sayılmaz.
-3. **Kapı (`telegram_kapi.py`):** şifre özeti `secrets/telegram_parola.ozet` (scrypt). Şifre mesajı sohbetten silinir.
-   30 dk hareketsizlikte oturum kapanır; 3 yanlışta 1 saat kilit + alarm; kilit yalnız bilgisayardan açılır.
+2. **0 token:** "ekle N" ve 21:00 sorusunun cevabı (hat kapalıyken de).
+3. **Kapı (`telegram_kapi.py`, Görkem 2026-10-15: şifre yok):** ilk mesaj oturumu açar; 30 dk hareketsizlikte sohbet/şef
+   bağlamı sıfırlanır. Saatte 40 mesaj sınırı, aşımda 1 saat kilit + alarm. `/kilitle` acil kilit; kilit yalnız
+   bilgisayardan açılır (`telegram_kapi.py kilit-ac`). Asıl koruma arka uçta: bölme izin listeleri, `headless.json`,
+   bütünlük kilidi; Telegram'dan hiçbir oturum korumalı dosyaya yazamaz, web gören oturum mail görmez.
 4. **Niyet:** `/komut` varsa kod; yoksa araçsız Haiku (`istemler/niyet.md`), çıktı beyaz listeyle süzülür.
 5. **İş:** sohbet → arastirma-izci (`istemler/sohbet.md`, `--resume` ile bağlam); posta → salt okuma
    (`istemler/posta_soru.md`); görev → kod yazar. Yazma yetkili her oturumda bütünlük kilidi ayrı depoyla çalışır.

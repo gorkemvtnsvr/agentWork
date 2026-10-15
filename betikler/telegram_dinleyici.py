@@ -6,8 +6,9 @@ sabah rutinindeki `telegram_bot.py topla` toplar.
 
 Akış (her adım KODDA; model yalnızca mesajı yorumlar, hangi ajanın çalışacağına izin listesi karar verir):
   1. Kimlik : telegram_kapi.yetkili_mi → yalnızca Görkem'in hesabı, özel sohbet. Diğerleri sessizce yok sayılır.
-  2. 0 token: "ekle N" (takvim onayı) ve akşam sorusunun cevabı (görev listesi) şifresiz kabul edilir (anayasa md. 9).
-  3. Kapı   : diğer her şey için şifreli oturum gerekir (telegram_kapi).
+  2. 0 token: "ekle N" (takvim onayı) ve akşam sorusunun cevabı (görev listesi), hat kapalıyken bile.
+  3. Kapı   : şifre yok (Görkem 2026-10-15). Kilit (/kilitle, hız aşımı) ve saatte HIZ_SINIRI mesaj (telegram_kapi);
+              30 dk hareketsizlikte bağlam sıfırlanır.
   4. Niyet  : /komut varsa kod yönlendirir; yoksa Haiku (araçsız) niyeti sınıflandırır.
   5. Bölme  : sohbet/araştırma → WEB oturumu (mail göremez). posta → POSTA oturumu (web yok, yalnız okuma).
               İkisi aynı oturumda asla birleşmez. İzin listeleri ayarlar/bolmeler.json'dan okunur.
@@ -51,7 +52,8 @@ YARDIM = (
     "/sef <metin>     şefle konuş (\"şefi çağır\" da olur); /bitir ile ajanlara dön\n"
     "/durum           sistem durumu\n"
     "/yeni            sohbet ve şef bağlamını sıfırla\n"
-    "/cikis           oturumu kapat\n"
+    "/cikis           oturumu kapat (bağlam silinir)\n"
+    "/kilitle         acil kilit: hat yalnızca bilgisayardan açılır\n"
     "Komutsuz yazarsan mesajını değerlendirip doğru ajana veririm."
 )
 
@@ -315,7 +317,7 @@ def gorev(metin: str, gun: str = "yarin") -> None:
 
 def durum_metni(durum: dict) -> str:
     kalan = int((kapi.OTURUM_SURESI - (time.time() - float(durum.get("son_hareket", 0)))) / 60)
-    satirlar = [f"Oturum açık, {max(kalan, 0)} dk kaldı.",
+    satirlar = [f"Oturum açık; {max(kalan, 0)} dk hareketsiz kalırsa bağlam sıfırlanır.",
                 f"Sohbet bağlamı: {'var' if durum.get('sohbet_kimligi') else 'yok'}.",
                 f"Muhatap: {'şef (/bitir ile ajanlara dön)' if durum.get('mod') == 'sef' else 'ajanlar'}."]
     kayit = VERI / "kayitlar" / f"{bugun()}-sabah.log"
@@ -383,10 +385,10 @@ def isle(metin: str, durum: dict) -> None:
 
 
 def mesaj_isle(mesaj: dict, hat_kapaliyken: bool = False) -> bool:
-    """Tek bir Telegram mesajı: kimlik → 0 token işler → kapı → yönlendirme.
+    """Tek bir Telegram mesajı: kimlik → 0 token işler → kilit/hız → yönlendirme.
 
     hat_kapaliyken: hat açılmadan önce gelmiş (kuyrukta beklemiş) mesaj. Yalnızca 0-token işler ("ekle N",
-    akşam cevabı) yapılır; gerisi kapıya hiç gitmez (eski bir mesaj şifre sanılıp yanlış sayılmasın). Atlanırsa False.
+    akşam cevabı) yapılır; gerisi işlenmez (eski mesaj sessizce model çalıştırmasın). Atlanırsa False.
     """
     if not kapi.yetkili_mi(mesaj):
         return True  # yabancı: cevap bile verilmez
@@ -395,17 +397,16 @@ def mesaj_isle(mesaj: dict, hat_kapaliyken: bool = False) -> bool:
         if not hat_kapaliyken:
             gonder("Yalnızca metin mesajı işlenir.")
         return True
+    acil = bool(kapi.durum_oku().get("acil_kilit"))   # acil kilit tam kilittir: 0-token işler de yapılmaz
 
-    # 0 token, şifresiz (anayasa md. 9): takvim onayı ve akşam sorusunun cevabı
-    if takvim_onayi_mi(metin):
+    # 0 token: takvim onayı ve akşam sorusunun cevabı (hat kapalıyken de)
+    if not acil and takvim_onayi_mi(metin):
         numaralar = takvim_onayla(metin)
         olay_yaz("sef", "takvim_onayi")
         gonder(f"Onaylanan etkinlikler işlendi: {' '.join(numaralar)}")
         return True
     soru = aksam_sorusu_zamani()
-    # Şifre bekleniyorsa bu mesaj şifre olabilir: asla görev listesine (düz metin dosyaya) düşmemeli.
-    if soru is not None and not metin.startswith("/") and float(mesaj.get("date", 0)) >= soru \
-            and not kapi.sifre_bekleniyor(kapi.durum_oku()):
+    if soru is not None and not acil and not metin.startswith("/") and float(mesaj.get("date", 0)) >= soru:
         aksam_sorusunu_kapat()
         if metin.lower() not in ("yok", "hayır", "hayir", "-"):
             gorevler = gorev_satirlari(metin)
@@ -424,37 +425,26 @@ def mesaj_isle(mesaj: dict, hat_kapaliyken: bool = False) -> bool:
     try:
         if kapi.kilitli(durum, simdi):
             if not durum.get("kilit_bildirildi"):
-                bitis = datetime.fromtimestamp(float(durum["kilit_bitis"])).strftime("%H:%M")
-                gonder(f"Kapı kilitli ({bitis}'e kadar). Bilgisayardan açmak için: telegram_kapi.py kilit-ac")
+                bitis = ("bilgisayardan açılana" if durum.get("acil_kilit") else
+                         datetime.fromtimestamp(float(durum["kilit_bitis"])).strftime("%H:%M") + "'e")
+                gonder(f"Hat kilitli ({bitis} kadar). Bilgisayardan açmak için: telegram_kapi.py kilit-ac")
                 durum["kilit_bildirildi"] = True
             return
         durum.pop("kilit_bildirildi", None)
 
-        if not kapi.oturum_acik(durum, simdi):
-            if not kapi.parola_kurulu():
-                gonder("Şifre henüz belirlenmedi. Bilgisayarda: python betikler/telegram_kapi.py parola")
-                return
-            if not kapi.sifre_bekleniyor(durum, simdi):
-                kapi.oturumu_kapat(durum)
-                durum.update(sifre_istendi=simdi, bekleyen=metin[:2000])
-                gonder("Oturum kapalı. Şifreni yaz (mesajın beklemede).")
-                return
-            _sifre_mesajini_sil(mesaj)
-            sonuc = kapi.sifre_dene(durum, metin, simdi)
-            if sonuc == "kilitlendi":
-                olay_yaz("sef", "kapi_kilitlendi")
-                gonder("ALARM: 3 yanlış şifre. Kapı 1 saat kilitlendi. Sen değilsen Telegram oturumlarını kontrol et.")
-                return
-            if sonuc == "yanlis":
-                olay_yaz("sef", "yanlis_sifre")
-                gonder(f"Yanlış şifre. Kalan hak: {kapi.YANLIS_SINIRI - durum['yanlis']}.")
-                return
+        # Şifre yok (Görkem 2026-10-15); koruma arka uçta: kimlik, hız sınırı, bölme izinleri, bütünlük kilidi.
+        if metin.lower() == "/kilitle":
+            kapi.acil_kilitle(durum)
+            olay_yaz("sef", "kapi_kilitlendi", "acil")
+            gonder("Hat kilitlendi. Yalnızca bilgisayardan açılır: python betikler/telegram_kapi.py kilit-ac")
+            return
+        if kapi.hiz_asildi(durum, simdi):
+            olay_yaz("sef", "kapi_kilitlendi", "hiz")
+            gonder(f"ALARM: saatte {kapi.HIZ_SINIRI} mesaj sınırı aşıldı, hat 1 saat kilitlendi. "
+                   "Sen değilsen Telegram'da Ayarlar > Cihazlar'dan oturumları kapat ve /kilitle yaz.")
+            return
+        if kapi.oturumu_tazele(durum, simdi):
             olay_yaz("sef", "oturum_acildi")
-            bekleyen = durum.pop("bekleyen", None)
-            gonder("Oturum açıldı (30 dk hareketsizlikte kapanır). /yardim ile komutları görebilirsin.")
-            if not bekleyen:
-                return
-            metin = bekleyen
 
         durum["son_hareket"] = simdi
         isle(metin, durum)
@@ -462,13 +452,6 @@ def mesaj_isle(mesaj: dict, hat_kapaliyken: bool = False) -> bool:
             durum["son_hareket"] = time.time()  # uzun ajan çalışması süreyi yemesin
     finally:
         kapi.durum_yaz(durum)
-
-
-def _sifre_mesajini_sil(mesaj: dict) -> None:
-    try:
-        _api("deleteMessage", chat_id=mesaj["chat"]["id"], message_id=mesaj["message_id"])
-    except (requests.RequestException, KeyError):
-        pass  # silinemese de akış sürer; özet zaten saklanmıyor
 
 
 # --- döngü ------------------------------------------------------------------------------------
@@ -508,7 +491,7 @@ def aktiflik_yaz(bitis: float) -> None:
 
 
 def _kapat() -> None:
-    """Süre doldu ya da Görkem kapattı: açık şifreli oturum da düşer, bir dahaki açılışta şifre yeniden istenir."""
+    """Süre doldu ya da Görkem kapattı: açık oturum ve bağlam da düşer."""
     durum = kapi.oturumu_kapat(kapi.durum_oku())
     kapi.durum_yaz(durum)
     nabiz_dosyasi().unlink(missing_ok=True)
@@ -528,7 +511,7 @@ def dongu() -> None:
     ofset_dosyasi = VERI / "telegram_ofset.txt"
     ofset = int(ofset_dosyasi.read_text()) if ofset_dosyasi.exists() else 0
     bekleme = 5
-    kapi.durum_yaz(kapi.oturumu_kapat(kapi.durum_oku()))  # önceki açılıştan kalan oturum/şifre isteği düşer
+    kapi.durum_yaz(kapi.oturumu_kapat(kapi.durum_oku()))  # önceki açılıştan kalan oturum ve bağlam düşer
     olay_yaz("sef", "dinleyici_basladi")
     atlanan = 0
     try:
@@ -541,7 +524,7 @@ def dongu() -> None:
                     atlanan += 1
         bilgi = f" Hat kapalıyken gelen {atlanan} mesajın işlenmedi; yeniden yazabilirsin." if atlanan else ""
         gonder(f"Telegram hattı açık, {datetime.fromtimestamp(aktiflik_bitisi()):%H:%M}'e kadar. "
-               f"Yazınca şifre isteyeceğim.{bilgi}")
+               f"Yazabilirsin.{bilgi}")
     except requests.RequestException:
         pass  # ağ yoksa döngü zaten bekleyip yeniden dener
     print("Dinleyici çalışıyor.")

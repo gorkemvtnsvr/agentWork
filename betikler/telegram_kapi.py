@@ -1,11 +1,14 @@
-"""Telegram güvenlik kapısı (0 token): kimlik + sabit şifre + oturum + kilit.
+"""Telegram güvenlik kapısı (0 token): kimlik + oturum + hız sınırı + kilit. Şef paneli şifresi de burada.
 
 Katmanlar (hepsi kodda; modelin iyi niyetine güvenilmez):
   1. Hesap  : mesaj yalnızca .env'deki TELEGRAM_CHAT_ID'den, özel sohbetten ve aynı kullanıcıdan gelirse işlenir.
-  2. Şifre  : oturum kapalıyken ilk mesaj bekletilir, şifre istenir. Şifre mesajı sohbetten silinir.
-              Şifrenin kendisi saklanmaz; yalnızca scrypt özeti secrets/telegram_parola.ozet dosyasındadır.
-  3. Oturum : 30 dakika hareketsizlikte kapanır. /cikis ile elle kapanır.
-  4. Kilit  : 3 yanlış şifrede 1 saat kilit ve Görkem'e alarm.
+  2. Şifre  : Telegram'da YOK (Görkem 2026-10-15). Şifre yalnızca Şef panelinin açılışında sorulur; şifrenin kendisi
+              saklanmaz, yalnızca scrypt özeti secrets/telegram_parola.ozet dosyasındadır.
+  3. Oturum : ilk mesajla açılır; 30 dakika hareketsizlikte sohbet/şef bağlamı sıfırlanır. /cikis ile elle.
+  4. Hız    : saatte HIZ_SINIRI mesaj; aşılırsa 1 saat kilit ve Görkem'e alarm.
+  5. Kilit  : /kilitle ile acil kilit (yalnızca bilgisayardan: kilit-ac). Panelde 3 yanlış şifrede 1 saat kilit.
+  Asıl koruma arka uçtadır: Telegram oturumları bölme izin listeleriyle çalışır, korumalı dosyalara yazamaz
+  (.claude/headless.json + butunluk.py), web gören oturum mail görmez.
 
 Kurulum (Görkem kendi terminalinde çalıştırır; şifre ekrana yazılmaz):
   python betikler/telegram_kapi.py parola
@@ -30,6 +33,7 @@ OTURUM_SURESI = 30 * 60      # hareketsizlik sınırı (sn)
 SIFRE_BEKLEME = 5 * 60       # şifre istendikten sonra bu süre içinde gelmezse istek düşer
 YANLIS_SINIRI = 3
 KILIT_SURESI = 60 * 60
+HIZ_SINIRI = 40              # Telegram: saatte en fazla bu kadar mesaj işlenir
 EN_KISA_PAROLA = 10
 SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1}
 
@@ -97,7 +101,38 @@ def oturum_acik(durum: dict, simdi: float | None = None) -> bool:
 
 def kilitli(durum: dict, simdi: float | None = None) -> bool:
     simdi = time.time() if simdi is None else simdi
-    return simdi < float(durum.get("kilit_bitis", 0))
+    return bool(durum.get("acil_kilit")) or simdi < float(durum.get("kilit_bitis", 0))
+
+
+def acil_kilitle(durum: dict) -> dict:
+    """Telegram /kilitle: hat yalnızca bilgisayardan (kilit-ac) açılır. Hesabın ele geçtiğinden şüphelenirsen."""
+    oturumu_kapat(durum)
+    durum["acil_kilit"] = True
+    return durum
+
+
+def hiz_asildi(durum: dict, simdi: float | None = None) -> bool:
+    """Şifresiz Telegram'ın arka uç koruması: saatte HIZ_SINIRI mesaj. Aşılırsa 1 saat kilit (çağıran alarm verir).
+    Hesap ele geçse bile model/Apify harcaması ve veri sızdırma hızı sınırlı kalır."""
+    simdi = time.time() if simdi is None else simdi
+    son_saat = [t for t in durum.get("mesajlar", []) if simdi - float(t) < 3600]
+    son_saat.append(simdi)
+    durum["mesajlar"] = son_saat[-HIZ_SINIRI - 1:]
+    if len(son_saat) > HIZ_SINIRI:
+        durum.update(kilit_bitis=simdi + KILIT_SURESI, mesajlar=[])
+        oturumu_kapat(durum)
+        return True
+    return False
+
+
+def oturumu_tazele(durum: dict, simdi: float | None = None) -> bool:
+    """Şifre yok: ilk mesaj oturumu açar. 30 dk hareketsizlikte sohbet/şef bağlamı sıfırlanır. Yeni açıldıysa True."""
+    simdi = time.time() if simdi is None else simdi
+    if oturum_acik(durum, simdi):
+        return False
+    oturumu_kapat(durum)
+    durum.update(oturum=True, son_hareket=simdi)
+    return True
 
 
 def sifre_bekleniyor(durum: dict, simdi: float | None = None) -> bool:
@@ -157,6 +192,7 @@ def main() -> int:
     durum = durum_oku()
     if arg.komut == "kilit-ac":  # yalnızca bilgisayar başında: Telegram'dan kilit açılamaz
         durum.pop("kilit_bitis", None)
+        durum.pop("acil_kilit", None)
         durum["yanlis"] = 0
         durum_yaz(durum)
         print("Kilit kaldırıldı.")

@@ -1,4 +1,7 @@
-"""telegram_kapi.py: şifre özeti, kimlik, oturum süresi, yanlış sayacı/kilit. Gerçek secrets/ ve veri/ kullanılmaz."""
+"""telegram_kapi.py: şifre özeti (Şef paneli), kimlik, oturum süresi, hız sınırı, acil kilit. Gerçek secrets/ ve veri/ kullanılmaz."""
+import contextlib
+import io
+import sys
 import unittest
 from unittest import mock
 
@@ -143,17 +146,150 @@ class OturumTest(unittest.TestCase):
         self.assertFalse(kapi.sifre_bekleniyor({}, SIMDI))
 
     def test_oturumu_kapat_yanlis_sayacini_ve_kilidi_korur(self):
-        d = {"oturum": True, "son_hareket": SIMDI, "sohbet_kimligi": "abc", "sifre_istendi": SIMDI, "bekleyen": "x",
-             "yanlis": 2, "kilit_bitis": SIMDI + 99, "kilit_bildirildi": True}
+        d = {"oturum": True, "son_hareket": SIMDI, "sohbet_kimligi": "abc", "sef_kimligi": "def", "mod": "sef",
+             "sifre_istendi": SIMDI, "bekleyen": "x", "yanlis": 2, "kilit_bitis": SIMDI + 99, "acil_kilit": True,
+             "mesajlar": [SIMDI], "kilit_bildirildi": True}
         sonuc = kapi.oturumu_kapat(d)
         self.assertIs(sonuc, d)
-        for a in ("oturum", "son_hareket", "sohbet_kimligi", "sifre_istendi", "bekleyen"):
+        for a in ("oturum", "son_hareket", "sohbet_kimligi", "sef_kimligi", "mod", "sifre_istendi", "bekleyen"):
             self.assertNotIn(a, d)
         self.assertEqual(d["yanlis"], 2)
         self.assertEqual(d["kilit_bitis"], SIMDI + 99)
+        self.assertTrue(d["acil_kilit"])                    # kapatma acil kilidi ve hız sayacını silmez
+        self.assertEqual(d["mesajlar"], [SIMDI])
 
     def test_oturumu_kapat_bos_durum(self):
         self.assertEqual(kapi.oturumu_kapat({}), {})
+
+
+class HizSiniriTest(unittest.TestCase):
+    def test_sinir_40(self):
+        self.assertEqual(kapi.HIZ_SINIRI, 40)
+
+    def test_kirk_mesaj_serbest_kirk_birinci_kilitler(self):
+        d = {"oturum": True, "son_hareket": SIMDI, "sohbet_kimligi": "S", "sef_kimligi": "F", "mod": "sef"}
+        for i in range(kapi.HIZ_SINIRI):
+            self.assertFalse(kapi.hiz_asildi(d, SIMDI + i), f"{i + 1}. mesaj")
+        self.assertTrue(kapi.oturum_acik(d, SIMDI + 40))
+        self.assertTrue(kapi.hiz_asildi(d, SIMDI + 40))
+        self.assertEqual(d["kilit_bitis"], SIMDI + 40 + kapi.KILIT_SURESI)
+        self.assertEqual(d["mesajlar"], [])
+        for a in ("oturum", "sohbet_kimligi", "sef_kimligi", "mod"):
+            self.assertNotIn(a, d)
+        self.assertTrue(kapi.kilitli(d, SIMDI + 41))
+        self.assertTrue(kapi.kilitli(d, SIMDI + 40 + 3599))
+        self.assertFalse(kapi.kilitli(d, SIMDI + 40 + 3601))
+
+    def test_pencere_kayar_bir_saatten_eski_sayilmaz(self):
+        d = {}
+        for i in range(kapi.HIZ_SINIRI):
+            kapi.hiz_asildi(d, SIMDI)
+        self.assertFalse(kapi.hiz_asildi(d, SIMDI + 3600))      # tam 3600 sn: pencere dışı
+        self.assertEqual(d["mesajlar"], [SIMDI + 3600])
+
+    def test_pencere_icindeki_mesajlar_sayilir(self):
+        d = {}
+        for i in range(kapi.HIZ_SINIRI):
+            kapi.hiz_asildi(d, SIMDI)
+        self.assertTrue(kapi.hiz_asildi(d, SIMDI + 3599))
+
+    def test_kilitten_sonra_sayac_sifirdan_baslar(self):
+        d = {}
+        for i in range(kapi.HIZ_SINIRI + 1):
+            kapi.hiz_asildi(d, SIMDI + i)
+        simdi = SIMDI + 3 * 3600
+        self.assertFalse(kapi.kilitli(d, simdi))
+        self.assertFalse(kapi.hiz_asildi(d, simdi))
+        self.assertEqual(len(d["mesajlar"]), 1)
+
+    def test_bos_durum(self):
+        d = {}
+        self.assertFalse(kapi.hiz_asildi(d, SIMDI))
+        self.assertEqual(d["mesajlar"], [SIMDI])
+
+    def test_siskin_kayit_kilitler_ve_sifirlanir(self):
+        d = {"mesajlar": [SIMDI - 1] * 500}
+        self.assertTrue(kapi.hiz_asildi(d, SIMDI))
+        self.assertTrue(kapi.kilitli(d, SIMDI + 1))
+        self.assertLessEqual(len(d["mesajlar"]), kapi.HIZ_SINIRI + 1)
+
+
+class AcilKilitTest(yardimci.GeciciVeriTest):
+    def test_acil_kilitle_oturumu_kapatir_ve_suresiz_kilitler(self):
+        d = {"oturum": True, "son_hareket": SIMDI, "sohbet_kimligi": "S", "sef_kimligi": "F", "mod": "sef"}
+        self.assertIs(kapi.acil_kilitle(d), d)
+        self.assertTrue(d["acil_kilit"])
+        for a in ("oturum", "sohbet_kimligi", "sef_kimligi", "mod", "son_hareket"):
+            self.assertNotIn(a, d)
+        self.assertTrue(kapi.kilitli(d, SIMDI))
+        self.assertTrue(kapi.kilitli(d, SIMDI + 10 ** 9))       # süre dolmaz
+        self.assertFalse(kapi.oturum_acik(d, SIMDI))
+
+    def test_acil_kilit_yok_ve_kilit_bitis_gecmisse_kilitli_degil(self):
+        self.assertFalse(kapi.kilitli({"acil_kilit": False, "kilit_bitis": SIMDI - 1}, SIMDI))
+
+    def test_sure_dolsa_da_acil_kilit_acilmaz(self):
+        self.assertTrue(kapi.kilitli({"acil_kilit": True, "kilit_bitis": SIMDI + 10}, SIMDI + 100))
+
+    def test_kilit_ac_komutu_ikisini_de_temizler(self):
+        dosya = self.veri / "telegram" / "oturum.json"
+        with mock.patch.object(kapi, "DURUM_DOSYASI", dosya):
+            kapi.durum_yaz({"acil_kilit": True, "kilit_bitis": SIMDI * 2, "yanlis": 2, "kilit_bildirildi": True})
+            self.assertTrue(kapi.kilitli(kapi.durum_oku()))
+            with mock.patch.object(sys, "argv", ["telegram_kapi.py", "kilit-ac"]), \
+                    contextlib.redirect_stdout(io.StringIO()) as cikti:
+                self.assertEqual(kapi.main(), 0)
+            self.assertIn("Kilit kaldırıldı", cikti.getvalue())
+            d = kapi.durum_oku()
+            self.assertNotIn("acil_kilit", d)
+            self.assertNotIn("kilit_bitis", d)
+            self.assertEqual(d["yanlis"], 0)
+            self.assertFalse(kapi.kilitli(d))
+
+    def test_durum_komutu_kilidi_degistirmez(self):
+        dosya = self.veri / "telegram" / "oturum.json"
+        with mock.patch.object(kapi, "DURUM_DOSYASI", dosya):
+            kapi.durum_yaz({"acil_kilit": True})
+            with mock.patch.object(sys, "argv", ["telegram_kapi.py", "durum"]), \
+                    contextlib.redirect_stdout(io.StringIO()) as cikti:
+                kapi.main()
+            self.assertIn("kilitli: True", cikti.getvalue())
+            self.assertTrue(kapi.durum_oku()["acil_kilit"])
+
+
+class OturumuTazeleTest(unittest.TestCase):
+    def test_kapali_oturum_acilir_true(self):
+        d = {}
+        self.assertTrue(kapi.oturumu_tazele(d, SIMDI))
+        self.assertTrue(d["oturum"])
+        self.assertEqual(d["son_hareket"], SIMDI)
+        self.assertTrue(kapi.oturum_acik(d, SIMDI + 1))
+
+    def test_acik_oturumda_false_baglam_korunur(self):
+        d = {"oturum": True, "son_hareket": SIMDI, "sohbet_kimligi": "S", "sef_kimligi": "F", "mod": "sef"}
+        self.assertFalse(kapi.oturumu_tazele(d, SIMDI + 1799))
+        self.assertEqual((d["sohbet_kimligi"], d["sef_kimligi"], d["mod"]), ("S", "F", "sef"))
+        self.assertEqual(d["son_hareket"], SIMDI)               # süreyi çağıran uzatır
+
+    def test_otuz_dakika_sonra_baglam_duser(self):
+        d = {"oturum": True, "son_hareket": SIMDI, "sohbet_kimligi": "S", "sef_kimligi": "F", "mod": "sef"}
+        self.assertTrue(kapi.oturumu_tazele(d, SIMDI + 1800))
+        for a in ("sohbet_kimligi", "sef_kimligi", "mod"):
+            self.assertNotIn(a, d)
+        self.assertTrue(d["oturum"])
+        self.assertEqual(d["son_hareket"], SIMDI + 1800)
+
+    def test_oturum_bayragi_yok_ama_baglam_var_duser(self):
+        d = {"sohbet_kimligi": "S", "mod": "sef"}
+        self.assertTrue(kapi.oturumu_tazele(d, SIMDI))
+        self.assertNotIn("sohbet_kimligi", d)
+        self.assertNotIn("mod", d)
+
+    def test_kilit_ve_hiz_sayaci_korunur(self):
+        d = {"kilit_bitis": SIMDI + 99, "acil_kilit": True, "mesajlar": [SIMDI], "yanlis": 1}
+        kapi.oturumu_tazele(d, SIMDI)
+        self.assertEqual((d["kilit_bitis"], d["acil_kilit"], d["mesajlar"], d["yanlis"]),
+                         (SIMDI + 99, True, [SIMDI], 1))
 
 
 class SifreDeneTest(unittest.TestCase):
