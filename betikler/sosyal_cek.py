@@ -31,6 +31,8 @@ LINKEDIN_AKTOR = "harvestapi~linkedin-post-search"  # gönderi başına ~0,002 $
 ZAMAN_ASIMI = 240     # sn (Apify senkron çalıştırma)
 GORULEN = VERI / "sosyal_gorulen.json"
 GORULEN_SINIRI = 3000
+METIN_SINIRI = 1200        # günlük çekimde gönderi başına (sabah raporu token'ı)
+TAM_METIN_SINIRI = 8000    # tek gönderi incelemesinde: Görkem gönderinin tamamını konuşmak istiyor
 X_HESAP = re.compile(r"^@?([A-Za-z0-9_]{1,15})$")
 X_LINK = re.compile(r"^https?://(?:www\.)?(?:x|twitter)\.com/([A-Za-z0-9_]{1,15})(/status/\d+)?/?(?:\?.*)?$")
 LI_LINK = re.compile(r"^https?://(?:[a-z]{2,3}\.)?linkedin\.com/(in|company|posts|feed/update)/[^\s]+$")
@@ -73,8 +75,9 @@ def _sayi(deger) -> int:
         return 0
 
 
-def _oge(platform: str, kaynak: str, yazar: str, metin: str, link: str, tarih: str, etkilesim: int) -> dict:
-    metin = metin_temizle(str(metin or ""))[:1200]
+def _oge(platform: str, kaynak: str, yazar: str, metin: str, link: str, tarih: str, etkilesim: int,
+         sinir: int = METIN_SINIRI) -> dict:
+    metin = metin_temizle(str(metin or ""))[:sinir]
     supheli = bool(supheli_tespit("", metin)["enjeksiyon"])
     # Şüpheli gönderinin metni modele hiç gitmez (bayrak yetmez; savunma kodda)
     return {"platform": platform, "kaynak": kaynak, "yazar": metin_temizle(str(yazar or ""))[:80],
@@ -82,16 +85,16 @@ def _oge(platform: str, kaynak: str, yazar: str, metin: str, link: str, tarih: s
             "tarih": str(tarih or "")[:25], "etkilesim": _sayi(etkilesim), "supheli": supheli}
 
 
-def x_oge(o: dict, kaynak: str) -> dict | None:
+def x_oge(o: dict, kaynak: str, sinir: int = METIN_SINIRI) -> dict | None:
     if o.get("isRetweet") or o.get("retweeted_tweet") or o.get("noResults") or o.get("type") not in (None, "tweet"):
         return None
     yazar = _ilk(o, "author.userName", "author.screen_name", "user.screen_name")
     return _oge("x", kaynak, f"@{yazar}" if yazar else "", _ilk(o, "fullText", "text"),
                 _ilk(o, "url", "twitterUrl"), _ilk(o, "createdAt"),
-                _sayi(_ilk(o, "likeCount", varsayilan=0)) + _sayi(_ilk(o, "retweetCount", varsayilan=0)))
+                _sayi(_ilk(o, "likeCount", varsayilan=0)) + _sayi(_ilk(o, "retweetCount", varsayilan=0)), sinir)
 
 
-def li_oge(o: dict, kaynak: str) -> dict | None:
+def li_oge(o: dict, kaynak: str, sinir: int = METIN_SINIRI) -> dict | None:
     metin = _ilk(o, "content", "text", "commentary")
     if not metin:
         return None
@@ -100,7 +103,7 @@ def li_oge(o: dict, kaynak: str) -> dict | None:
     return _oge("linkedin", kaynak, _ilk(o, "author.name", "authorName", "author.title"), metin,
                 _ilk(o, "linkedinUrl", "url", "postUrl", "shareUrl"),
                 _ilk(o, "postedAt.date", "postedAt", "postedDate"),
-                _sayi(tepki) + _sayi(yorum))
+                _sayi(tepki) + _sayi(yorum), sinir)
 
 
 # --- günlük çekim ---------------------------------------------------------------------------------
@@ -267,7 +270,8 @@ def incele(hedef: str, sinir: int = 10) -> dict:
         cevir, platform = li_oge, "linkedin"
     else:
         return {"hata": "Tanınmayan hedef. X kullanıcı adı (@ad), x.com bağlantısı ya da linkedin.com bağlantısı gönder."}
-    ogeler = [o for o in (cevir(h, "incele") for h in ham) if o]
+    tek = bool(x and x.group(2)) or bool(re.search(r"/(posts|feed/update)/", hedef))
+    ogeler = [o for o in (cevir(h, "incele", TAM_METIN_SINIRI if tek else METIN_SINIRI) for h in ham) if o]
     return {"platform": platform, "hedef": hedef[:200], "ogeler": ogeler[:sinir]}
 
 

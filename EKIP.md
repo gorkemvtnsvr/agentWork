@@ -92,6 +92,7 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 | Web | arastirma-izci, sosyal-izci, (Pazar) kalite-kontrolcu | ✅ | `veri/posta`, `veri/etkinlik`, `veri/ajan/posta`, posta notları | `veri/ajan/web/**`, kendi not dosyaları |
 | Telegram sohbet | arastirma-izci (alt ajan açamaz) | ✅ | Web bölmesiyle aynı | `veri/ajan/web/**` |
 | Telegram posta | posta sorusu | ❌ | `.env`, `secrets/` | Hiçbir yer (yalnız Read) |
+| Telegram şef | şef (Opus, alt ajan açamaz, kabuk yok) | ❌ | `veri/posta`, `veri/karantina`, bütünlük depoları | `veri/ajan/sef/**` |
 | Telegram niyet | Haiku sınıflandırıcı | ❌ | — | Aracı yok |
 
 ### Gün içi Telegram akışı (`betikler/telegram_dinleyici.py`)
@@ -105,6 +106,10 @@ Sabah ve Pazar rutinleri iki ayrı `claude -p` oturumu açar.
 4. **Niyet:** `/komut` varsa kod; yoksa araçsız Haiku (`istemler/niyet.md`), çıktı beyaz listeyle süzülür.
 5. **İş:** sohbet → arastirma-izci (`istemler/sohbet.md`, `--resume` ile bağlam); posta → salt okuma
    (`istemler/posta_soru.md`); görev → kod yazar. Yazma yetkili her oturumda bütünlük kilidi ayrı depoyla çalışır.
+   X/LinkedIn gönderi bağlantısı (ya da "3'ü incele" ile sosyal kaynaklı gündem maddesi) → kod gönderiyi Apify'dan tam
+   metinle çeker, sohbete VERİ olarak ekler (x.com WebFetch'e 402 döner). Yalnız hesap/profil bağlantısı → sosyal-izci.
+   "şefi çağır" ya da `/sef` → şef modu (`istemler/sef_telegram.md`, `--resume`); `/bitir` ile çıkılır. Şef okur ve
+   açıklar; değişiklik isteğini `veri/ajan/sef/istekler.md` dosyasına not eder, panelde/oturumda uygulanır.
 6. **Profil:** sohbet ajanı öğrendiklerini `veri/ajan/web/profil_onerileri.md` dosyasına ekler; şef Görkem'in onayıyla
    `ayarlar/gorkem_profil.md` dosyasına işler. Ajan hareketleri `veri/olaylar/<tarih>.jsonl` (içerik yok).
 

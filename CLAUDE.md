@@ -96,7 +96,7 @@ Obsidian: `C:\Users\gorke\Documents\Obsidian Vault\Asistan\` → `Günlük/`, `M
 ## Gün içi: Şef paneli ve Telegram (detay: EKIP.md)
 - **Şef paneli** (`ofis/sef_paneli.py`): açılışta bir kez şifre → tam Claude Code oturumu (`--permission-mode auto`); yazılı + sesli (yerel Whisper).
 - `telegram_dinleyici.py` Ajan Ofisi'ndeki butonla süreli açılır. Kapı: hesap → şifre (`telegram_kapi.py`) → 30 dk oturum.
-- Niyet: `/komut` ya da Haiku. sohbet → web bölmesi, posta → posta bölmesi (salt okuma), gorev → kod.
+- Niyet: `/komut` ya da Haiku. sohbet → web bölmesi, posta → posta bölmesi (salt okuma), gorev → kod, "şefi çağır" → şef modu.
 - İzin listeleri `ayarlar/bolmeler.json`; profil `ayarlar/gorkem_profil.md` (öneriler onaysız işlenmez).
 
 ## Günlük rutin (Windows Görev Zamanlayıcı)

@@ -19,5 +19,14 @@
       "Read(./veri/butunluk/**)", "Read(./veri/butunluk_telegram/**)", "Read(./veri/karantina/**)",
       "Read(./ayarlar/gorevler/**)"
     ]
+  },
+  "sef": {
+    "_aciklama": "Yalnız Telegram şef modu (dinleyici). Web ve kabuk yok, alt ajan yok: okur, açıklar, veri/ajan/sef/ altına not düşer. Ham mail ve karantina okunmaz.",
+    "izin": ["Read", "Glob", "Grep", "Edit(./veri/ajan/sef/**)"],
+    "ek_yasak": [
+      "WebSearch", "WebFetch", "Agent", "Task",
+      "Read(./veri/posta/**)", "Read(./veri/karantina/**)",
+      "Read(./veri/butunluk/**)", "Read(./veri/butunluk_telegram/**)"
+    ]
   }
 }

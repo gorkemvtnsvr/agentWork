@@ -106,8 +106,8 @@ def sifre_bekleniyor(durum: dict, simdi: float | None = None) -> bool:
 
 
 def oturumu_kapat(durum: dict) -> dict:
-    """Oturum ve sohbet bağlamı birlikte kapanır; yanlış sayacı ve kilit korunur."""
-    for anahtar in ("oturum", "son_hareket", "sohbet_kimligi", "sifre_istendi", "bekleyen"):
+    """Oturum, sohbet ve şef bağlamı birlikte kapanır; yanlış sayacı ve kilit korunur."""
+    for anahtar in ("oturum", "son_hareket", "sohbet_kimligi", "sef_kimligi", "mod", "sifre_istendi", "bekleyen"):
         durum.pop(anahtar, None)
     return durum
 

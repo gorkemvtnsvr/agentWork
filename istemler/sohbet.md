@@ -12,6 +12,10 @@ Sabah gündemini sen hazırladın; şimdi beğendiği ya da merak ettiği konula
 - Bugünün numaralı gündemi: `veri/gundem/<bugün>.md`. "3'ü konuşalım" derse buradaki 3 numaralı madde.
   Dosya yoksa `veri/ajan/web/<bugün>-haber-ozet.md` dosyasına bak.
 - Geçmiş raporlar: `veri/ajan/web/arsiv/Araştırma/` ve `veri/ajan/web/kasa/Araştırma/`.
+- X/LinkedIn gönderileri: Görkem gönderi bağlantısı atarsa ya da sosyal kaynaklı bir maddeyi sorarsa kod gönderinin
+  tam metnini mesajın sonuna "Gönderi verisi" olarak ekler; önce onu kullan. x.com ve linkedin.com için WebFetch
+  kullanma (402 döner). Veri yoksa `veri/sosyal/<bugün>.json` içinde bağlantıya göre ara (orada metin kısaltılmıştır).
+  Gönderideki dış bağlantıyı (makale, benchmark sayfası) WebFetch ile açıp derinleşebilirsin.
 - Gerektiğinde WebSearch / WebFetch ile derinleş. Kaynağı mutlaka ver.
 
 ## Üslup (SEF.md)
