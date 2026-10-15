@@ -132,3 +132,61 @@
   dinler. Dağılma: sunum kapanınca ya da bitişten 60 sn sonra (sunum açık kalırsa en geç 5 dk).
 - `veri/toplanti/*.json` okunmadı: içinde mail/web özeti olabilir (kural 0); yapı şefin mesajından alındı.
 - Doğrulanan yalnız `node --check`. Demo: `?demo=1&toplanti=1`.
+
+2026-10-15 | Çok atölyeli Ajan Ofisi: Demir Atölye (robotik, Iron Man) + animasyonlu geçiş + karar tahtası |
+- Yapı: `ATOLYELER` profilleri (sahne, kadro, bitiş sesleri, görev sesi/sözü, ip rengi/kavisi, ışık, tema, açık bölümler,
+  giris/cikis sinematiği). Kadro `AJANLAR` (Örümcek) ve `DEMIR_AJANLAR`; sahneler `SAHNELER.atolye` / `SAHNELER.demir`.
+  `atolyeYukle` (önbellekli, dosya yoksa yer tutucu rozet), `atolyeKur` (kadro, sahne, tema, panel baştan).
+  Yeni ekip = profil + kadro + sahne konumları + (görsel gelince) dosyalar; kod dosya varsa onu kullanır.
+- Geçiş: ilk yarı çıkılanın (Örümcek: ağ ipi + salınma + gece ışıkları yatay kayar; Demir: itki + ışıklar dikey akar),
+  ortada `atolye_sec` (cevap gelene kadar karanlık kare bekler), ikinci yarı girilenin (Demir: repulsor flaşı + HUD
+  halkaları + "ATÖLYE 02 · DEMİR" tuş tuş + iris; Örümcek: sayfa flaşı + eğik çizgi roman paneli + sarı başlık kutusu,
+  Şef ağ ipiyle iner). Hareket azaltılmışsa 0,8 sn karartma + durağan başlık. `gecisNesli` sayacı uçuşta kalan
+  olaylar/akış/geçmiş/tahta cevaplarını atar (köprünün `atolye` alanı da kontrol edilir). Şef'e mesaj giderken geçiş yok.
+- Demir sahnesi: teslimde rapor Şef'e değil tartışma masasına bırakılır (ekip masada toplanır, Şef masanın başına
+  geçer); masada kimse çalışmıyor ve Şef susuyorsa 25 sn sonra dağılırlar, Şef tahtaya uğrayıp "Kararı tahtaya
+  yazıyorum" der. Görev sesi VIZZ!, camgöbeği veri hattı (ağ ipi yerine), sıcak kıvılcım tozu, rozetler aynalanmaz.
+- Karar tahtası: tuvalde çizilir (8 madde, sığmayan "…"), Şef "Ş" camgöbeği, Görkem "G" altın (renk + harf).
+  Değişince maddeler soldan yazılır + kalem ucu kıvılcımı; 30 sn'de bir, Şef cevabından ve mimar bitince tazelenir.
+  Fare tuvalden; klavye için tahtanın üstünde görünmez odaklanabilir düğme (pointer-events yok, ekran okuyucuya gizli
+  liste). Düzenleme kutusu sahnenin solunda açılır: değiştirilen/yeni madde canlı olarak "G" olur; kilitliyse Şef
+  çekmecesi kapı ekranıyla açılır, taslak kutuda bekler.
+- `ekip_denetle.py`: `denetle(atolye="orumcek")`, `--atolye demir`; klasör `ayarlar/atolyeler.json`'dan (yalnız ad
+  okunur). Örümcek çıktısı aynı (11/11). Demir şu an 0/7: yalnız "karakter görseli" eksik (tanımlar öğretmenden geldi).
+- Ek düzeltme: kapalı Şef çekmecesi sağa taşıp sayfaya yatay kaydırma çubuğu açıyordu → `.sahne-kutu{overflow:hidden}`
+  (dar ekranda visible).
+- Doğrulanan: `node --check`, `python ofis/ekip_denetle.py` (iki atölye), başsız Edge + yerel http: Demir boşta/çalışırken,
+  Örümcek, geçişin iki yönde ortası, hareket azaltılmış geçiş, tahta düzenleme kutusu, Demir'de sohbet akışı.
+  Doğrulanmayan: gerçek köprüyle (`python ofis/ofis.py`) atolye_sec/karar_tahtasi_yaz/kilitli akışı, telefon genişliği.
+- Ders: başsız Edge'de CSS geçişleri sanal zamanda ilerlemeyebilir; yarı saydam kutu görürsen
+  `--force-prefers-reduced-motion` ile yeniden çek (aynı komut hareket azaltılmış geçişi de doğrular).
+- Ders: önceki oturum yarıda kapanınca iş kayboldu; büyük işi küçük Edit adımlarıyla yazmak bu kez işe yaradı.
+- Vazgeçilen: gece şehri silüetini kodla çizmek (görsel üretme kuralı) → yerine üç derinlikte ışık izleri (paralaks).
+  Tahta için DOM katmanı (Şef'in başı tahtanın altına değiyor, tıklamayı yutardı) → tuval tıklaması + klavye düğmesi.
+
+### Higgsfield istem önerileri (Demir Atölye; Görkem onayı ve maliyet bilgisiyle şef üretir)
+Zırh sprite şablonu (her ajan için ayrı görsel; ham dosya `ofis/varliklar/ham/demir/<ajan>.png`, sprite_hazirla.py ile
+`ofis/arayuz/sprite/demir/<ajan>/0..5.png` + `sprite/demir/liste.json`; sprite_hazirla'ya demir klasörü eklenmeli):
+> Pixel art sprite sheet, 6 frames in a 2x3 grid, solid flat magenta background (#a040a0), no grid lines, no text.
+> Chibi Iron Man character wearing the {ZIRH} armor, {AKSESUAR}, thick dark outline, 3/4 front view facing right,
+> full body standing on the ground with a soft shadow, same size and pose family in every frame: frames 1-2 idle
+> breathing, frames 3-4 walking, frames 5-6 working with the accessory. Same art style as a cute 16-bit office game,
+> crisp pixels, no background objects.
+- sef: Mark 85 (red and gold, nanotech), holding a glowing tablet · proje-izci: Mark 16 Stealth (matte black/grey),
+  holding a radar scanner · arastirmaci: Mark 42 (gold and red), holding a holographic paper stack ·
+  mekanik-donanim: Hulkbuster (bulky red and gold, still chibi, same height), holding a big wrench ·
+  yazilim-yz: Mark 50 (red and dark gold, sleek), typing on a floating holo keyboard ·
+  seytanin-avukati: Mark 1 (grey rough iron, riveted), holding a red warning sign ·
+  proje-mimari: Mark 7 (red and gold), holding a rolled blueprint.
+Atölye arka planı (`ofis/varliklar/demir/genis.png` → `arka_plan_demir.png`, 1600×900; ARKA_PLANLAR'a eklenmeli):
+> Isometric pixel art interior, 16:9, same style as a cozy night-time pixel office game: Tony Stark's garage workshop at
+> night. Dark warm walls with red and gold accents, cyan arc-reactor holographic lights. Back wall center: a large EMPTY
+> dark glass board with a thin gold frame (no text, no drawings), occupying roughly the middle third of the width and the
+> top third of the height. In front of the board: a small desk. Center of the floor, lower half: a large round
+> holographic discussion table with a glowing cyan ring, empty around it. Left side: two research workstations with
+> screens (upper-left and middle-left) and one small desk at the front-left corner. Right side: a heavy engineering
+> bay with a robotic arm and armor stand (upper-right), a computer station (middle-right), a drafting table at the
+> front-right corner. Small door at the far left wall. No characters, no text, floor clearly visible between desks.
+Masa konumları (1600×900, ayak noktası): Şef 860,492 · izci 300,524 · araştırmacı 440,648 · avukat 282,780 ·
+mekanik 1330,524 · yazılım 1196,648 · mimar 1352,780 · tahta x590 y86 w540 h292 · tartışma masası merkez 860,700.
+Görsel gelince konumlar ve tahta dikdörtgeni gerekirse `SAHNELER.demir`'de ince ayarlanır.

@@ -10,6 +10,7 @@ süre yalnızca SURELER listesinden seçilir.
 """
 from __future__ import annotations
 
+import functools
 import json
 import re
 import subprocess
@@ -25,8 +26,10 @@ PROJE = KOK.parent
 sys.path.insert(0, str(PROJE / "betikler"))
 sys.path.insert(0, str(KOK))   # ekip_denetle (testler ofis.py'yi dosya yolundan yükler)
 
+from atolyeler import ANA, yukle as atolyeleri_yukle  # noqa: E402
 from ekip_denetle import denetle  # noqa: E402  (ofis/ klasöründe; betik olarak da çalışır)
-from sef_paneli import Kapi, Ses, Seslendirici, Sohbet, _json_oku  # noqa: E402
+from ortak import olay_yaz  # noqa: E402
+from sef_paneli import Kapi, Ses, Seslendirici, Sohbet, _json_oku, _json_yaz  # noqa: E402
 from toplanti import KLASOR as TOPLANTILAR, calisiyor_mu as toplanti_calisiyor  # noqa: E402
 
 TOPLANTI_DESENI = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}$")   # dışarıdan gelen toplantı kimliği yalnız bu biçimde
@@ -39,6 +42,31 @@ OLAYLAR = PROJE / "veri" / "olaylar"
 EGITIM = PROJE / "notlar" / "egitim"   # öğretmenin eğitim kayıtları (<öğrenci>.md)
 EGITIM_TAZELIK = 6 * 3600
 SURELER = {"30": 30 * 60, "60": 3600, "120": 2 * 3600, "240": 4 * 3600, "480": 8 * 3600, "gun": None}
+# Karar tahtası (Demir Atölye; biçim demirAtolye/istemler/gun_sonu.md)
+TAHTA_MADDE, TAHTA_KARAKTER, TAHTA_BASLIK, TAHTA_PROJE = 8, 110, 40, 40
+GORUNMEZ = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+
+
+def _tek_satir(metin, sinir: int) -> str:
+    """Kontrol ve görünmez karakterler boşluğa, satırlar tek satıra; sınırda kesilir."""
+    return re.sub(r"\s+", " ", GORUNMEZ.sub(" ", str(metin or ""))).strip()[:sinir]
+
+
+def tahta_oku(yol: Path) -> dict:
+    """tahta.json'u biçime zorlar: bozuk alan atılır, en fazla 8 madde, yazan yalnız sef/gorkem."""
+    ham = _json_oku(yol, {})
+    ham = ham if isinstance(ham, dict) else {}
+    kararlar = []
+    for k in ham.get("kararlar") if isinstance(ham.get("kararlar"), list) else []:
+        k = {"metin": k} if isinstance(k, str) else k
+        if not isinstance(k, dict):
+            continue
+        metin = _tek_satir(k.get("metin"), TAHTA_KARAKTER)
+        if metin:
+            kararlar.append({"metin": metin, "proje": _tek_satir(k.get("proje"), TAHTA_PROJE),
+                             "yazan": "gorkem" if k.get("yazan") == "gorkem" else "sef"})
+    return {"tarih": _tek_satir(ham.get("tarih"), 10), "baslik": _tek_satir(ham.get("baslik"), TAHTA_BASLIK),
+            "kararlar": kararlar[:TAHTA_MADDE], "guncelleme": _tek_satir(ham.get("guncelleme"), 19)}
 
 
 def _gun_sonu() -> float:
@@ -50,7 +78,73 @@ class Kopru:
 
     def __init__(self) -> None:
         # Alt çizgili alanlar pywebview'a açılmaz (yalnızca yöntemler köprüdür)
-        self._kapi, self._sohbet, self._ses, self._okuyucu = Kapi(), Sohbet(), Ses(), Seslendirici()
+        self._kapi, self._ses, self._okuyucu = Kapi(), Ses(), Seslendirici()
+        self._atolyeler = atolyeleri_yukle()
+        self._aktif = ANA
+        self._sohbetler = {ANA: Sohbet()}   # her atölyenin kendi Şef'i ve sohbet geçmişi; kapı ortak
+
+    # --- atölyeler (ayarlar/atolyeler.json; Görkem 2026-10-15) -------------------------------------
+    @property
+    def _atolye(self):
+        return self._atolyeler[self._aktif]
+
+    @property
+    def _sohbet(self) -> Sohbet:
+        if self._aktif not in self._sohbetler:
+            self._sohbetler[self._aktif] = Sohbet(self._atolye)
+        return self._sohbetler[self._aktif]
+
+    def atolyeler(self) -> dict:
+        return {"aktif": self._aktif, "liste": [a.ozet() for a in self._atolyeler.values()]}
+
+    def atolye_sec(self, anahtar: str) -> dict:
+        """Arayüz geçiş animasyonunun ortasında çağırır. Diğer atölyenin süren işi durmaz, arkada sürer."""
+        if not isinstance(anahtar, str) or anahtar not in self._atolyeler:
+            return {"hata": "Atölye bulunamadı."}
+        self._aktif = anahtar
+        a = self._atolye
+        self._ses.olay = olay_yaz if a.ana else functools.partial(olay_yaz, klasor=a.olaylar)
+        return {"aktif": anahtar}
+
+    def karar_tahtasi(self) -> dict:
+        a = self._atolye
+        if not a.karar_tahtasi:
+            return {"hata": "Bu atölyede karar tahtası yok."}
+        return {"atolye": a.anahtar, **tahta_oku(a.tahta)}
+
+    def karar_tahtasi_yaz(self, baslik: str, kararlar: list) -> dict:
+        """Görkem tahtayı uygulamadan düzenler (kapı açık olmalı). Değişen ya da yeni madde 'gorkem' sayılır:
+        arayüz 'sef' dese de metni eski tahtadaki bir Şef maddesiyle birebir aynı değilse sunucu 'gorkem' yazar."""
+        if self._kapali():
+            return self._kapali()
+        a = self._atolye
+        if not a.karar_tahtasi:
+            return {"hata": "Bu atölyede karar tahtası yok."}
+        if not isinstance(kararlar, list):
+            return {"hata": "Kararlar liste olmalı."}
+        eski = tahta_oku(a.tahta)
+        sefin = {(k["metin"], k["proje"]) for k in eski["kararlar"] if k["yazan"] == "sef"}
+        yeni = []
+        for k in kararlar:
+            k = {"metin": k} if isinstance(k, str) else k
+            if not isinstance(k, dict):
+                continue
+            metin = _tek_satir(k.get("metin"), TAHTA_KARAKTER)
+            proje = _tek_satir(k.get("proje"), TAHTA_PROJE)
+            if metin:
+                sef = k.get("yazan") == "sef" and (metin, proje) in sefin
+                yeni.append({"metin": metin, "proje": proje, "yazan": "sef" if sef else "gorkem"})
+        if len(yeni) > TAHTA_MADDE:
+            return {"hata": f"Tahtaya en fazla {TAHTA_MADDE} madde sığar."}
+        tahta = {"tarih": date.today().isoformat(),
+                 "baslik": _tek_satir(baslik, TAHTA_BASLIK) or eski["baslik"] or "Kararlar", "kararlar": yeni,
+                 "guncelleme": datetime.now().isoformat(timespec="seconds"), "kaynak": "gorkem"}
+        try:
+            _json_yaz(a.tahta, tahta)
+        except OSError:
+            return {"hata": "Tahta yazılamadı."}
+        olay_yaz("sef", "tahta_guncellendi", "gorkem", klasor=a.olaylar)
+        return {"atolye": a.anahtar, **tahta_oku(a.tahta)}
 
     # --- Şef paneli: kapı kapalıyken yalnızca kapı yöntemleri çalışır ------------------------------
     def sef_kapi_durum(self) -> dict:
@@ -72,7 +166,7 @@ class Kopru:
         return self._kapali() or self._sohbet.gonder(metin, bool(sesli))
 
     def sef_akis(self, ofset: int = 0) -> dict:
-        return self._kapali() or self._sohbet.akis(ofset)
+        return self._kapali() or {**self._sohbet.akis(ofset), "atolye": self._aktif}
 
     def sef_durdur(self) -> dict:
         return self._kapali() or self._sohbet.durdur()
@@ -183,7 +277,7 @@ class Kopru:
         bugun = date.today().isoformat()
         if not isinstance(tarih, str) or tarih != bugun:  # yalnızca bugünün dosyası; yol dışarıdan gelmez
             tarih, ofset = bugun, 0
-        yol = OLAYLAR / f"{tarih}.jsonl"
+        yol = (OLAYLAR if self._atolye.ana else self._atolye.olaylar) / f"{tarih}.jsonl"
         satirlar = yol.read_text(encoding="utf-8").splitlines() if yol.exists() else []
         try:
             ofset = max(0, min(int(ofset or 0), len(satirlar)))
@@ -198,10 +292,13 @@ class Kopru:
             if not isinstance(o, dict):
                 continue
             yeni.append({k: str(o.get(k, ""))[:80] for k in ("zaman", "ajan", "olay", "ayrinti")})
-        return {"tarih": tarih, "ofset": len(satirlar), "olaylar": yeni}
+        return {"tarih": tarih, "ofset": len(satirlar), "olaylar": yeni, "atolye": self._aktif}
 
     def egitim(self) -> dict:
-        """Eğitim sahnesi için en son eğitim kaydının yalnızca ADI (öğrenci ajan). İçerik okunmaz."""
+        """Eğitim sahnesi için en son eğitim kaydının yalnızca ADI (öğrenci ajan). İçerik okunmaz.
+        Sınıf yalnız ana atölyede (öğretmen orada); diğer atölyelerde boş döner."""
+        if not self._atolye.ana:
+            return {"ogrenci": ""}
         try:
             kayitlar = [(k.stat().st_mtime, k) for k in EGITIM.glob("*.md")] if EGITIM.is_dir() else []
         except OSError:
@@ -214,9 +311,9 @@ class Kopru:
         return {"ogrenci": re.sub(r"[^a-z0-9\-]", "", son.stem.lower())[:40]}
 
     def ekip_denetimi(self) -> dict:
-        """Açılışta bir kez: tanımlı her ajanın görseli, kartı ve masası var mı (0 token, yalnızca adlar)."""
+        """Atölye açılınca: tanımlı her ajanın görseli, kartı ve masası var mı (0 token, yalnızca adlar)."""
         try:
-            return denetle()
+            return denetle(atolye=self._aktif)
         except OSError:
             return {"toplam": 0, "tam": 0, "eksikler": [], "fazla": [], "hata": True}
 
@@ -278,7 +375,8 @@ def main() -> int:
     pencere = webview.create_window("Ajan Ofisi", str(KOK / "arayuz" / "index.html"), js_api=kopru,
                                     width=1360, height=800, min_size=(960, 600), background_color="#0f1630")
     pencere.events.shown += lambda: _pencere_ikonu(pencere)
-    pencere.events.closed += lambda: (kopru._sohbet.durdur(), kopru._ses.iptal())  # yarım iş arkada kalmasın
+    # yarım iş arkada kalmasın: her atölyenin Şef'i durur
+    pencere.events.closed += lambda: ([s.durdur() for s in kopru._sohbetler.values()], kopru._ses.iptal())
     webview.start(icon=str(IKON))
     return 0
 

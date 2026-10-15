@@ -25,3 +25,7 @@
 ## 2026-10-15 · Telegram şifresiz akış, şef modu
 - Şifreli akış testleri güncellendi; +hız sınırı, acil kilit, oturumu_tazele, kilitliyken model çağrılmaz, sef_izinleri, şef yönlendirmesi, GUNDEM_ATFI, gonderi_baglantilari. 259 test (5 modül) geçti. Hata yok; 3 gözlem raporda.
 - Ders: Python/bash heredoc içinde kesme işareti ve üçlü tırnak komutu bozdu; uzun test bloklarını Write ile dosyaya yazıp küçük bir yama betiğiyle birleştir.
+
+## 2026-10-15 atölyeler
+- testler/test_atolyeler.py (104 test) eklendi; test_ofis.py `olaylar` beklentisi `atolye` alanına uyduruldu.
+- Bulgu: atolyeler.py:17 ve atolyeye_aktar.py:28 regex `$` sondaki satır sonunu kabul ediyor (fullmatch/\Z). Rapor: notlar/test-raporlari/2026-10-15-atolyeler.md

@@ -1,0 +1,7 @@
+{
+ "_aciklama": "Ajan Ofisi'nin açabildiği ekipler. Her atölye ayrı klasör (kendi CLAUDE.md, .claude/agents, veri/olaylar). klasor agentWork'e göre. girdi: sabah rutini web özetlerini <klasor>/girdiler/<tarih>/ altına kopyalar (mail asla).",
+ "atolyeler": [
+  {"anahtar": "orumcek", "ad": "Örümcek Ofisi", "ekip": "Asistan ekibi", "klasor": ".", "karar_tahtasi": false, "girdi": false},
+  {"anahtar": "demir", "ad": "Demir Atölye", "ekip": "Robotik ekibi", "klasor": "../demirAtolye", "karar_tahtasi": true, "girdi": true}
+ ]
+}

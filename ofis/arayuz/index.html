@@ -13,12 +13,41 @@
     <div class="sahne-cerceve">
       <canvas id="sahne" width="1600" height="900" role="img" aria-label="Ajan ofisi sahnesi"></canvas>
       <div id="ipucu" class="ipucu" hidden></div>
+      <!-- karar tahtası: yazı tuvalde çizilir; bu düğme klavye için (fare tıklaması tuvalden gelir) -->
+      <button id="tahta-dugme" type="button" class="tahta-dugme" aria-controls="tahta-duzen" aria-expanded="false"
+              aria-describedby="tahta-metin" hidden></button>
+      <ol id="tahta-metin" class="gizli"></ol>
+      <section id="tahta-duzen" class="tahta-duzen" role="dialog" aria-labelledby="tahta-baslik-yazi" aria-hidden="true" inert>
+        <header class="tahta-ust">
+          <div>
+            <h2 id="tahta-baslik-yazi">Karar tahtası</h2>
+            <p id="tahta-tarih" class="tahta-tarih"></p>
+          </div>
+          <button id="tahta-kapat" type="button" class="sohbet-x" aria-label="Tahtayı kapat">X</button>
+        </header>
+        <form id="tahta-form" class="tahta-form" autocomplete="off">
+          <label for="tahta-baslik">Başlık</label>
+          <input id="tahta-baslik" type="text" maxlength="40" placeholder="Gün sonu kararları">
+          <p class="tahta-yardim"><span class="kim">Ş</span> Şef'in maddesi · <span class="kim g">G</span> senin madden
+            (değiştirdiğin madde senin olur)</p>
+          <ol id="tahta-maddeler" class="tahta-maddeler"></ol>
+          <div class="tahta-arac">
+            <button id="tahta-ekle" type="button">Madde ekle</button>
+            <span id="tahta-sayac" class="tahta-sayac"></span>
+          </div>
+          <p id="tahta-not" class="tahta-not" role="status"></p>
+          <div class="tahta-alt">
+            <button id="tahta-vazgec" type="button">Vazgeç</button>
+            <button id="tahta-kaydet" type="submit" class="yesil">Tahtaya yaz</button>
+          </div>
+        </form>
+      </section>
     </div>
 
     <!-- Şef'le özel konuşma: sahnenin üzerine sağdan kayan çekmece; sahne solda görünür kalır -->
     <section id="sohbet" class="sohbet" role="dialog" aria-labelledby="sohbet-baslik" aria-hidden="true" inert>
       <header class="sohbet-ust">
-        <img class="sohbet-sef" src="sprite/sef/0.png" alt="">
+        <img class="sohbet-sef sef-resim" src="sprite/sef/0.png" alt="">
         <div class="sohbet-kim">
           <h2 id="sohbet-baslik">Şef'le konuş</h2>
           <p id="sohbet-durum" class="sohbet-durum">Kapı kapalı</p>
@@ -97,15 +126,19 @@
       </div>
     </section>
   </section>
-  <aside class="panel">
+  <aside class="panel" id="panel">
     <header class="baslik">
-      <h1>Ajan Ofisi</h1>
+      <h1 id="baslik-ad">Ajan Ofisi</h1>
       <p class="saat" id="saat">--:--</p>
       <p id="baglanti" class="baglanti">Bağlanıyor…</p>
     </header>
 
+    <!-- atölye seçici: her ekip bir düğme; geçiş animasyonlu, son seçilen hatırlanır -->
+    <nav id="atolyeler" class="atolyeler" aria-label="Atölyeler" hidden></nav>
+    <p id="gecis-duyuru" class="gizli" aria-live="polite"></p>
+
     <button id="sef-konus" type="button" class="sef-konus" aria-controls="sohbet" aria-expanded="false">
-      <img src="sprite/sef/0.png" alt=""><span>Şef'le konuş</span><small id="sef-konus-not">görev ver, sesli ya da yazılı</small>
+      <img class="sef-resim" src="sprite/sef/0.png" alt=""><span>Şef'le konuş</span><small id="sef-konus-not">görev ver, sesli ya da yazılı</small>
     </button>
     <button id="sef-sustur-yan" type="button" class="sustur sustur-yan" hidden>Sustur · Şef konuşuyor</button>
 
@@ -114,7 +147,7 @@
       <ul id="simdi" class="simdi-liste"></ul>
     </section>
 
-    <section class="kutu telegram">
+    <section class="kutu telegram" data-ozellik="telegram">
       <h2>Telegram hattı</h2>
       <p id="tg-durum" class="tg-durum">Kapalı</p>
       <div class="tg-satir">
@@ -132,7 +165,7 @@
       <button id="tg-kapat" type="button" class="tg-kapat" hidden>Hattı kapat</button>
     </section>
 
-    <section class="kutu rutin">
+    <section class="kutu rutin" data-ozellik="rutin">
       <h2>Sabah rutini</h2>
       <p id="rutin-durum" class="tg-durum">Bekliyor</p>
       <button id="rutin-calistir" type="button" class="yesil rutin-dugme">Rutini şimdi çalıştır</button>

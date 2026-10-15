@@ -157,6 +157,8 @@ Adim "butunluk_denetle" { python betikler\butunluk.py denetle --alarm }
 $Etkinlik = "veri\ajan\posta\$Tarih-etkinlik.json"
 if (-not (Test-Path $Etkinlik)) { $Etkinlik = "veri\etkinlik\$Tarih-aday.json" }
 if ($Posta) { Adim "takvim_ekle" { python betikler\takvim_ekle.py $Etkinlik } }
+# Web ozetleri robotik atolyesine (demirAtolye/girdiler); kasaya_aktar kasayi arsive tasimadan once
+if ($Arastirma -or $Sosyal) { Adim "atolyeye_aktar" { python betikler\atolyeye_aktar.py } }
 Adim "kasaya_aktar" { python betikler\kasaya_aktar.py }
 if ($Tam) {
     Adim "brifing" { python betikler\brifing_olustur.py }

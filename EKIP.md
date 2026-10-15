@@ -1,4 +1,15 @@
-# Ekip El Kitabı — agentWork
+# Ekip El Kitabı — agentWork (Örümcek ekibi)
+
+## Atölyeler (Görkem 2026-10-15)
+Bu klasör **Örümcek ekibidir** (Spider-Man; mail, takvim, brifing, Telegram). Diğer ekipler kardeş klasörlerde,
+her biri kendi `CLAUDE.md`, `EKIP.md`, `.claude/agents`'ıyla ayrı bir bölmedir; kayıt `ayarlar/atolyeler.json`.
+- **Demir Atölye** → `C:\Users\gorke\Desktop\demirAtolye` (Iron Man zırhları, robotik ekibi; kadro orada `EKIP.md`):
+  projeleri tartışır, araştırır, karar alır, proje dosyası yazar. Mail ve komut yok; agentWork, Obsidian ve oturum
+  dökümleri kodla kapalı (`.claude/settings.json`), oturumuna `.env` anahtarları geçmez. Tek girdi: sabah rutininde
+  `atolyeye_aktar.py`'nin kopyaladığı web özetleri (`girdiler/<tarih>/`). Karar tahtası: `kararlar/tahta.json`.
+- Ajan Ofisi tüm atölyeleri tek uygulamada açar, aralarında animasyonla geçer; her atölyenin Şef sohbeti ayrı, kapı ortak.
+- Ortak hizmet buradan verilir: `ogretmen`, `kalite-kontrolcu`, `arayuz-tasarimcisi`. Yeni ekip = yeni kardeş klasör
+  + kayıt satırı + ofis.js'te profil + görseller.
 
 Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. **Şef (Opus)** operasyonu yönetir ve işleri doğru kişiye, doğru eforla dağıtır. İşi olmayan ajan çağrılmaz.
 
@@ -40,6 +51,7 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | 08:0x | arastirma-izci | yeni haber varsa (yoksa web oturumu hiç açılmaz) |
 | 08:0x | `sosyal_cek.py` (0 token, Apify) → sosyal-izci | yeni gönderi varsa; yalnız `kaynaklar.yaml > sosyal` hesapları/aramaları ve X çevresi (@selmaaii ve takip ettikleri, liste haftalık), kod süzgeci, harcama tavanı |
 | 08:1x | betikler: bütünlük denetimi, takvim, brifing; Telegram tam **08:15**, git | Her zaman |
+| 08:1x | `atolyeye_aktar.py` (0 token): web özetleri → `demirAtolye/girdiler/<tarih>/` | Araştırma/sosyal turu varsa; mail asla |
 | **21:00 her gün** | betik: Telegram sorusu | 0 token, ajan yok |
 | **Pazar 08:0x** | arastirma-izci (haftalık sentez) + kalite-kontrolcu (ekip değerlendirmesi) | Sabah rutininden sonra |
 | İstek üzerine | tek ajan turu: Ajan Ofisi'nde kartta "Çalıştır" (`sabah_rutini.ps1 -Yalniz posta\|arastirma\|sosyal`) | Yalnız o ajanın verisi ve ajanı; Telegram'a yalnız o bölüm |

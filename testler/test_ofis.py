@@ -45,7 +45,7 @@ class OlaylarTest(yardimci.GeciciVeriTest):
         return json.dumps({"zaman": f"2026-10-13T10:00:0{i}", "ajan": f"a{i}", "olay": "basladi", "ayrinti": ""})
 
     def test_dosya_yoksa_bos(self):
-        self.assertEqual(self.kopru.olaylar(), {"tarih": self.bugun, "ofset": 0, "olaylar": []})
+        self.assertEqual(self.kopru.olaylar(), {"tarih": self.bugun, "ofset": 0, "olaylar": [], "atolye": "orumcek"})
 
     def test_ofset_artimli_okuma(self):
         self.yaz([self.olay(1), self.olay(2), self.olay(3)])

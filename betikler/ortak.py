@@ -60,16 +60,17 @@ def json_oku(yol: Path | str):
     return json.loads(Path(yol).read_text(encoding="utf-8"))
 
 
-def olay_yaz(ajan: str, olay: str, ayrinti: str = "") -> None:
+def olay_yaz(ajan: str, olay: str, ayrinti: str = "", klasor: Path | None = None) -> None:
     """Ajan hareketlerini veri/olaylar/<tarih>.jsonl'e ekler (masaüstü ofis uygulaması canlı izler).
 
     İçerik taşınmaz: mesaj, mail veya web metni buraya YAZILMAZ; yalnızca kim, ne yaptı, kısa etiket.
+    klasor: başka bir atölyenin olay klasörü (ofis/atolyeler.py); verilmezse agentWork'ün kendisi.
     Günlük yazılamazsa asıl iş durmaz.
     """
     from datetime import datetime
 
     try:
-        klasor = VERI / "olaylar"
+        klasor = klasor or VERI / "olaylar"
         klasor.mkdir(parents=True, exist_ok=True)
         satir = {"zaman": datetime.now().isoformat(timespec="seconds"), "ajan": ajan, "olay": olay,
                  "ayrinti": ayrinti[:80]}

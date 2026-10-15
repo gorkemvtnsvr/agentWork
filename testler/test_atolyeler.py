@@ -1,0 +1,856 @@
+"""Çok atölyeli Ajan Ofisi (2026-10-15): atolyeler.yukle, Kopru atölye yöntemleri, Sohbet(atolye), olay_yaz(klasor),
+atolyeye_aktar, sabah_rutini.ps1 adımı, ekip_denetle(atolye).
+
+Hiçbir test gerçek demirAtolye/ ya da veri/ klasörüne yazmaz: atölyeler geçici dizine yönlendirilir.
+"""
+import io
+import json
+import os
+import re
+import sys
+import unittest
+from contextlib import redirect_stdout
+from datetime import date
+from pathlib import Path
+from unittest import mock
+
+import yardimci
+from test_ofis import ofis   # pywebview'siz yüklenmiş ofis.py
+
+sys.path.insert(0, str(yardimci.KOK / "ofis"))
+import atolyeler  # noqa: E402
+import ekip_denetle  # noqa: E402
+import atolyeye_aktar as ata  # noqa: E402
+import ortak  # noqa: E402
+import sef_paneli  # noqa: E402
+
+
+def kayit_yaz(yol: Path, atolyeler_listesi, ham=None) -> Path:
+    yol.write_text(ham if ham is not None else json.dumps({"atolyeler": atolyeler_listesi}), encoding="utf-8")
+    return yol
+
+
+class YukleTest(yardimci.GeciciVeriTest):
+    def setUp(self):
+        super().setUp()
+        self.kayit = self.veri / "atolyeler.json"
+        self.klasor = self.veri / "demir"
+        self.klasor.mkdir()
+        # klasör yolları PROJE'ye göre çözülür; mutlak yol verilirse olduğu gibi kalır
+        self.girdi = {"anahtar": "demir", "ad": "Demir", "ekip": "Robotik", "klasor": str(self.klasor),
+                      "karar_tahtasi": True, "girdi": True}
+
+    def test_gecerli_kayit(self):
+        s = atolyeler.yukle(kayit_yaz(self.kayit, [self.girdi]))
+        self.assertEqual(list(s), ["orumcek", "demir"])
+        d = s["demir"]
+        self.assertEqual((d.ad, d.ekip, d.klasor), ("Demir", "Robotik", self.klasor.resolve()))
+        self.assertTrue(d.karar_tahtasi)
+        self.assertTrue(d.girdi)
+        self.assertFalse(d.ana)
+
+    def test_bozuk_json_yalniz_ana(self):
+        for ham in ("{bozuk", "", "[]", "null", '"x"', "5"):
+            with self.subTest(ham=ham):
+                s = atolyeler.yukle(kayit_yaz(self.kayit, None, ham))
+                self.assertEqual(list(s), ["orumcek"])
+                self.assertEqual(s["orumcek"].klasor, atolyeler.PROJE)
+
+    def test_dosya_yoksa_yalniz_ana(self):
+        self.assertEqual(list(atolyeler.yukle(self.veri / "yok.json")), ["orumcek"])
+
+    def test_atolyeler_alani_liste_degilse(self):
+        for ham in ('{"atolyeler": "x"}', '{"atolyeler": {"a": 1}}', '{"atolyeler": 5}', '{"atolyeler": null}'):
+            with self.subTest(ham=ham):
+                self.assertEqual(list(atolyeler.yukle(kayit_yaz(self.kayit, None, ham))), ["orumcek"])
+
+    def test_gecersiz_anahtarlar_atlanir(self):
+        kotu = ["", "A", "Demir", "d", "demir1", "de mir", "../x", "demir/x", "x" * 21, None, 5, "çay"]
+        liste = [{**self.girdi, "anahtar": k} for k in kotu] + ["metin", 5, None, ["x"]]
+        self.assertEqual(list(atolyeler.yukle(kayit_yaz(self.kayit, liste))), ["orumcek"])
+
+    def test_anahtar_sonunda_satir_sonu_reddedilir(self):
+        # HATA atolyeler.py ANAHTAR_DESENI: `$` sondaki satır sonunu kabul eder ("demir" + LF geçerli sayılır)
+        s = atolyeler.yukle(kayit_yaz(self.kayit, [{**self.girdi, "anahtar": "demir" + chr(10)}]))
+        self.assertEqual(list(s), ["orumcek"])
+
+    def test_anahtar_sinirlari_gecerli(self):
+        for k in ("ab", "a" * 20):
+            with self.subTest(k=k):
+                self.assertIn(k, atolyeler.yukle(kayit_yaz(self.kayit, [{**self.girdi, "anahtar": k}])))
+
+    def test_olmayan_klasor_atlanir(self):
+        liste = [{**self.girdi, "klasor": str(self.veri / "yok")}]
+        self.assertEqual(list(atolyeler.yukle(kayit_yaz(self.kayit, liste))), ["orumcek"])
+
+    def test_klasor_dosyaysa_atlanir(self):
+        (self.veri / "dosya").write_text("x", encoding="utf-8")
+        liste = [{**self.girdi, "klasor": str(self.veri / "dosya")}]
+        self.assertEqual(list(atolyeler.yukle(kayit_yaz(self.kayit, liste))), ["orumcek"])
+
+    def test_tekrar_eden_anahtar_ilki_kalir(self):
+        ikinci = self.veri / "ikinci"
+        ikinci.mkdir()
+        liste = [self.girdi, {**self.girdi, "ad": "Ikinci", "klasor": str(ikinci)}]
+        s = atolyeler.yukle(kayit_yaz(self.kayit, liste))
+        self.assertEqual(s["demir"].ad, "Demir")
+        self.assertEqual(s["demir"].klasor, self.klasor.resolve())
+
+    def test_ana_atolye_eksikse_basa_eklenir(self):
+        s = atolyeler.yukle(kayit_yaz(self.kayit, [self.girdi]))
+        self.assertEqual(next(iter(s)), "orumcek")
+        self.assertIs(s["orumcek"], atolyeler.VARSAYILAN)
+
+    def test_ana_atolye_hep_proje(self):
+        # kayıt ana atölyeye başka klasör ve girdi:true yazsa da
+        liste = [{"anahtar": "orumcek", "ad": "Sahte", "ekip": "x", "klasor": str(self.klasor),
+                  "karar_tahtasi": False, "girdi": True}]
+        s = atolyeler.yukle(kayit_yaz(self.kayit, liste))
+        self.assertEqual(s["orumcek"].klasor, atolyeler.PROJE)
+        self.assertTrue(s["orumcek"].ana)
+
+    def test_ana_atolye_girdisi_hep_false(self):
+        liste = [{"anahtar": "orumcek", "ad": "Ö", "klasor": ".", "girdi": True}]
+        self.assertFalse(atolyeler.yukle(kayit_yaz(self.kayit, liste))["orumcek"].girdi)
+
+    def test_baska_anahtar_projeyi_gosterirse_girdi_false(self):
+        # klasör agentWork'ün kendisi ise (örn. "." ) girdi kapatılır: agentWork'e girdi kopyalanmaz
+        liste = [{**self.girdi, "klasor": "."}]
+        d = atolyeler.yukle(kayit_yaz(self.kayit, liste))["demir"]
+        self.assertFalse(d.girdi)
+
+    def test_ana_klasoru_eksikse_bile_vardir(self):
+        liste = [{"anahtar": "orumcek", "ad": "Ö", "klasor": "../olmayan_klasor_xyz"}]
+        s = atolyeler.yukle(kayit_yaz(self.kayit, liste))
+        self.assertEqual(s["orumcek"].klasor, atolyeler.PROJE)   # klasor yok sayılır, ana her zaman PROJE
+
+    def test_ad_ve_ekip_40_karakterle_sinirlanir(self):
+        s = atolyeler.yukle(kayit_yaz(self.kayit, [{**self.girdi, "ad": "a" * 90, "ekip": "b" * 90}]))
+        self.assertEqual(len(s["demir"].ad), 40)
+        self.assertEqual(len(s["demir"].ekip), 40)
+
+    def test_bos_ad_anahtara_duser(self):
+        s = atolyeler.yukle(kayit_yaz(self.kayit, [{**self.girdi, "ad": ""}]))
+        self.assertEqual(s["demir"].ad, "demir")
+
+    def test_ozet_klasor_sizdirmaz(self):
+        o = atolyeler.yukle(kayit_yaz(self.kayit, [self.girdi]))["demir"].ozet()
+        self.assertEqual(set(o), {"anahtar", "ad", "ekip", "karar_tahtasi"})
+        self.assertNotIn(str(self.klasor), json.dumps(o))
+
+    def test_yollar(self):
+        d = atolyeler.yukle(kayit_yaz(self.kayit, [self.girdi]))["demir"]
+        k = self.klasor.resolve()
+        self.assertEqual(d.olaylar, k / "veri" / "olaylar")
+        self.assertEqual(d.durum, k / "veri" / "ofis")
+        self.assertEqual(d.tahta, k / "kararlar" / "tahta.json")
+        self.assertEqual(d.tanimlar, k / ".claude" / "agents")
+
+    def test_gercek_kayit_gecerli(self):
+        s = atolyeler.yukle()
+        self.assertEqual(next(iter(s)), "orumcek")
+        self.assertFalse(s["orumcek"].girdi)
+        self.assertFalse(s["orumcek"].karar_tahtasi)
+
+
+def atolye_kur(klasor: Path, karar_tahtasi=True, girdi=True, anahtar="demir"):
+    klasor.mkdir(parents=True, exist_ok=True)
+    return atolyeler.Atolye(anahtar, "Demir Atölye", "Robotik ekibi", klasor.resolve(), karar_tahtasi, girdi)
+
+
+class KopruAtolyeTest(yardimci.GeciciVeriTest):
+    """Kopru: atolyeler, atolye_sec, karar tahtası, olaylar, sef_akis, egitim, ekip_denetimi (hepsi geçici dizinde)."""
+
+    def setUp(self):
+        super().setUp()
+        self.demir = atolye_kur(self.veri / "demirAtolye")
+        self.duz = atolye_kur(self.veri / "duzAtolye", karar_tahtasi=False, anahtar="duz")
+        self.ana_olaylar = self.veri / "ana_olaylar"
+        y = mock.patch.object(ofis, "OLAYLAR", self.ana_olaylar)
+        y.start()
+        self.addCleanup(y.stop)
+        self.kopru = ofis.Kopru()
+        self.kopru._atolyeler = {"orumcek": atolyeler.VARSAYILAN, "demir": self.demir, "duz": self.duz}
+        # gerçek veri/olaylar'a yazılmasın: ofis.olay_yaz ana klasörü geçici dizine çevirir
+        self.gercek_olay_yaz = ofis.olay_yaz
+        y2 = mock.patch.object(ofis, "olay_yaz", self._olay_yaz)
+        y2.start()
+        self.addCleanup(y2.stop)
+        self.yazilan_olaylar = []
+
+    def _olay_yaz(self, ajan, olay, ayrinti="", klasor=None):
+        self.yazilan_olaylar.append((ajan, olay, ayrinti, klasor))
+        self.gercek_olay_yaz(ajan, olay, ayrinti, klasor=klasor or self.ana_olaylar)
+
+    def ac(self):
+        self.kopru._kapi.acik = True
+
+    # --- atolyeler / atolye_sec -------------------------------------------------------------------
+    def test_atolyeler_listesi(self):
+        s = self.kopru.atolyeler()
+        self.assertEqual(s["aktif"], "orumcek")
+        self.assertEqual([a["anahtar"] for a in s["liste"]], ["orumcek", "demir", "duz"])
+        self.assertNotIn(str(self.veri), json.dumps(s))
+
+    def test_atolye_sec_gecerli(self):
+        self.assertEqual(self.kopru.atolye_sec("demir"), {"aktif": "demir"})
+        self.assertEqual(self.kopru.atolyeler()["aktif"], "demir")
+
+    def test_atolye_sec_gecersiz_degistirmez(self):
+        for kotu in ("yok", "", "../demir", "DEMIR", None, 5, ["demir"], {"demir": 1}, True):
+            with self.subTest(kotu=kotu):
+                self.assertEqual(self.kopru.atolye_sec(kotu), {"hata": "Atölye bulunamadı."})
+                self.assertEqual(self.kopru._aktif, "orumcek")
+
+    def test_atolye_sec_ses_olayini_yonlendirir(self):
+        self.kopru.atolye_sec("demir")
+        self.kopru._ses.olay("sef", "dinliyor")
+        self.assertTrue((self.demir.olaylar / f"{date.today().isoformat()}.jsonl").exists())
+        self.assertFalse(self.ana_olaylar.exists())
+
+    def test_atolye_sec_ana_donunce_ses_olayi_varsayilan(self):
+        self.kopru.atolye_sec("demir")
+        self.kopru.atolye_sec("orumcek")
+        self.assertIs(self.kopru._ses.olay, ofis.olay_yaz)
+
+    def test_sohbetler_atolye_basina_ayri(self):
+        ana = self.kopru._sohbet
+        self.kopru.atolye_sec("demir")
+        d = self.kopru._sohbet
+        self.assertIsNot(ana, d)
+        self.assertIs(self.kopru._sohbet, d)       # ikinci erişimde aynı nesne
+        self.kopru.atolye_sec("orumcek")
+        self.assertIs(self.kopru._sohbet, ana)
+        self.assertEqual(d.klasor, self.demir.klasor)
+
+    # --- karar tahtası ----------------------------------------------------------------------------
+    def tahta_yaz(self, tahta):
+        self.demir.tahta.parent.mkdir(parents=True, exist_ok=True)
+        self.demir.tahta.write_text(json.dumps(tahta, ensure_ascii=False), encoding="utf-8")
+
+    def tahta_oku(self):
+        return json.loads(self.demir.tahta.read_text(encoding="utf-8"))
+
+    def test_tahta_atolyede_yoksa_hata(self):
+        self.kopru.atolye_sec("duz")
+        self.assertEqual(self.kopru.karar_tahtasi(), {"hata": "Bu atölyede karar tahtası yok."})
+        self.ac()
+        self.assertEqual(self.kopru.karar_tahtasi_yaz("b", ["m"]), {"hata": "Bu atölyede karar tahtası yok."})
+        self.assertFalse(self.duz.tahta.exists())
+
+    def test_ana_atolyede_tahta_yok(self):
+        self.assertIn("hata", self.kopru.karar_tahtasi())
+        self.ac()
+        self.assertIn("hata", self.kopru.karar_tahtasi_yaz("b", ["m"]))
+
+    def test_tahta_okuma(self):
+        self.tahta_yaz({"tarih": "2026-10-15", "baslik": "Gün", "kararlar": [
+            {"metin": "A", "proje": "p", "yazan": "gorkem"}, {"metin": "B", "yazan": "baska"}, "C"]})
+        self.kopru.atolye_sec("demir")
+        t = self.kopru.karar_tahtasi()
+        self.assertEqual(t["atolye"], "demir")
+        self.assertEqual([k["yazan"] for k in t["kararlar"]], ["gorkem", "sef", "sef"])   # bilinmeyen yazan -> sef
+        self.assertEqual(t["baslik"], "Gün")
+
+    def test_tahta_dosya_yoksa_bos(self):
+        self.kopru.atolye_sec("demir")
+        t = self.kopru.karar_tahtasi()
+        self.assertEqual(t["kararlar"], [])
+        self.assertEqual(t["baslik"], "")
+
+    def test_tahta_oku_bozuk_dosya(self):
+        for ham in ("{bozuk", "", "[]", "null", "5", '{"kararlar": "x"}', '{"kararlar": [5, null, [], {}]}',
+                    '{"kararlar": [{"metin": ""}, {"metin": "   "}]}', '{"baslik": 5, "tarih": [1]}'):
+            with self.subTest(ham=ham):
+                self.demir.tahta.parent.mkdir(parents=True, exist_ok=True)
+                self.demir.tahta.write_text(ham, encoding="utf-8")
+                t = ofis.tahta_oku(self.demir.tahta)
+                self.assertEqual(set(t), {"tarih", "baslik", "kararlar", "guncelleme"})
+                self.assertIsInstance(t["kararlar"], list)
+                self.assertEqual(t["kararlar"], [])
+
+    def test_tahta_oku_sinirlari(self):
+        self.tahta_yaz({"baslik": "b" * 100, "kararlar": [{"metin": f"m{i}" + "x" * 200, "proje": "p" * 100}
+                                                          for i in range(20)]})
+        t = ofis.tahta_oku(self.demir.tahta)
+        self.assertEqual(len(t["kararlar"]), ofis.TAHTA_MADDE)
+        self.assertEqual(len(t["baslik"]), ofis.TAHTA_BASLIK)
+        self.assertEqual(len(t["kararlar"][0]["metin"]), ofis.TAHTA_KARAKTER)
+        self.assertEqual(len(t["kararlar"][0]["proje"]), ofis.TAHTA_PROJE)
+
+    def test_yaz_kapi_kapaliyken_reddeder(self):
+        self.kopru.atolye_sec("demir")
+        sonuc = self.kopru.karar_tahtasi_yaz("b", ["madde"])
+        self.assertEqual(sonuc, {"hata": "Panel kilitli.", "kilitli": True})
+        self.assertFalse(self.demir.tahta.exists())
+
+    def test_yaz_temel(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.karar_tahtasi_yaz("Gün sonu", ["Bir", {"metin": "İki", "proje": "el"}])
+        self.assertEqual(s["atolye"], "demir")
+        self.assertEqual([(k["metin"], k["proje"], k["yazan"]) for k in s["kararlar"]],
+                         [("Bir", "", "gorkem"), ("İki", "el", "gorkem")])
+        disk = self.tahta_oku()
+        self.assertEqual(disk["kaynak"], "gorkem")
+        self.assertEqual(disk["tarih"], date.today().isoformat())
+        self.assertEqual(disk["baslik"], "Gün sonu")
+
+    def test_yaz_olay_atolye_klasorune(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        self.kopru.karar_tahtasi_yaz("b", ["m"])
+        self.assertIn(("sef", "tahta_guncellendi", "gorkem", self.demir.olaylar), self.yazilan_olaylar)
+        self.assertTrue((self.demir.olaylar / f"{date.today().isoformat()}.jsonl").exists())
+
+    def test_yaz_madde_siniri(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        self.assertNotIn("hata", self.kopru.karar_tahtasi_yaz("b", [f"m{i}" for i in range(8)]))
+        sonuc = self.kopru.karar_tahtasi_yaz("b", [f"m{i}" for i in range(9)])
+        self.assertIn("hata", sonuc)
+        self.assertEqual(len(self.tahta_oku()["kararlar"]), 8)   # reddedilen yazma eskisini bozmadı
+
+    def test_yaz_bos_metin_atlanir_ve_sinira_sayilmaz(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        girdi = ["a", "", "   ", None, {"metin": ""}, {"proje": "x"}, 5, "b"] + ["\u200b"] * 20
+        s = self.kopru.karar_tahtasi_yaz("b", girdi)
+        self.assertNotIn("hata", s)
+        # 5 sayısı str'e çevrilir ("5" metin) -> a, 5?, b
+        self.assertEqual([k["metin"] for k in s["kararlar"]][:1], ["a"])
+        self.assertNotIn("", [k["metin"] for k in s["kararlar"]])
+
+    def test_yaz_110_karakter_siniri(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.karar_tahtasi_yaz("b", ["x" * 300])
+        self.assertEqual(len(s["kararlar"][0]["metin"]), 110)
+
+    def test_yaz_gorunmez_ve_kontrol_karakter_temizligi(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.karar_tahtasi_yaz("ba\u200bşlık\x00", ["a\u200bb\u202ec\x07d\r\ne\ufeff", "x\u2066y\u2069z"])
+        m = [k["metin"] for k in s["kararlar"]]
+        self.assertEqual(m, ["a b c d e", "x y z"])
+        self.assertEqual(s["baslik"], "ba şlık")
+        disk = json.dumps(self.tahta_oku(), ensure_ascii=False)
+        for k in ("\u200b", "\u202e", "\x00", "\x07", "\ufeff", "\\r", "\\n"):
+            self.assertNotIn(k, disk)
+
+    def test_yaz_sef_iddiasi_eski_maddeyle_birebirse_korunur(self):
+        self.tahta_yaz({"kararlar": [{"metin": "Şef kararı", "proje": "p", "yazan": "sef"}]})
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.karar_tahtasi_yaz("b", [{"metin": "Şef kararı", "proje": "p", "yazan": "sef"}])
+        self.assertEqual(s["kararlar"][0]["yazan"], "sef")
+
+    def test_yaz_sef_iddiasi_degisen_metinde_gorkem_olur(self):
+        self.tahta_yaz({"kararlar": [{"metin": "Şef kararı", "proje": "p", "yazan": "sef"}]})
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        for yeni in ({"metin": "Şef kararı!", "proje": "p"}, {"metin": "Şef kararı", "proje": "q"},
+                     {"metin": "Uydurma", "proje": ""}):
+            with self.subTest(yeni=yeni):
+                s = self.kopru.karar_tahtasi_yaz("b", [{**yeni, "yazan": "sef"}])
+                self.assertEqual(s["kararlar"][0]["yazan"], "gorkem")
+
+    def test_yaz_sef_iddiasi_yeni_dosyada_gorkem(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.karar_tahtasi_yaz("b", [{"metin": "m", "yazan": "sef"}, {"metin": "n", "yazan": "x"}])
+        self.assertEqual([k["yazan"] for k in s["kararlar"]], ["gorkem", "gorkem"])
+
+    def test_yaz_gorkem_maddesi_sef_olamaz(self):
+        self.tahta_yaz({"kararlar": [{"metin": "G", "proje": "", "yazan": "gorkem"}]})
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.karar_tahtasi_yaz("b", [{"metin": "G", "yazan": "sef"}])
+        self.assertEqual(s["kararlar"][0]["yazan"], "gorkem")
+
+    def test_yaz_gorunmez_karakterle_sef_maddesi_taklidi(self):
+        # eski Şef maddesine görünmez karakter eklenerek 'sef' sahiplenilemez ... temizlik sonrası eşitse zaten aynı metin
+        self.tahta_yaz({"kararlar": [{"metin": "Şef kararı", "proje": "", "yazan": "sef"}]})
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.karar_tahtasi_yaz("b", [{"metin": "Şef\u200b kararı", "yazan": "sef"}])
+        # "Şef  kararı" -> boşluklar teke iner -> "Şef kararı": birebir aynı metin, sef korunabilir
+        self.assertEqual(s["kararlar"][0]["metin"], "Şef kararı")
+
+    def test_yaz_bos_baslik_eskisini_korur(self):
+        self.tahta_yaz({"baslik": "Eski", "kararlar": []})
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        self.assertEqual(self.kopru.karar_tahtasi_yaz("", ["m"])["baslik"], "Eski")
+        self.assertEqual(self.kopru.karar_tahtasi_yaz("  \u200b ", ["m"])["baslik"], "Eski")
+
+    def test_yaz_baslik_hic_yoksa_kararlar(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        self.assertEqual(self.kopru.karar_tahtasi_yaz("", ["m"])["baslik"], "Kararlar")
+
+    def test_yaz_gecersiz_tur(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        for kotu in ("metin", {"metin": "x"}, None, 5):
+            with self.subTest(kotu=kotu):
+                self.assertEqual(self.kopru.karar_tahtasi_yaz("b", kotu), {"hata": "Kararlar liste olmalı."})
+        self.assertFalse(self.demir.tahta.exists())
+
+    def test_yaz_baslik_sayi_cokertmez(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        for kotu in (5, None, ["x"], {"a": 1}):
+            with self.subTest(kotu=kotu):
+                self.assertNotIn("hata", self.kopru.karar_tahtasi_yaz(kotu, ["m"]))
+
+    def test_yaz_yazilamazsa_hata(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        with mock.patch.object(ofis, "_json_yaz", side_effect=OSError("dolu")):
+            self.assertEqual(self.kopru.karar_tahtasi_yaz("b", ["m"]), {"hata": "Tahta yazılamadı."})
+
+    def test_yaz_gercek_demir_tahtasina_dokunmaz(self):
+        gercek = atolyeler.PROJE.parent / "demirAtolye" / "kararlar" / "tahta.json"
+        once = gercek.read_bytes() if gercek.exists() else None
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        self.kopru.karar_tahtasi_yaz("b", ["m"])
+        self.assertEqual(gercek.read_bytes() if gercek.exists() else None, once)
+
+    # --- olaylar / sef_akis / egitim / ekip_denetimi ---------------------------------------------
+    def olay_dosyasi(self, klasor, ajan):
+        klasor.mkdir(parents=True, exist_ok=True)
+        (klasor / f"{date.today().isoformat()}.jsonl").write_text(
+            json.dumps({"zaman": "t", "ajan": ajan, "olay": "basladi", "ayrinti": ""}) + "\n", encoding="utf-8")
+
+    def test_olaylar_aktif_atolyenin_klasorunden(self):
+        self.olay_dosyasi(self.ana_olaylar, "ana-ajan")
+        self.olay_dosyasi(self.demir.olaylar, "demir-ajan")
+        s = self.kopru.olaylar()
+        self.assertEqual([o["ajan"] for o in s["olaylar"]], ["ana-ajan"])
+        self.assertEqual(s["atolye"], "orumcek")
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.olaylar()
+        self.assertEqual([o["ajan"] for o in s["olaylar"]], ["demir-ajan"])
+        self.assertEqual(s["atolye"], "demir")
+
+    def test_olaylar_atolye_klasoru_yoksa_bos(self):
+        self.kopru.atolye_sec("duz")
+        s = self.kopru.olaylar()
+        self.assertEqual((s["olaylar"], s["ofset"], s["atolye"]), ([], 0, "duz"))
+
+    def test_olaylar_yol_enjeksiyonu_atolyede_de_calisir(self):
+        self.olay_dosyasi(self.demir.olaylar, "d")
+        self.kopru.atolye_sec("demir")
+        for kotu in ("../disari", "2020-01-01", None, ["x"]):
+            with self.subTest(t=kotu):
+                self.assertEqual(self.kopru.olaylar(kotu, 0)["tarih"], date.today().isoformat())
+
+    def test_sef_akis_atolye_alani(self):
+        self.ac()
+        self.kopru.atolye_sec("demir")
+        s = self.kopru.sef_akis(0)
+        self.assertEqual(s["atolye"], "demir")
+
+    def test_sef_akis_kapiyken_atolye_alani_yok_hata(self):
+        self.assertEqual(self.kopru.sef_akis(0), {"hata": "Panel kilitli.", "kilitli": True})
+
+    def test_egitim_ana_disinda_bos(self):
+        egitim = self.veri / "egitim"
+        egitim.mkdir()
+        (egitim / "caylak.md").write_text("x", encoding="utf-8")
+        with mock.patch.object(ofis, "EGITIM", egitim):
+            self.assertEqual(self.kopru.egitim(), {"ogrenci": "caylak"})
+            self.kopru.atolye_sec("demir")
+            self.assertEqual(self.kopru.egitim(), {"ogrenci": ""})
+            self.kopru.atolye_sec("orumcek")
+            self.assertEqual(self.kopru.egitim(), {"ogrenci": "caylak"})
+
+    def test_ekip_denetimi_aktif_atolyeyle(self):
+        with mock.patch.object(ofis, "denetle", return_value={"x": 1}) as d:
+            self.kopru.ekip_denetimi()
+            self.kopru.atolye_sec("demir")
+            self.kopru.ekip_denetimi()
+        self.assertEqual([c.kwargs for c in d.call_args_list], [{"atolye": "orumcek"}, {"atolye": "demir"}])
+
+    def test_ekip_denetimi_oserror(self):
+        with mock.patch.object(ofis, "denetle", side_effect=OSError):
+            self.assertTrue(self.kopru.ekip_denetimi()["hata"])
+
+
+class OlayYazKlasorTest(yardimci.GeciciVeriTest):
+    def test_klasor_verilirse_oraya_yazar(self):
+        hedef = self.veri / "bir" / "olaylar"
+        ortak.olay_yaz("sef", "olay", "ayr", klasor=hedef)
+        satir = json.loads((hedef / f"{ortak.bugun()}.jsonl").read_text(encoding="utf-8").strip())
+        self.assertEqual((satir["ajan"], satir["olay"], satir["ayrinti"]), ("sef", "olay", "ayr"))
+
+    def test_klasor_verilmezse_varsayilan(self):
+        with mock.patch.object(ortak, "VERI", self.veri):
+            ortak.olay_yaz("a", "b")
+        self.assertTrue((self.veri / "olaylar" / f"{ortak.bugun()}.jsonl").exists())
+
+    def test_ayrinti_80_karakter(self):
+        ortak.olay_yaz("a", "b", "x" * 200, klasor=self.veri)
+        satir = json.loads((self.veri / f"{ortak.bugun()}.jsonl").read_text(encoding="utf-8").strip())
+        self.assertEqual(len(satir["ayrinti"]), 80)
+
+    def test_yazilamazsa_sessiz(self):
+        dosya = self.veri / "dosya"
+        dosya.write_text("x", encoding="utf-8")
+        ortak.olay_yaz("a", "b", klasor=dosya / "alt")   # klasör oluşturulamaz -> OSError yutulur
+
+
+class SohbetAtolyeTest(yardimci.GeciciVeriTest):
+    def setUp(self):
+        super().setUp()
+        self.demir = atolye_kur(self.veri / "demirAtolye")
+
+    def test_ana_atolye_eski_yollar(self):
+        for s in (sef_paneli.Sohbet(), sef_paneli.Sohbet(atolyeler.VARSAYILAN)):
+            self.assertEqual(s.klasor, sef_paneli.PROJE)
+            self.assertEqual(s.sohbet_klasoru, sef_paneli.SOHBETLER)
+            self.assertEqual(s.aktif_dosyasi, sef_paneli.AKTIF_DOSYASI)
+            self.assertEqual(s.oturum_dosyasi, sef_paneli.OTURUM_DOSYASI)
+            self.assertEqual(s.gecmis_dosyasi, sef_paneli.GECMIS_DOSYASI)
+            self.assertEqual(s.dokumler, sef_paneli.CLAUDE_DOKUMLERI)
+            self.assertEqual(s.istem, sef_paneli.PANEL_ISTEMI)
+            self.assertIs(s.olay, sef_paneli.olay_yaz)
+
+    def test_diger_atolye_yollari(self):
+        s = sef_paneli.Sohbet(self.demir)
+        k = self.demir.klasor
+        self.assertEqual(s.klasor, k)
+        self.assertEqual(s.sohbet_klasoru, k / "veri" / "ofis" / "sohbetler")
+        self.assertEqual(s.aktif_dosyasi, k / "veri" / "ofis" / "sef_aktif.json")
+        self.assertEqual(s.oturum_dosyasi, k / "veri" / "ofis" / "sef_oturum.json")
+        self.assertEqual(s.gecmis_dosyasi, k / "veri" / "ofis" / "sef_gecmis.json")
+        self.assertEqual(s.dokumler, sef_paneli.claude_dokumleri(k))
+        self.assertNotEqual(s.dokumler, sef_paneli.CLAUDE_DOKUMLERI)
+        self.assertIn("Demir Atölye", s.istem)
+        self.assertNotEqual(s.istem, sef_paneli.PANEL_ISTEMI)
+
+    def test_claude_dokumleri_ad_kurali(self):
+        d = sef_paneli.claude_dokumleri(Path("C:/Users/x/Desktop/demirAtolye"))
+        self.assertEqual(d.name, "C--Users-x-Desktop-demirAtolye")
+        self.assertEqual(sef_paneli.claude_dokumleri(sef_paneli.PROJE), sef_paneli.CLAUDE_DOKUMLERI)
+
+    def test_olay_atolye_klasorune(self):
+        s = sef_paneli.Sohbet(self.demir)
+        s.olay("sef", "panel_dusunuyor")
+        self.assertTrue((self.demir.olaylar / f"{ortak.bugun()}.jsonl").exists())
+
+    def test_komut_append_system_prompt_atolye_istemi(self):
+        s = sef_paneli.Sohbet(self.demir)
+        komut = s._komut()
+        self.assertEqual(komut[komut.index("--append-system-prompt") + 1], s.istem)
+        self.assertIn("--permission-mode", komut)
+        s.oturum = "0" * 8 + "-0000-0000-0000-" + "0" * 12
+        self.assertIn("--resume", s._komut())
+
+    def test_popen_cwd_atolye_klasoru(self):
+        s = sef_paneli.Sohbet(self.demir)
+        proc = mock.MagicMock()
+        proc.stdout = iter([])
+        with mock.patch.object(sef_paneli.subprocess, "Popen", return_value=proc) as p:
+            list(s._surec_satirlari("merhaba"))
+        self.assertEqual(p.call_args.kwargs["cwd"], self.demir.klasor)
+        self.assertNotIn("shell", p.call_args.kwargs)
+        proc.stdin.write.assert_called_once_with("merhaba")
+
+    def test_popen_cwd_ana_proje(self):
+        s = sef_paneli.Sohbet()
+        proc = mock.MagicMock()
+        proc.stdout = iter([])
+        with mock.patch.object(sef_paneli.subprocess, "Popen", return_value=proc) as p:
+            list(s._surec_satirlari("x"))
+        self.assertEqual(p.call_args.kwargs["cwd"], sef_paneli.PROJE)
+
+    def test_sohbet_dosyalari_atolye_icinde(self):
+        s = sef_paneli.Sohbet(self.demir)
+        s._gecmise_ekle("gorkem", "selam")
+        self.assertTrue(any((self.demir.klasor / "veri" / "ofis" / "sohbetler").glob("*.json")))
+        self.assertTrue((self.demir.klasor / "veri" / "ofis" / "sef_aktif.json").exists())
+
+    def test_iki_atolye_sohbeti_karismaz(self):
+        a = sef_paneli.Sohbet(self.demir)
+        a._gecmise_ekle("gorkem", "demir mesajı")
+        b = sef_paneli.Sohbet(atolye_kur(self.veri / "baska", anahtar="baska"))
+        self.assertEqual(b.gecmis(), [])
+        self.assertEqual(len(a.gecmis()), 1)
+
+    def test_sil_dokum_atolye_dokumunde(self):
+        s = sef_paneli.Sohbet(self.demir)
+        s.dokumler = self.veri / "dokum"
+        oturum = "11111111-1111-1111-1111-111111111111"
+        s.dokumler.mkdir()
+        (s.dokumler / f"{oturum}.jsonl").write_text("x", encoding="utf-8")
+        s._gecmise_ekle("gorkem", "x")
+        s._oturum_kaydet(oturum)
+        s.sil(s.aktif)
+        self.assertFalse((s.dokumler / f"{oturum}.jsonl").exists())
+
+
+class AtolyeyeAktarTest(yardimci.GeciciVeriTest):
+    T = "2026-10-15"
+
+    def setUp(self):
+        super().setUp()
+        self.web = self.veri / "web"
+        (self.web / "kasa" / "Araştırma").mkdir(parents=True)
+        self.demir = atolye_kur(self.veri / "demirAtolye")
+        self.diger = atolye_kur(self.veri / "kapaliAtolye", girdi=False, anahtar="kapali")
+        self.ana = atolyeler.VARSAYILAN
+        self.atolyeler = {"orumcek": self.ana, "demir": self.demir, "kapali": self.diger}
+
+    def dosya(self, goreli, icerik="# not", klasor=None):
+        yol = (klasor or self.web) / goreli
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        yol.write_text(icerik, encoding="utf-8")
+        return yol
+
+    def calistir(self, *arglar):
+        with mock.patch.object(ata, "WEB", self.web), mock.patch.object(ata, "yukle", return_value=self.atolyeler), \
+                redirect_stdout(io.StringIO()) as c:
+            kod = ata.main(list(arglar) or ["--tarih", self.T])
+        return kod, c.getvalue()
+
+    def hedef(self, atolye=None):
+        return (atolye or self.demir).klasor / "girdiler" / self.T
+
+    def test_uc_kaynak_kopyalanir(self):
+        self.dosya(f"{self.T}-haber-ozet.md")
+        self.dosya(f"{self.T}-sosyal-ozet.md")
+        self.dosya(f"kasa/Araştırma/{self.T}.md")
+        self.dosya(f"kasa/Araştırma/{self.T}-robotik haftası.md")
+        kod, _ = self.calistir()
+        self.assertEqual(kod, 0)
+        self.assertEqual(sorted(p.name for p in self.hedef().iterdir()),
+                         sorted([f"{self.T}-haber-ozet.md", f"{self.T}-sosyal-ozet.md", f"{self.T}.md",
+                                 f"{self.T}-robotik haftası.md"]))
+        self.assertEqual((self.hedef() / f"{self.T}.md").read_text(encoding="utf-8"), "# not")
+
+    def test_baska_tarih_kopyalanmaz(self):
+        self.dosya("2026-10-14-haber-ozet.md")
+        self.dosya("kasa/Araştırma/2026-10-14.md")
+        self.calistir()
+        self.assertFalse((self.demir.klasor / "girdiler").exists())
+
+    def test_posta_dosyasi_asla_kopyalanmaz(self):
+        posta = self.veri / "posta"
+        self.dosya(f"{self.T}-ozet.md", "gizli", klasor=posta)
+        self.dosya(f"{self.T}-etkinlik.json", "{}", klasor=posta)
+        self.dosya(f"kasa/Mailler/{self.T}-persona.md", "gizli", klasor=posta)
+        # web alanına yanlışlıkla konmuş ilgisiz adlar da kopyalanmaz (sabit liste)
+        self.dosya(f"{self.T}-brifing.md")
+        self.dosya(f"{self.T}-posta-ozet.md")
+        self.dosya(f"kasa/Mailler/{self.T}-x.md")
+        self.dosya(f"kasa/Dersler/{self.T}.md")
+        self.dosya(f"{self.T}-haber-ozet.md")
+        self.calistir()
+        self.assertEqual([p.name for p in self.hedef().iterdir()], [f"{self.T}-haber-ozet.md"])
+
+    def test_iki_atolyeden_girdi_false_kopyalanmaz(self):
+        self.dosya(f"{self.T}-haber-ozet.md")
+        self.calistir()
+        self.assertTrue(self.hedef().exists())
+        self.assertFalse((self.diger.klasor / "girdiler").exists())
+        self.assertFalse((self.ana.klasor / "girdiler" / self.T).exists())
+
+    def test_ana_atolyeye_girdi_kopyalanmaz(self):
+        # girdi:true bile olsa yukle() ana atölyeyi girdi=False yapar; betik de tek tek filtreler
+        self.assertFalse(atolyeler.yukle()["orumcek"].girdi)
+
+    def test_buyuk_dosya_atlanir(self):
+        self.dosya(f"{self.T}-haber-ozet.md", "x" * (ata.EN_BUYUK + 1))
+        self.dosya(f"{self.T}-sosyal-ozet.md", "x" * ata.EN_BUYUK)
+        self.calistir()
+        self.assertEqual([p.name for p in self.hedef().iterdir()], [f"{self.T}-sosyal-ozet.md"])
+
+    def test_sembolik_bag_atlanir(self):
+        gercek = self.dosya("gercek.md", "gizli")
+        try:
+            os.symlink(gercek, self.web / f"{self.T}-haber-ozet.md")
+        except (OSError, NotImplementedError):
+            self.skipTest("sembolik bağ oluşturulamadı (yetki)")
+        self.dosya(f"{self.T}-sosyal-ozet.md")
+        self.calistir()
+        self.assertEqual([p.name for p in self.hedef().iterdir()], [f"{self.T}-sosyal-ozet.md"])
+
+    def test_guvensiz_ad_atlanir(self):
+        for ad in (f"{self.T};calc.md", f"{self.T}&x.md", f"{self.T}$x.md", f"{self.T}`x`.md", f"{self.T}%x.md",
+                   f"{self.T}'x.md", f"{self.T}x.txt", f"{self.T}x.md.exe"):
+            try:
+                self.dosya(f"kasa/Araştırma/{ad}")
+            except OSError:
+                pass
+        self.dosya(f"kasa/Araştırma/{self.T}.md")
+        self.calistir()
+        self.assertEqual([p.name for p in self.hedef().iterdir()], [f"{self.T}.md"])
+
+    def test_cok_uzun_ad_atlanir(self):
+        self.dosya(f"kasa/Araştırma/{self.T}" + "a" * 130 + ".md")
+        self.calistir()
+        self.assertFalse((self.demir.klasor / "girdiler").exists())
+
+    def test_gecersiz_tarih_1_doner_ve_yazmaz(self):
+        self.dosya(f"{self.T}-haber-ozet.md")
+        for t in ("../x", "2026-10-1", "20261015", "2026/10/15", "", "abc", "2026-10-15/..", "..\\.."):
+            with self.subTest(t=t):
+                kod, cikti = self.calistir("--tarih", t)
+                self.assertEqual(kod, 1)
+                self.assertIn("Geçersiz", cikti)
+        self.assertFalse((self.demir.klasor / "girdiler").exists())
+        self.assertFalse((self.veri / "girdiler").exists())
+
+    def test_tarih_sonunda_satir_sonu_reddedilir(self):
+        # HATA atolyeye_aktar.py TARIH_DESENI: `$` sondaki satır sonunu kabul eder (tarih + LF geçerli sayılır)
+        self.dosya(f"{self.T}-haber-ozet.md")
+        kod, _ = self.calistir("--tarih", self.T + chr(10))
+        self.assertEqual(kod, 1)
+
+    def test_dosya_yoksa_0(self):
+        kod, cikti = self.calistir()
+        self.assertEqual(kod, 0)
+        self.assertIn("Aktarılacak yok", cikti)
+        self.assertFalse((self.demir.klasor / "girdiler").exists())
+
+    def test_hedef_atolye_yoksa_0(self):
+        self.dosya(f"{self.T}-haber-ozet.md")
+        self.atolyeler = {"orumcek": self.ana, "kapali": self.diger}
+        kod, cikti = self.calistir()
+        self.assertEqual(kod, 0)
+        self.assertIn("Aktarılacak yok", cikti)
+
+    def test_tekrar_calistirma_ustune_yazar(self):
+        d = self.dosya(f"{self.T}-haber-ozet.md", "bir")
+        self.calistir()
+        d.write_text("iki", encoding="utf-8")
+        self.calistir()
+        self.assertEqual((self.hedef() / d.name).read_text(encoding="utf-8"), "iki")
+        self.assertEqual(len(list(self.hedef().iterdir())), 1)
+
+    def test_kasa_klasoru_yoksa_cokmez(self):
+        import shutil
+        shutil.rmtree(self.web / "kasa")
+        self.dosya(f"{self.T}-haber-ozet.md")
+        self.assertEqual(self.calistir()[0], 0)
+
+    def test_alt_klasordeki_dosya_kopyalanmaz(self):
+        self.dosya(f"kasa/Araştırma/alt/{self.T}.md")
+        self.calistir()
+        self.assertFalse((self.demir.klasor / "girdiler").exists())
+
+    def test_varsayilan_tarih_bugun(self):
+        self.dosya(f"{date.today().isoformat()}-haber-ozet.md")
+        with mock.patch.object(ata, "WEB", self.web), mock.patch.object(ata, "yukle", return_value=self.atolyeler), \
+                mock.patch.object(ata, "bugun", return_value=date.today().isoformat()), redirect_stdout(io.StringIO()):
+            self.assertEqual(ata.main([]), 0)
+        self.assertTrue((self.demir.klasor / "girdiler" / date.today().isoformat()).exists())
+
+
+class SabahRutiniAktarAdimiTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.satirlar = (yardimci.BETIKLER / "sabah_rutini.ps1").read_text(encoding="utf-8-sig").splitlines()
+
+    def indeks(self, parca):
+        for i, s in enumerate(self.satirlar):
+            if parca in s and not s.lstrip().startswith("#"):
+                return i
+        self.fail(f"{parca!r} bulunamadı")
+
+    def test_adim_var_ve_kosullu(self):
+        s = self.satirlar[self.indeks("atolyeye_aktar.py")]
+        self.assertRegex(s, r'^if \(\$Arastirma -or \$Sosyal\) \{ Adim "atolyeye_aktar" \{ python betikler\\atolyeye_aktar\.py \} \}$')
+
+    def test_kasaya_aktardan_once(self):
+        self.assertLess(self.indeks("atolyeye_aktar.py"), self.indeks('Adim "kasaya_aktar"'))
+
+    def test_takvim_ekle_den_sonra(self):
+        self.assertGreater(self.indeks("atolyeye_aktar.py"), self.indeks('Adim "takvim_ekle"'))
+
+    def test_posta_kosuluna_bagli_degil(self):
+        self.assertNotIn("$Posta", self.satirlar[self.indeks("atolyeye_aktar.py")])
+
+    def test_degiskenler_tanimli(self):
+        metin = "\n".join(self.satirlar)
+        for d in ("$Arastirma", "$Sosyal"):
+            self.assertRegex(metin, re.escape(d) + r"\s*=")
+
+    def test_betik_dosyasi_var(self):
+        self.assertTrue((yardimci.BETIKLER / "atolyeye_aktar.py").is_file())
+
+
+class EkipDenetleAtolyeTest(yardimci.GeciciVeriTest):
+    def test_bilinmeyen_atolye(self):
+        s = ekip_denetle.denetle("yok")
+        self.assertTrue(s["hata"])
+        self.assertEqual((s["toplam"], s["tam"]), (0, 0))
+        self.assertEqual(s["atolye"], "yok")
+
+    def test_bilinmeyen_atolye_tur_sorunu(self):
+        for kotu in ("../demir", "", "ORUMCEK"):
+            with self.subTest(kotu=kotu):
+                self.assertTrue(ekip_denetle.denetle(kotu)["hata"])
+
+    def test_orumcek_varsayilan_ve_eksiksiz(self):
+        s = ekip_denetle.denetle()
+        self.assertEqual(s, ekip_denetle.denetle("orumcek"))
+        self.assertEqual(s["atolye"], "orumcek")
+        self.assertEqual(s["eksikler"], [])
+        self.assertEqual(s["fazla"], [])
+        self.assertEqual(s["tam"], s["toplam"])
+        self.assertGreater(s["toplam"], 0)
+
+    def test_orumcek_cikti_anahtarlari_eski_gibi(self):
+        self.assertEqual(set(ekip_denetle.denetle()), {"toplam", "tam", "eksikler", "fazla", "atolye"})
+
+    def test_demir_tanimlari_atolye_klasorunden(self):
+        klasor = self.veri / "demirAtolye"
+        (klasor / ".claude" / "agents").mkdir(parents=True)
+        for ad in ("sef", "mekanik-donanim", "olmayanajan"):
+            (klasor / ".claude" / "agents" / f"{ad}.md").write_text("x", encoding="utf-8")
+        ayar = kayit_yaz(self.veri / "ayar.json", [{"anahtar": "demir", "klasor": str(klasor)}])
+        with mock.patch.object(ekip_denetle, "ATOLYE_AYARI", ayar):
+            k = ekip_denetle.kaynaklar("demir")
+        self.assertEqual(k["tanim"], {"sef", "mekanik-donanim", "olmayanajan"})
+        with mock.patch.object(ekip_denetle, "ATOLYE_AYARI", ayar):
+            s = ekip_denetle.denetle("demir")
+        self.assertEqual(s["atolye"], "demir")
+        self.assertEqual(s["toplam"], 3)
+        eksik_ajanlar = {e["ajan"] for e in s["eksikler"]}
+        self.assertIn("olmayanajan", eksik_ajanlar)
+        self.assertIn("olmayanajan", {e["ajan"] for e in s["eksikler"] if "kart" in e["eksik"]})
+
+    def test_ayar_bozuksa_varsayilan_klasor(self):
+        ayar = self.veri / "bozuk.json"
+        ayar.write_text("{bozuk", encoding="utf-8")
+        with mock.patch.object(ekip_denetle, "ATOLYE_AYARI", ayar):
+            self.assertEqual(ekip_denetle._klasor("demir"), (ekip_denetle.PROJE / "../demirAtolye").resolve())
+            self.assertEqual(ekip_denetle._klasor("orumcek"), ekip_denetle.PROJE.resolve())
+
+    def test_klasor_yoksa_tanim_bos_cokmez(self):
+        ayar = kayit_yaz(self.veri / "ayar.json", [{"anahtar": "demir", "klasor": str(self.veri / "yok")}])
+        with mock.patch.object(ekip_denetle, "ATOLYE_AYARI", ayar):
+            s = ekip_denetle.denetle("demir")
+        self.assertEqual(s["toplam"], 1)   # yalnız "sef"
+
+    def test_main_atolye_secenegi(self):
+        with redirect_stdout(io.StringIO()) as c:
+            kod = ekip_denetle.main([])
+        self.assertEqual(kod, 0)
+        self.assertTrue(c.getvalue().startswith("Ekip denetimi:"))
+        with mock.patch.object(ekip_denetle, "denetle", return_value={"tam": 1, "toplam": 1, "eksikler": [],
+                                                                     "fazla": []}), redirect_stdout(io.StringIO()) as c:
+            ekip_denetle.main(["--atolye", "demir"])
+        self.assertTrue(c.getvalue().startswith("[demir] Ekip denetimi:"))
+
+    def test_main_gecersiz_atolye_reddedilir(self):
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+            ekip_denetle.main(["--atolye", "yok"])
+
+
+if __name__ == "__main__":
+    unittest.main()
