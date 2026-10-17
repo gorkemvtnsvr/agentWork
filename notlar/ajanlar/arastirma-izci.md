@@ -6,3 +6,4 @@
 2026-10-14 | 117 Âşeden 24 seğildi (Telegram Âzetinde 10 madde), 11 kaynak sayfas doşruland; r/LocalLLaMA 429 verdi, Kaggle iğin .envde anahtar yok.
 2026-10-14 | 108 Âşeden 14 seğildi (8i WebFetch ile doşruland); r/ClaudeAI (429) ve Hacker News (502) ağlmad, Reddit kaynakl LFM2.5 ve Character.AI maddeleri doşrulanmad, bugn Claude/Anthropic haberi yok.
 2026-10-15 | 107 Âşe, 24 seğildi; rapor veri/ajan/web/kasa/Araştrma/2026-10-15.md, Telegram Âzeti 11 madde; r/ClaudeAI 429 verdi, Reddit sayfalar ağlamad.
+2026-10-17 | 96 Âşeden 14 seğildi, 10 kaynak ağld; r/ClaudeAI (429) ve Hacker News AI (502) hata verdi. Gemini 4 Argon ikincil kaynaklardan alnd ve doşrulanmad diye işaretlendi. Rapor veri/ajan/web/kasa/Araştrma/2

@@ -4,3 +4,4 @@
 2026-10-14 | 1 gÂnderi incelendi, 0 seğildi (Farsğa makine unutma makalesi tantm, proje deşil).
 2026-10-14 | 135 gönderi, 22 seçildi, öneri: takibe ekle lukasmziegler ve Enzo Ghisoni (LinkedIn)
 2026-10-15 | 78 gÂnderi, 18 seğildi (8 takip edilen, 10 proje); rapor veri/ajan/web/kasa/Araştrma/2026-10-15-sosyal.md, takibe ekleme Ânerisi: Miller Dayton, Sina Birecik, Ziwon Yoon, ArtificialAnlys.
+2026-10-17 | 83 gÂnderiden 15i seğildi (7 takip edilen hesap, 8 proje), Âneri yok. Rapor veri/ajan/web/kasa/Araştrma/2026-10-17-sosyal.md dosyasnda, Âzet veri/ajan/web/2026-10-17-sosyal-ozet.md dosyasnda.
