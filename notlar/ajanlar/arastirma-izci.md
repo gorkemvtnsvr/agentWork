@@ -8,3 +8,4 @@
 2026-10-15 | 107 Âşe, 24 seğildi; rapor veri/ajan/web/kasa/Araştrma/2026-10-15.md, Telegram Âzeti 11 madde; r/ClaudeAI 429 verdi, Reddit sayfalar ağlamad.
 2026-10-17 | 96 Âşeden 14 seğildi, 10 kaynak ağld; r/ClaudeAI (429) ve Hacker News AI (502) hata verdi. Gemini 4 Argon ikincil kaynaklardan alnd ve doşrulanmad diye işaretlendi. Rapor veri/ajan/web/kasa/Araştrma/2
 2026-10-18 | 70 haberden 14 seğildi, haftalk sentez yazld; HN (502) ve r/LocalLLaMA (429) hata verdi, sentez 12-14 Ekim raporlarn kapsamyor. ÔåÆ sosyal-izci: 80 gÂnderiden 15i seğildi, haftalk sentez yazld (yalnz 
+2026-10-19 | 87 Âşeden 14 seğildi, 8 kaynak doşruland. r/LocalLLaMA 429 hatas verdi. Trendshiftte bugn robotik depo ğkmad (yalnzca ComfyUI ve llm-course), bu yzden robotik odakl bir GitHub kaynaş eklenmesi Ânerild
