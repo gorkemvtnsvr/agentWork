@@ -44,6 +44,32 @@ const SAHNELER = {
     // giyinme platformu: iki sarı robot kolun arası; uc = kolların uç noktaları (kıvılcım buradan çıkar)
     platform: { x: 990, y: 800, uclar: [{ x: 948, y: 724 }, { x: 1084, y: 648 }] },
   },
+  // X Mansion (Görkem 2026-10-16): sosyal medya ekibi. ARKA PLAN GEÇİCİ (varliklar/ham/mansion/arka-plan_3.png):
+  // yenisi gelince bu bloktaki TÜM sayılar yeniden ölçülür (yöntem: notlar/ajanlar/arayuz-tasarimcisi.md, "yeni arka
+  // plan gelince"). Ölçülen: solda kapı + 5 cam kostüm dolabı, ortada altın çerçeveli onay tahtası ve altında "EXACTLY"
+  // plakası (tabela ile örtülür), önde Cerebro konsolu ve platformu, solda 3 + sağda 3 masa, sağda Danger Room camı.
+  // Görselde 6 masa var, kadro 7: Wolverine Danger Room'un önündeki boş mor zeminde ayakta durur.
+  mansion: {
+    ad: "X Konağı", resim: "arka_plan_mansion.png", gece: true, boy: 1.0,
+    kapi: { x: 152, y: 614 }, lamba: null,
+    konum: {   // ayak noktası: sandalyenin ayağı
+      "yazar": [290, 688], "gorsel-yonetmen": [422, 745], "video-senarist": [560, 797],
+      "trend-izci": [1095, 510], "analist": [1240, 567], "yayin-planlayici": [1380, 612],
+      "elestirmen": [1150, 735],
+      "sef": [805, 676],   // Cerebro platformunun ön kenarı: Profesör X yüzen sandalyesinde konsolun önünde
+    },
+    tahta: { x: 618, y: 136, w: 360, h: 196, egim: 0, onu: { x: 905, y: 470 } },
+    // görseldeki istenmeyen "EXACTLY" plakası: üstüne tahtanın adı yazılır (arayüz etiketi)
+    tabela: { x: 742, y: 337, w: 116, h: 26 },
+    // Cerebro: konsol üstündeki holo halka (merkez + yarıçap) ve konsoldaki kask
+    cerebro: { halka: { x: 803, y: 420, rx: 88, ry: 22 }, kask: { x: 805, y: 515 } },
+    // yayın takvimi: Nightcrawler ışınlanınca tahta ile Danger Room camı arasındaki duvarda holo takvim belirir
+    takvim: { x: 1012, y: 196, w: 84, h: 112, ayak: { x: 1040, y: 468 } },
+    // kostüm dolapları: cam ortası (x), kostümün ayak çizgisi (y), camın üstü (ust), camın tepesindeki plaka (plaka)
+    vitrinler: [[279, 545, 372, 375], [334, 527, 357, 358], [388, 505, 340, 338], [457, 480, 302, 314], [525, 447, 270, 287]]
+      .map(([x, y, ust, plaka]) => ({ x, y, ust, plaka })),
+    vitrinCam: 24,
+  },
 };
 
 const AJANLAR = {
@@ -76,6 +102,25 @@ const DEMIR_AJANLAR = {
   "seytanin-avukati": { ad: "Şeytanın Avukatı",  kisa: "Avukat", rozet: "ŞA", is: "Risk, maliyet, zayıf nokta: neden olmaz?", iz: ["!", "?", "₺"] },
   "proje-mimari":     { ad: "Proje Mimarı",      kisa: "Mimar", rozet: "PM", is: "Kararı proje dosyasına çevirir: mimari, yol haritası", iz: ["→", "✓", "#"] },
 };
+
+// X Mansion kadrosu: her rol bir X-Men karakteri (+ Deadpool). Karakter (kostüm) ajan tablosunda değil, galeride
+// (sprite/mansion/kostumler.json) tutulur: yeni ajan soldaki dolaplardaki ilk boş yedek kostümü giyer. Görevler henüz
+// belirlenmedi (xMansion/EKIP.md): `is` yön gösterir. `rozet` görsel gelene kadar yer tutucudaki karakter baş harfleri.
+const MANSION_AJANLAR = {
+  "sef":              { ad: "Konak Şefi",        kisa: "Profesör", rozet: "PX", is: "Strateji, sentez ve onay tahtası" },
+  "analist":          { ad: "Analist",           kisa: "Jean", rozet: "JG", is: "Kendi hesapların etkileşim analizi, kitle", iz: ["%", "↗", "Σ"] },
+  "trend-izci":       { ad: "Trend İzci",        kisa: "Storm", rozet: "ST", is: "Trend, etiket, en iyi paylaşım saati", iz: ["#", "↑", "~"] },
+  "yazar":            { ad: "Yazar",             kisa: "Mystique", rozet: "MY", is: "Platforma göre metin taslağı (LinkedIn, X, Instagram)", iz: ["Aa", "¶", "✎"] },
+  "gorsel-yonetmen":  { ad: "Görsel Yönetmen",   kisa: "Gambit", rozet: "GA", is: "Görsel ve kapak tasarımı, görsel istemi", iz: ["♦", "♠", "★"] },
+  "video-senarist":   { ad: "Video Senarist",    kisa: "Deadpool", rozet: "DP", is: "Shorts, Reels, YouTube senaryosu ve mizah", iz: ["!", "♥", "?"] },
+  "yayin-planlayici": { ad: "Yayın Planlayıcı",  kisa: "Nightcrawler", rozet: "NC", is: "Onaylı taslakları yayın takvimine yerleştirir", iz: ["✓", "→", "#"] },
+  "elestirmen":       { ad: "Eleştirmen",        kisa: "Wolverine", rozet: "WO", is: "Yapay dil, yanlış iddia, sır sızıntısı: bu paylaşılmaz", iz: ["!", "✗", "?"] },
+};
+
+// Galeri terimleri: Demir'de zırh, X Mansion'da kostüm (olay adı her ikisinde de zirh_giydi)
+const TERIM_ZIRH = { ad: "zırh", galeri: "Zırh galerisi", dekor: "Koleksiyon zırhı (dekor)", bekliyor: "zırh bekliyor",
+  giydi: "zırhını giydi", bos: "vitrin boş", yok: "galeride boş zırh kalmadı (yeni zırh görseli gerekiyor)" };
+const terim = () => profil.terim || TERIM_ZIRH;
 
 // Atölye profilleri: sahne, kadro, sesler, sözler, tema ve açık bölümler. Yeni ekip = yeni profil + görseller.
 // giris/cikis: geçiş sinematiğinin bu atölyeye ait yarısı (gecisCiz). ozellik: yalnız Örümcek'te olan bölümler.
@@ -111,6 +156,36 @@ const ATOLYELER = {
     ip: { renk: "#62f0ff", golge: "rgba(5,7,15,.8)", kavis: 34, paket: "#f2b632" },
     isik: "242,182,50", toz: "255,190,120", giris: "hud", cikis: "itki", kartela: "ATÖLYE 02 · DEMİR",
     girisSozu: "Atölye çevrimiçi",
+  },
+  // X Mansion: lacivert + sarı + mor. Şef'ten ajana telepatik mor hat; çalışırken her karakterin kendi aksiyonu
+  // (MANSION_AKSIYON). Giriş Cerebro taraması, çıkış Nightcrawler'ın BAMF! ışınlanması.
+  mansion: {
+    ad: "X Mansion", ekip: "Sosyal medya ekibi", baslik: "X Mansion", no: "03", sahne: "mansion", sprite: "sprite/mansion",
+    ajanlar: MANSION_AJANLAR, galeri: "sprite/mansion/kostumler.json",
+    terim: { ad: "kostüm", galeri: "Kostüm dolapları", dekor: "Dolapta duran kostüm", bekliyor: "kostüm bekliyor",
+      giydi: "kostümünü giydi", bos: "dolap boş", yok: "dolaplarda boş kostüm kalmadı (yeni kostüm görseli gerekiyor)" },
+    bitis: { "analist": "ANALİZ!", "trend-izci": "FIRTINA!", "yazar": "TASLAK!", "gorsel-yonetmen": "KAPAK!",
+      "video-senarist": "KESTİK!", "yayin-planlayici": "BAMF!", "elestirmen": "SNIKT!" },
+    bitisRenk: { "yayin-planlayici": "#c9a2ff" },
+    ozellik: { telegram: false, rutin: false, toplanti: false, egitim: false },
+    gorevSesi: "TELEPATİ!", gorevSesiRenk: "#c9a2ff", gorevSozu: kisa => `${kisa}, zihnimi duyuyor musun?`,
+    cevapSozu: { "analist": "Verileri zihnimde döndürüyorum", "trend-izci": "Rüzgâr dönüyor", "yazar": "Kılık değiştiriyorum",
+      "gorsel-yonetmen": "Kartlar hazır, cher", "video-senarist": "Kamera bende! Evet, sende de", "yayin-planlayici": "Takvime ışınlanıyorum",
+      "elestirmen": "Göster bakalım" },
+    cevapVarsayilan: "Zihnim açık",
+    toplantiSozu: { "analist": "Sayılar bende", "trend-izci": "Gündem bende", "yazar": "Taslak bende",
+      "gorsel-yonetmen": "Kapak bende", "video-senarist": "Senaryo bende", "yayin-planlayici": "Takvim bende",
+      "elestirmen": "Ret yetkisi bende" },
+    ip: { renk: "#b77cff", golge: "rgba(5,7,15,.8)", kavis: 52, paket: "#ffd447" },
+    isik: "255,212,71", toz: "183,124,255", giris: "cerebro", cikis: "bamf", kartela: "KONAK 03 · X MANSION",
+    girisSozu: "Cerebro açık, ekip burada",
+    // galeri ve tahta renkleri (Demir'in camgöbeği yerine mor)
+    galeriRenk: "183,124,255", siluetRenk: "#c9a2ff", giyinmeSesi: "FWOOSH!", hudSozu: "ekibe katıldı",
+    hud: { zemin: "rgba(15,22,48,.9)", cerceve: "#ffd447", yazi: "#ffe9a8" },
+    rozet: { govde: ["#3c52c4", "#141c48"], halka: "#ffd447", nokta: "#b77cff", kaide: "#1a1d3a" },
+    tahtaRenk: { isik: "183,124,255", sef: "#c9a2ff", metin: "#f1e9ff", soluk: "205,185,255", baslik: "#ffd447" },
+    tahtaAdi: "Onay tahtası", tahtaBos: "Tahta boş. Onaylanan taslaklar buraya yazılır.",
+    yuzen: new Set(["sef"]),   // Profesör X yüzen sandalyesinde
   },
 };
 // Eğitim sahnesinde tahtadaki konuşmalar (ayarlar/ajan_egitimi.md bölümlerinden)
@@ -169,7 +244,7 @@ async function yukle(ilkAtolye) {
 // görsel geldiğinde (arka_plan_<x>.png, sprite/<x>/liste.json) kod değişmeden onu kullanır.
 async function atolyeYukle(anahtar) {
   const p = ATOLYELER[anahtar];
-  if (p.galeri) await galeriOku(p);   // her açılışta: zırh eşlemesi değişmiş olabilir (zirh_ata)
+  if (p.galeri) await galeriOku(anahtar);   // her açılışta: zırh eşlemesi değişmiş olabilir (zirh_ata)
   if (kareOnbellek[anahtar]) { if (p.galeri) galeriEsle(anahtar); return; }
   if (!(p.sahne in resimler.arka)) resimler.arka[p.sahne] = await resimYukle(SAHNELER[p.sahne].resim);
   let liste = {};
@@ -184,7 +259,7 @@ async function atolyeYukle(anahtar) {
     return k;
   };
   if (p.galeri) {   // kareler zırh adıyla gelir; ajana galerideki sahiplik bağlar
-    for (const z of galeri.zirhlar) if (!zirhKareleri[z.anahtar]) zirhKareleri[z.anahtar] = await kareYukle(z.anahtar);
+    for (const z of galeriDurumu(anahtar).zirhlar) if (!zirhKareleri[z.anahtar]) zirhKareleri[z.anahtar] = await kareYukle(z.anahtar);
     kareOnbellek[anahtar] = {};
     galeriEsle(anahtar);
     return;
@@ -205,14 +280,19 @@ async function atolyeYukle(anahtar) {
 // platformdaki önce, sonra vitrin yedekleri (o vitrin boşalır, plakası yanar). Mantıksal sahiplik olay gelir gelmez
 // değişir; `gorunum` yalnız sahnedir:
 // "vitrin" (camda/platformda duruyor), "ucuyor" (vitrinden platforma), "bos" (giyildi).
-const zirhKareleri = {};   // zırh anahtarı → kareler
-const galeri = { zirhlar: [], aktif: null, kuyruk: [], hud: null, istendi: new Set(), bosYok: [] };
-const zirhOf = ajan => galeri.zirhlar.find(z => z.sahip === ajan) || null;
+const zirhKareleri = {};   // zırh/kostüm anahtarı → kareler (Demir ve X Mansion anahtarları ayrı adlar)
+// Her galeri atölyesinin kendi durumu (Demir: zırhlar, X Mansion: kostümler). `galeri` aktif atölyeninkini gösterir;
+// geçişin ilk yarısında hedef atölyenin dosyası kendi durumuna okunur, çıkılan sahnenin vitrinleri değişmez.
+const galeriler = {};
+const galeriDurumu = k => galeriler[k] || (galeriler[k] = { zirhlar: [], aktif: null, kuyruk: [], hud: null, istendi: new Set(), bosYok: [] });
+let galeri = galeriDurumu("demir");
+const zirhOf = (ajan, g = galeri) => g.zirhlar.find(z => z.sahip === ajan) || null;
 const kisaZirh = ad => (/^Mark \d+/.exec(ad || "") || [ad || ""])[0];   // "Mark 40 Shotgun" → "Mark 40"
 
 // zirhlar.json durağan dosyadan okunur (geçişin ortasında köprü henüz eski atölyede olabilir; köprü zirhlar() yalnız
 // aktif atölyeye cevap verir). Yalnızca anahtar, ad ve sahip kullanılır. Demoda dosyaya yazılmaz: sahte atamalar üstüne eklenir.
-async function galeriOku(p) {
+async function galeriOku(atolye) {
+  const p = ATOLYELER[atolye], galeri = galeriDurumu(atolye);
   let liste = null;
   try {
     const r = await (await fetch(p.galeri, { cache: "no-store" })).json();
@@ -239,9 +319,9 @@ async function galeriOku(p) {
 // Sahiplik → ajan kareleri, panel avatarı ve kart. Zırhsız ajan rozet taşır (ve giyinme sahnesine kadar sahnede yoktur).
 function galeriEsle(atolye = "demir") {
   const p = ATOLYELER[atolye]; if (!p.galeri) return;
-  const kareler = kareOnbellek[atolye] || (kareOnbellek[atolye] = {}), var_ = new Set();
+  const kareler = kareOnbellek[atolye] || (kareOnbellek[atolye] = {}), var_ = new Set(), g = galeriDurumu(atolye);
   for (const ajan of Object.keys(p.ajanlar)) {
-    const z = zirhOf(ajan), k = z && zirhKareleri[z.anahtar];
+    const z = zirhOf(ajan, g), k = z && zirhKareleri[z.anahtar];
     if (k && k.length) { kareler[ajan] = k; var_.add(ajan); } else kareler[ajan] = [rozetTuvali(atolye, ajan)];
     delete rozetAdresi[`${atolye}:${ajan}`];
   }
@@ -257,23 +337,25 @@ function galeriEsle(atolye = "demir") {
 
 // Yer tutucu: zırh adının baş harfleriyle ayaklı yuvarlak rozet (UI öğesi; karakter görseli değil)
 function rozetTuvali(atolye, ajan) {
-  const t = ATOLYELER[atolye].ajanlar[ajan] || {};
+  const p = ATOLYELER[atolye], t = p.ajanlar[ajan] || {};
+  // renkler atölyeden: Demir kırmızı-altın + camgöbeği reaktör, X Mansion lacivert-sarı + mor
+  const R = { govde: ["#d8343c", "#7a0f16"], halka: "#f2b632", nokta: "#62f0ff", kaide: "#2a1c1c", ...(p.rozet || {}) };
   const yazi = t.rozet || (t.ad || ajan).split(/\s+/).map(s => s[0]).join("").slice(0, 3).toLocaleUpperCase("tr");
   const r = document.createElement("canvas"); r.width = 88; r.height = 112;
   const k = r.getContext("2d");
-  // ayak: koyu metal kaide
-  k.fillStyle = "#2a1c1c"; k.strokeStyle = "#05070f"; k.lineWidth = 3;
+  // ayak: koyu kaide
+  k.fillStyle = R.kaide; k.strokeStyle = "#05070f"; k.lineWidth = 3;
   k.beginPath(); k.moveTo(30, 84); k.lineTo(58, 84); k.lineTo(66, 108); k.lineTo(22, 108); k.closePath(); k.fill(); k.stroke();
-  // gövde: kırmızı disk, altın halka, ortada ark reaktörü camgöbeği nokta
+  // gövde: disk, halka, ortada küçük ışık noktası
   k.beginPath(); k.arc(44, 44, 40, 0, Math.PI * 2);
   const g = k.createRadialGradient(36, 32, 6, 44, 44, 40);
-  g.addColorStop(0, "#d8343c"); g.addColorStop(1, "#7a0f16");
+  g.addColorStop(0, R.govde[0]); g.addColorStop(1, R.govde[1]);
   k.fillStyle = g; k.fill(); k.lineWidth = 4; k.stroke();
-  k.beginPath(); k.arc(44, 44, 33, 0, Math.PI * 2); k.strokeStyle = "#f2b632"; k.lineWidth = 4; k.stroke();
-  k.fillStyle = "#f2b632"; k.textAlign = "center"; k.textBaseline = "middle";
+  k.beginPath(); k.arc(44, 44, 33, 0, Math.PI * 2); k.strokeStyle = R.halka; k.lineWidth = 4; k.stroke();
+  k.fillStyle = R.halka; k.textAlign = "center"; k.textBaseline = "middle";
   k.font = `${yazi.length > 2 ? 24 : 30}px ${BASLIK}`;
   k.lineWidth = 4; k.strokeStyle = "#05070f"; k.strokeText(yazi, 44, 42); k.fillText(yazi, 44, 42);
-  k.beginPath(); k.arc(44, 66, 4, 0, Math.PI * 2); k.fillStyle = "#62f0ff"; k.fill();
+  k.beginPath(); k.arc(44, 66, 4, 0, Math.PI * 2); k.fillStyle = R.nokta; k.fill();
   return r;
 }
 
@@ -281,7 +363,7 @@ function rozetTuvali(atolye, ajan) {
 const rozetAdresi = {};
 function ajanResmi(anahtar, atolye = aktifAtolye) {
   if ((spriteVar[atolye] || new Set()).has(anahtar)) {
-    const p = ATOLYELER[atolye], klasor = p.galeri ? (zirhOf(anahtar) || {}).anahtar : anahtar;
+    const p = ATOLYELER[atolye], klasor = p.galeri ? (zirhOf(anahtar, galeriDurumu(atolye)) || {}).anahtar : anahtar;
     if (klasor) return `${p.sprite}/${klasor}/0.png`;
   }
   const k = `${atolye}:${anahtar}`;
@@ -302,6 +384,7 @@ function atolyeKur(anahtar) {
   for (const k of Object.keys(misafirler)) delete misafirler[k];
   ucanlar.length = 0; patlamalar.length = 0; kivilcimlar.length = 0;
   sonTeslim = null; isaretli = null; fareUstunde = null; panelOzeti = "";
+  if (profil.galeri) galeri = galeriDurumu(anahtar);
   galeriSifirla();
   for (const [ajan, tanim] of Object.entries(profil.ajanlar)) {
     const z = profil.galeri ? zirhOf(ajan) : null;
@@ -407,7 +490,7 @@ const METINLER = {
   toplanti_basladi: () => "Şef ekibi topladı",
   toplantida: a => `${a} toplantıda`,
   toplanti_bitti: () => "Toplantı hazır",
-  zirh_giydi: (a, ay) => `${a} ${(galeri.zirhlar.find(z => z.anahtar === ay) || { ad: ay || "yeni" }).ad} zırhını giydi`,
+  zirh_giydi: (a, ay) => `${a} ${(galeri.zirhlar.find(z => z.anahtar === ay) || { ad: ay || "yeni" }).ad} ${terim().giydi}`,
 };
 // Aynı olay adı bazı ajanlarda başka bir şey anlatır
 const OZEL_METIN = {
@@ -983,10 +1066,13 @@ function giyinmeSiradaki() {
   const is = galeri.kuyruk.shift(); if (!is) return;
   const { ajan: a, zirh: z } = is;
   if (ajanlar[a.anahtar] !== a) { giyinmeSiradaki(); return; }   // atölye değişti: eski nesne
-  const i = galeri.zirhlar.indexOf(z), yer = zirhYeri(z), p = sahne.platform, sef = ajanlar.sef;
+  const i = galeri.zirhlar.indexOf(z), yer = zirhYeri(z), sef = ajanlar.sef;
+  // platform yoksa (X Mansion) ajan dolabın önünde giyinir: kostüm uçmaz, ışık halkası aşağıdan yukarı çıkar
+  const p = sahne.platform || (yer && yer.vitrin ? { x: yer.x + 16, y: Math.min(YUK - 40, yer.y + 104) } : null);
   const g = galeri.aktif = { ajan: a, zirh: z, i, faz: "giris", t0: zaman() };
   const surdu = () => galeri.aktif === g;
-  const hud = `${kisaZirh(z.ad)} · ${a.ad} · çevrimiçi`.toLocaleUpperCase("tr");
+  const hud = `${kisaZirh(z.ad)} · ${a.ad} · ${profil.hudSozu || "çevrimiçi"}`.toLocaleUpperCase("tr");
+  const isik = profil.galeriRenk || "98,240,255";
   const k = zirhKareleri[z.anahtar];
   if (k && k.length) a.kareler = k;
   a.gelmedi = false; a.giyiniyor = true; a.siluet = true; a.giyimT0 = 0; a.kare = 0;
@@ -1008,7 +1094,7 @@ function giyinmeSiradaki() {
     setTimeout(() => {
       if (!surdu()) return;
       a.siluet = false; g.faz = "hud";
-      patlat("KLANK!", p.x, p.y - 196, "#62f0ff", 1.0); sars(3);
+      patlat(profil.giyinmeSesi || "KLANK!", p.x, p.y - 196, profil.siluetRenk || "#62f0ff", 1.0); sars(3);
       galeri.hud = { metin: hud, x: p.x, y: p.y - 150, t0: zaman(), sure: 2.8 };
       setTimeout(() => {
         if (!surdu()) return;
@@ -1024,10 +1110,11 @@ function giyinmeSiradaki() {
     g.faz = "acilis"; g.acilis = zaman(); a.ayna = false;
     for (let n = 0; n < 10; n++) {
       kivilcimlar.push({ metin: sec(["*", "+", "·"]), x: yer.x + rastgele(-30, 30), y: yer.y - rastgele(20, 200),
-        t0: zaman() + n * 0.02, sure: 0.9, v: rastgele(20, 50), renk: "#9ff6ff" });
+        t0: zaman() + n * 0.02, sure: 0.9, v: rastgele(20, 50), renk: `rgb(${isik})` });
     }
     setTimeout(() => {
       if (!surdu()) return;
+      if (!sahne.platform) { giy(); return; }   // dolabın önünde: kostüm doğrudan üstüne geçer
       z.gorunum = "ucuyor"; g.ucus = { t0: zaman(), sure: 0.75, a: { x: yer.x, y: yer.y }, b: { x: p.x, y: p.y } };
       platformaCik();
     }, 280);
@@ -1040,7 +1127,7 @@ function parcaTakildi(a, n) {
   const y = a.y - h * n / ZIRH_PARCA;
   for (let j = 0; j < 7; j++) {
     kivilcimlar.push({ metin: sec(["*", "+", "·", "✦"]), x: a.x + rastgele(-34, 34), y: y + rastgele(-6, 6),
-      t0: zaman(), sure: 0.7, v: rastgele(30, 70), renk: sec(["#ffd447", "#ffffff", "#62f0ff"]) });
+      t0: zaman(), sure: 0.7, v: rastgele(30, 70), renk: sec(["#ffd447", "#ffffff", profil.siluetRenk || "#62f0ff"]) });
   }
   sars(1.5);
 }
@@ -1127,9 +1214,9 @@ function kartZirhlariniYaz() {
   if (!profil.galeri) return;
   for (const a of Object.values(ajanlar)) {
     const o = ekipOgeleri[a.anahtar]; if (!o || !o.zr) continue;
-    o.zr.textContent = a.zirh || "zırh bekliyor";
+    o.zr.textContent = a.zirh || terim().bekliyor;
     o.zr.classList.toggle("bekliyor", !a.zirh);
-    o.li.title = a.zirh ? `${a.zirh} · ${a.is}` : `${a.is} (zırh bekliyor)`;
+    o.li.title = a.zirh ? `${a.zirh} · ${a.is}` : `${a.is} (${terim().bekliyor})`;
     if (o.resim && o.resim.tagName === "IMG") o.resim.src = ajanResmi(a.anahtar);
   }
 }
@@ -1407,7 +1494,7 @@ function ajanCiz(a, t, balonlar) {
     if (a.siluet) {   // giyinme: zırhsız silüet (camgöbeği kontur), zırh aşağıdan yukarı parça parça açılır
       const gecen = a.giyimT0 ? Math.min(1, (zaman() - a.giyimT0) / ZIRH_GIYIM) * ZIRH_PARCA : 0;
       const acik = Math.min(1, (Math.floor(gecen) + Math.min(1, (gecen % 1) * 3)) / ZIRH_PARCA);
-      const kontur = renkliSiluet(r, "#62f0ff"), koyu = renkliSiluet(r, "#0b1420");
+      const kontur = renkliSiluet(r, profil.siluetRenk || "#62f0ff"), koyu = renkliSiluet(r, "#0b1420");
       c.globalAlpha = 0.55 + 0.35 * (HAREKET_AZ ? 1 : 0.5 + 0.5 * Math.sin(t * 8));
       for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) c.drawImage(kontur, -w / 2 + dx, -h + dy, w, h);
       c.globalAlpha = 1; c.drawImage(koyu, -w / 2, -h, w, h);
@@ -1597,16 +1684,16 @@ function zirhCiz(z, x, y, s, t, i, cam) {
   c.save(); c.imageSmoothingEnabled = false;
   c.drawImage(r, x - w / 2, y - 4 - h, w, h);
   c.globalCompositeOperation = "lighter";
-  const guc = 0.16 + 0.07 * nefes;
+  const guc = 0.16 + 0.07 * nefes, L = profil.galeriRenk || "98,240,255", cy = sahne.vitrinCam || 31;
   const gr = c.createRadialGradient(x, y - 6, 4, x, y - 6, 46);
-  gr.addColorStop(0, `rgba(98,240,255,${guc})`); gr.addColorStop(1, "rgba(98,240,255,0)");
+  gr.addColorStop(0, `rgba(${L},${guc})`); gr.addColorStop(1, `rgba(${L},0)`);
   c.fillStyle = gr; c.fillRect(x - 46, y - 52, 92, 92);
   if (cam) {   // camın ön yüzü: zırhın üstünden geçen soluk ışık ve parlak kenar çizgisi
-    const ust = cam.ust, cg = c.createLinearGradient(x - 32, 0, x + 32, 0);
+    const ust = cam.ust, cg = c.createLinearGradient(x - cy - 1, 0, x + cy + 1, 0);
     cg.addColorStop(0, "rgba(140,250,255,.16)"); cg.addColorStop(0.3, "rgba(140,250,255,.03)");
     cg.addColorStop(0.75, "rgba(140,250,255,.05)"); cg.addColorStop(1, "rgba(140,250,255,.14)");
-    c.fillStyle = cg; c.fillRect(x - 31, ust, 62, y - ust - 6);
-    c.fillStyle = "rgba(255,255,255,.16)"; c.fillRect(x - 21, ust + 8, 3, y - ust - 30);
+    c.fillStyle = cg; c.fillRect(x - cy, ust, cy * 2, y - ust - 6);
+    c.fillStyle = "rgba(255,255,255,.16)"; c.fillRect(x - cy * 0.68, ust + 8, 3, y - ust - 30);
   }
   c.restore();
 }
@@ -1619,7 +1706,7 @@ function galeriCiz(t) {
   galeri.zirhlar.forEach((z, i) => {
     const yer = zirhYeri(z); if (!yer) return;
     if (yer.vitrin && z.sahip && z.gorunum === "bos") plakaCiz(yer, t, i, "255,212,71", "255,236,160");
-    else if (yer.vitrin && z.yedek && !z.sahip) plakaCiz(yer, t, i, "98,240,255", "200,250,255", true);
+    else if (yer.vitrin && z.yedek && !z.sahip) plakaCiz(yer, t, i, profil.galeriRenk || "98,240,255", "235,225,255", true);
     if (z.gorunum !== "vitrin") return;
     if (yer.vitrin) { zirhCiz(z, yer.x, yer.y, vitrinOlcegi(yer.y), t, i, yer); return; }
     // platformda bekleyen: giyinme sürerken kenara çekilir
@@ -1632,10 +1719,11 @@ function galeriCiz(t) {
   if (g && g.acilis) {
     const k = (zaman() - g.acilis) / 0.7, yer = zirhYeri(g.zirh);
     if (k < 1 && yer) {
+      const cy = sahne.vitrinCam || 31;
       c.save(); c.globalCompositeOperation = "lighter";
-      c.fillStyle = `rgba(150,250,255,${0.55 * (1 - k)})`; c.fillRect(yer.x - 31, yer.ust, 62, yer.y - yer.ust);
+      c.fillStyle = `rgba(${profil.galeriRenk || "150,250,255"},${0.55 * (1 - k)})`; c.fillRect(yer.x - cy, yer.ust, cy * 2, yer.y - yer.ust);
       c.fillStyle = `rgba(255,255,255,${0.8 * (1 - k)})`;
-      c.fillRect(yer.x - 33, yer.y - (yer.y - yer.ust) * Math.min(1, k * 1.6) - 3, 66, 4);
+      c.fillRect(yer.x - cy - 2, yer.y - (yer.y - yer.ust) * Math.min(1, k * 1.6) - 3, cy * 2 + 4, 4);
       c.restore();
     }
   }
@@ -1643,7 +1731,7 @@ function galeriCiz(t) {
 
 // Yanan plaka: altın = giyildi (sahibin adı fareyle), camgöbeği = yedek, yeni ajan giyebilir (renk + nabız hızı + ipucu)
 function plakaCiz(yer, t, i, isik, yuz, hizli = false) {
-  const x = yer.x, y = yer.y + 66, nabiz = HAREKET_AZ ? 0.5 : 0.5 + 0.5 * Math.sin(t * (hizli ? 3.2 : 1.3) + i);
+  const x = yer.x, y = yer.plaka ?? yer.y + 66, nabiz = HAREKET_AZ ? 0.5 : 0.5 + 0.5 * Math.sin(t * (hizli ? 3.2 : 1.3) + i);
   c.save(); c.globalCompositeOperation = "lighter";
   const gr = c.createRadialGradient(x, y, 2, x, y, 34);
   gr.addColorStop(0, `rgba(${isik},${0.42 + 0.12 * nabiz})`); gr.addColorStop(1, `rgba(${isik},0)`);
@@ -1686,6 +1774,16 @@ function galeriUstCiz(t) {
       c.restore();
     }
   }
+  // platformsuz giyinme (X Mansion): ayaktan başa çıkan ışık halkası, kostümün açılan kenarını izler
+  if (g && !p && g.faz === "giy" && g.ajan.giyimT0) {
+    const a = g.ajan, k = Math.min(1, (zaman() - a.giyimT0) / ZIRH_GIYIM), s = ajanOlcek(a.y);
+    const h = (a.kareler[0] ? a.kareler[0].height : 114) * s, y = a.y - h * k, L = profil.galeriRenk || "98,240,255";
+    c.save(); c.globalCompositeOperation = "lighter"; c.lineWidth = 4;
+    for (const [rx, alfa] of [[44, 0.85], [58, 0.4]]) {
+      c.strokeStyle = `rgba(${L},${alfa})`; c.beginPath(); c.ellipse(a.x, y, rx * s, 11 * s, 0, 0, Math.PI * 2); c.stroke();
+    }
+    c.restore();
+  }
   const hud = galeri.hud; if (!hud) return;
   const k = (zaman() - hud.t0) / hud.sure;
   if (k >= 1) { galeri.hud = null; return; }
@@ -1695,13 +1793,14 @@ function galeriUstCiz(t) {
   const x = Math.min(Math.max(hud.x - w / 2, 10), GEN - w - 10), y = hud.y - h / 2;
   const oran = HAREKET_AZ ? 1 : Math.min(1, (zaman() - hud.t0) / 0.55);
   c.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
-  c.fillStyle = "rgba(4,18,26,.86)"; c.fillRect(x, y, w, h);
-  c.strokeStyle = "#62f0ff"; c.lineWidth = 2.5;
+  const H = profil.hud || { zemin: "rgba(4,18,26,.86)", cerceve: "#62f0ff", yazi: "#bff9ff" };
+  c.fillStyle = H.zemin; c.fillRect(x, y, w, h);
+  c.strokeStyle = H.cerceve; c.lineWidth = 2.5;
   for (const [kx, ky, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
     c.beginPath(); c.moveTo(kx + dx * 12, ky); c.lineTo(kx, ky); c.lineTo(kx, ky + dy * 12); c.stroke();
   }
   const metin = hud.metin.slice(0, Math.ceil(hud.metin.length * oran));
-  c.fillStyle = "#bff9ff"; c.fillText(metin, x + 15, y + h / 2 + 1);
+  c.fillStyle = H.yazi; c.fillText(metin, x + 15, y + h / 2 + 1);
   c.restore();
 }
 
@@ -1779,6 +1878,8 @@ function tahtaCiz(t, cerceve) {
   const o = Math.min(1, Math.max(0.8, T.w / 400)), egim = T.egim || 0;
   const b = { x: 0, y: 0, w: T.w / o, h: T.h / o };
   const dunya = (x, y) => ({ x: T.x + x * o, y: T.y + (y + egim * x) * o });   // kıvılcımlar sahne koordinatında
+  // renkler atölyeden (Demir camgöbeği, X Mansion mor); Görkem'in maddesi her yerde altın
+  const TR = profil.tahtaRenk || { isik: "98,240,255", sef: "#62f0ff", metin: "#dff9ff", soluk: "160,240,255", baslik: "#f2b632" };
   c.save();
   c.translate(T.x, T.y); c.transform(1, egim, 0, 1, 0, 0); c.scale(o, o);
   if (cerceve) {   // yer tutucu: koyu cam pano, altın çerçeve (görselde tahta çizili gelecek)
@@ -1794,24 +1895,24 @@ function tahtaCiz(t, cerceve) {
     const guc = tahta.uzerinde && !yazim && tahta.parilti <= simdi ? 0.1 : 0.22 + 0.08 * Math.sin(t * 9);
     c.save(); c.globalCompositeOperation = "lighter";
     const gr = c.createRadialGradient(b.x + b.w / 2, b.y + b.h / 2, 20, b.x + b.w / 2, b.y + b.h / 2, b.w * 0.7);
-    gr.addColorStop(0, `rgba(98,240,255,${guc})`); gr.addColorStop(1, "rgba(98,240,255,0)");
+    gr.addColorStop(0, `rgba(${TR.isik},${guc})`); gr.addColorStop(1, `rgba(${TR.isik},0)`);
     c.fillStyle = gr; c.fillRect(b.x - 60, b.y - 60, b.w + 120, b.h + 120); c.restore();
   }
   const v = tahta.veri, pad = 22, ic = b.w - pad * 2;
   c.textBaseline = "alphabetic"; c.textAlign = "left";
   // başlık + tarih
-  c.font = `30px ${BASLIK}`; c.fillStyle = "#f2b632"; c.strokeStyle = RENK.murekkep; c.lineWidth = 5;
+  c.font = `30px ${BASLIK}`; c.fillStyle = TR.baslik; c.strokeStyle = RENK.murekkep; c.lineWidth = 5;
   const tarih = v && v.tarih ? tahtaTarihi(v.tarih) : "";
   c.save(); c.font = `600 15px ${YAZI}`; const tw = tarih ? c.measureText(tarih).width + 10 : 0; c.restore();
-  const baslik = sigdir(v && !v.hata ? (v.baslik || "Gün sonu kararları") : "Karar tahtası", ic - tw);
+  const baslik = sigdir(v && !v.hata ? (v.baslik || "Gün sonu kararları") : profil.tahtaAdi || "Karar tahtası", ic - tw);
   c.strokeText(baslik, b.x + pad, b.y + pad + 26); c.fillText(baslik, b.x + pad, b.y + pad + 26);
-  if (tarih) { c.font = `600 15px ${YAZI}`; c.fillStyle = "rgba(160,240,255,.8)"; c.textAlign = "right";
+  if (tarih) { c.font = `600 15px ${YAZI}`; c.fillStyle = `rgba(${TR.soluk},.8)`; c.textAlign = "right";
     c.fillText(tarih, b.x + b.w - pad, b.y + pad + 24); c.textAlign = "left"; }
-  c.fillStyle = "rgba(98,240,255,.55)"; c.fillRect(b.x + pad, b.y + pad + 36, ic, 2);
+  c.fillStyle = `rgba(${TR.isik},.55)`; c.fillRect(b.x + pad, b.y + pad + 36, ic, 2);
   const ust = b.y + pad + 50;
   if (!v || v.hata || !Array.isArray(v.kararlar) || !v.kararlar.length) {
-    c.font = `600 17px ${YAZI}`; c.fillStyle = "rgba(200,240,255,.6)";
-    const bos = !v ? "Tahta yükleniyor…" : v.hata ? "Tahta okunamadı." : "Tahta boş. Gün sonu kararları buraya yazılır.";
+    c.font = `600 17px ${YAZI}`; c.fillStyle = `rgba(${TR.soluk},.6)`;
+    const bos = !v ? "Tahta yükleniyor…" : v.hata ? "Tahta okunamadı." : profil.tahtaBos || "Tahta boş. Gün sonu kararları buraya yazılır.";
     c.fillText(sigdir(bos, ic), b.x + pad, ust + 22);
     if (v && !v.hata) { c.font = `600 14px ${YAZI}`; c.fillStyle = "rgba(242,182,50,.7)"; c.fillText("Eklemek için tıkla", b.x + pad, ust + 50); }
     c.restore(); return;
@@ -1825,7 +1926,7 @@ function tahtaCiz(t, cerceve) {
     const pay = Math.max(0, Math.min(1, gorunen - i));
     if (pay <= 0) return;
     // rozet
-    c.fillStyle = gorkem ? "#f2b632" : "#62f0ff"; c.fillRect(b.x + pad, y + 2, 20, 20);
+    c.fillStyle = gorkem ? "#f2b632" : TR.sef; c.fillRect(b.x + pad, y + 2, 20, 20);
     c.strokeStyle = RENK.murekkep; c.lineWidth = 2; c.strokeRect(b.x + pad, y + 2, 20, 20);
     c.fillStyle = RENK.murekkep; c.font = `700 14px ${YAZI}`; c.textAlign = "center";
     c.fillText(gorkem ? "G" : "Ş", b.x + pad + 10, y + 18); c.textAlign = "left";
@@ -1837,16 +1938,16 @@ function tahtaCiz(t, cerceve) {
     c.font = `600 17px ${YAZI}`;
     let metin = sigdir(String(m.metin || ""), ic - 30 - sag);
     if (pay < 1) metin = metin.slice(0, Math.ceil(metin.length * pay));
-    c.fillStyle = gorkem ? "#ffd98a" : "#dff9ff";
+    c.fillStyle = gorkem ? "#ffd98a" : TR.metin;
     c.fillText(metin, b.x + pad + 30, y + 18);
     if (pay < 1 && !HAREKET_AZ) {   // kalem ucu: yazının ucunda kıvılcım
       const ux = b.x + pad + 30 + c.measureText(metin).width + 3;
       c.fillStyle = "#ffffff"; c.fillRect(ux, y + 4, 3, 16);
       const d = dunya(ux, y + 10);
-      if (Math.random() < 0.5) kivilcimlar.push({ metin: sec(["·", "*"]), x: d.x, y: d.y, t0: simdi, sure: 0.6, v: 30, renk: "#62f0ff" });
+      if (Math.random() < 0.5) kivilcimlar.push({ metin: sec(["·", "*"]), x: d.x, y: d.y, t0: simdi, sure: 0.6, v: 30, renk: TR.sef });
     }
     if (proje && pay >= 1) {
-      c.font = `600 13px ${YAZI}`; c.fillStyle = "rgba(160,240,255,.7)"; c.textAlign = "right";
+      c.font = `600 13px ${YAZI}`; c.fillStyle = `rgba(${TR.soluk},.7)`; c.textAlign = "right";
       c.fillText(proje, b.x + b.w - pad, y + 17); c.textAlign = "left";
     }
   });
@@ -1885,8 +1986,8 @@ tuval.addEventListener("mousemove", e => {
     const yer = zirhYeri(z);
     const b = document.createElement("b"); b.textContent = z.sahip ? `${kisaZirh(z.ad)} · ${guzelAd(z.sahip)}` : z.ad;
     const is = document.createElement("div");
-    is.textContent = z.sahip ? `${z.ad}: ${guzelAd(z.sahip)} giydi, vitrin boş`
-      : z.yedek ? "Yedek · yeni ajan giyebilir" : "Koleksiyon zırhı (dekor)";
+    is.textContent = z.sahip ? `${z.ad}: ${guzelAd(z.sahip)} giydi, ${terim().bos}`
+      : z.yedek ? "Yedek · yeni ajan giyebilir" : terim().dekor;
     ip.replaceChildren(b, is);
     ip.style.left = `${yer.x / GEN * p.r.width}px`; ip.style.top = `${(yer.ust - 6) / YUK * p.r.height}px`;
     ip.hidden = false; return;
@@ -2948,7 +3049,7 @@ function ekipDenetimiGoster(s) {
   const zirhSatiri = zirhsiz.length ? [(() => {
     const li = document.createElement("li");
     const ad = document.createElement("b"); ad.textContent = zirhsiz.map(adi).join(", ");
-    li.append(ad, " zırh bekliyor: galeride boş zırh kalmadı (yeni zırh görseli gerekiyor)");
+    li.append(ad, ` ${terim().bekliyor}: ${terim().yok}`);
     return li;
   })()] : [];
   const satirlar = zirhSatiri.concat(s.eksikler.map(e => {
@@ -2962,7 +3063,7 @@ function ekipDenetimiGoster(s) {
     li.append(ad, " ofiste var ama tanımı yok");
     return li;
   })));
-  const baslik = document.createElement("p"); baslik.textContent = sorunlu ? "Ekip denetimi" : "Zırh galerisi";
+  const baslik = document.createElement("p"); baslik.textContent = sorunlu ? "Ekip denetimi" : terim().galeri;
   const ul = document.createElement("ul"); ul.append(...satirlar);
   kutu.replaceChildren(baslik, ul);
 }
@@ -3048,7 +3149,7 @@ function tahtaGoster(v) {
 function tahtaMetniYaz() {
   const v = tahta.veri, d = $("tahta-dugme"), ol = $("tahta-metin");
   const maddeler = v && Array.isArray(v.kararlar) ? v.kararlar.slice(0, TAHTA_EN_FAZLA) : [];
-  d.setAttribute("aria-label", `Karar tahtası: ${v && v.baslik ? v.baslik + ", " : ""}${maddeler.length} madde. Düzenlemek için Enter.`);
+  d.setAttribute("aria-label", `${profil.tahtaAdi || "Karar tahtası"}: ${v && v.baslik ? v.baslik + ", " : ""}${maddeler.length} madde. Düzenlemek için Enter.`);
   ol.replaceChildren(...maddeler.map(m => {
     const li = document.createElement("li");
     li.textContent = `${m.yazan === "gorkem" ? "Görkem" : "Şef"}: ${m.metin}${m.proje ? " (" + m.proje + ")" : ""}`;
@@ -3166,6 +3267,7 @@ function temaKur() {
   for (const r of document.querySelectorAll(".sef-resim")) r.src = ajanResmi("sef");
   for (const r of document.querySelectorAll(".mesaj.sef > img")) r.src = ajanResmi("sef");
   tuval.setAttribute("aria-label", `${profil.ad} sahnesi`);
+  $("tahta-baslik-yazi").textContent = profil.tahtaAdi || "Karar tahtası";
   const d = $("tahta-dugme"), b = sahne.tahta;
   d.hidden = !b;
   if (b) Object.assign(d.style, { left: `${b.x / GEN * 100}%`, top: `${b.y / YUK * 100}%`,

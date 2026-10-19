@@ -150,23 +150,43 @@ def ikonlari_hazirla() -> None:
 
 
 # Higgsfield ham çıktısı (varliklar/) → uygulamadaki sahne görseli (1600×900)
-ARKA_PLANLAR = {"atolye/genis.png": "arka_plan_atolye.png", "demir/genis.png": "arka_plan_demir.png"}
+# X Mansion arka planı GEÇİCİ (2026-10-16): yenisi gelince yalnız bu satırdaki ham dosya adı değişir; sonra
+# ofis.js'teki SAHNELER.mansion konumları yeniden ölçülür (notlar/ajanlar/arayuz-tasarimcisi.md, "yeni arka plan").
+ARKA_PLANLAR = {"atolye/genis.png": "arka_plan_atolye.png", "demir/genis.png": "arka_plan_demir.png",
+                "ham/mansion/arka-plan_3.png": "arka_plan_mansion.png"}
 # Diğer atölyelerin sprite'ları: varliklar/ham/<atölye>/<ad>.png → arayuz/sprite/<atölye>/<ad>/ (+ kendi liste.json'u).
-# Demir'de <ad> zırhın anahtarıdır (sprite/demir/zirhlar.json ajanı zırha bağlar).
-ATOLYE_SPRITELARI = ("demir",)
+# Demir'de <ad> zırhın, X Mansion'da kostümün (karakterin) anahtarıdır: galeri dosyası (zirhlar.json / kostumler.json)
+# ajanı görsele bağlar.
+ATOLYE_SPRITELARI = ("demir", "mansion")
+ARKA_PLAN_ONEKI = "arka-plan"   # ham atölye klasöründe duran sahne görselleri sprite sayılmaz
+
+
+def arka_plan_yap(ham: Path, hedef: Path) -> None:
+    """Ortadan 16:9 kırpılır (16:9 olmayan ham görsel sünmesin), 1600×900'e indirilir."""
+    g = Image.open(ham).convert("RGB")
+    w, h = g.size
+    if w * 9 > h * 16:
+        yeni = round(h * 16 / 9)
+        g = g.crop(((w - yeni) // 2, 0, (w - yeni) // 2 + yeni, h))
+    elif w * 9 < h * 16:
+        yeni = round(w * 9 / 16)
+        g = g.crop((0, (h - yeni) // 2, w, (h - yeni) // 2 + yeni))
+    g.resize((1600, 900), Image.LANCZOS).save(hedef, optimize=True)
 
 
 def arka_plani_hazirla() -> None:
     for ham_yol, hedef in ARKA_PLANLAR.items():
         ham = KOK / "varliklar" / ham_yol
         if ham.exists():
-            Image.open(ham).convert("RGB").resize((1600, 900), Image.LANCZOS).save(KOK / "arayuz" / hedef, optimize=True)
+            arka_plan_yap(ham, KOK / "arayuz" / hedef)
 
 
 def spritelari_hazirla(ham: Path, cikti: Path) -> None:
     liste = {}
     for yol in sorted(ham.glob("*.png")):
         ajan = yol.stem
+        if ajan.startswith(ARKA_PLAN_ONEKI):
+            continue
         kareler = kareleri_bul(yol)
         if not kareler:
             print(f"{ajan}: kare bulunamadı")

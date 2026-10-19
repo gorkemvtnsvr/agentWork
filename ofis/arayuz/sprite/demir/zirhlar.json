@@ -1,24 +1,138 @@
 {
  "_aciklama": "Demir Atölye zırhları. sahip: zırhı giyen ajan. yer: 'vitrin' (11 vitrin, sırayla) | 'platform' (giyinme platformu) | yok (giyilmiş). yedek: true ise yeni ajan bu zırhı giyebilir (zirh_ata ilk boş yedeği verir); false olan vitrin zırhları dekordur. Görsel: sprite/demir/<anahtar>/<n>.png.",
  "zirhlar": [
-  {"anahtar": "mark85", "ad": "Mark 85", "sahip": "sef"},
-  {"anahtar": "mark16", "ad": "Mark 16 Gizli", "sahip": "proje-izci"},
-  {"anahtar": "mark39", "ad": "Mark 39 Gemini", "sahip": "arastirmaci"},
-  {"anahtar": "hulkbuster", "ad": "Hulkbuster", "sahip": "mekanik-donanim"},
-  {"anahtar": "silver-centurion", "ad": "Silver Centurion", "sahip": "yazilim-yz"},
-  {"anahtar": "mark1", "ad": "Mark 1", "sahip": "seytanin-avukati"},
-  {"anahtar": "mark38", "ad": "Mark 38 Igor", "sahip": "proje-mimari"},
-  {"anahtar": "mark40", "ad": "Mark 40 Shotgun", "sahip": null, "yedek": true, "yer": "platform"},
-  {"anahtar": "iron-patriot", "ad": "Iron Patriot", "sahip": null, "yedek": true, "yer": "vitrin"},
-  {"anahtar": "rescue", "ad": "Rescue", "sahip": null, "yedek": true, "yer": "vitrin"},
-  {"anahtar": "mark2", "ad": "Mark 2", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "mark3", "ad": "Mark 3", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "mark6", "ad": "Mark 6", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "mark17", "ad": "Mark 17 Heartbreaker", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "mark42", "ad": "Mark 42", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "mark46", "ad": "Mark 46", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "bleeding-edge", "ad": "Bleeding Edge", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "war-machine", "ad": "War Machine", "sahip": null, "yer": "vitrin"},
-  {"anahtar": "mark37", "ad": "Mark 37 Hammerhead", "sahip": null, "yer": "vitrin"}
+  {
+   "anahtar": "mark85",
+   "ad": "Mark 85",
+   "sahip": "sef",
+   "yedek": false,
+   "yer": null
+  },
+  {
+   "anahtar": "mark16",
+   "ad": "Mark 16 Gizli",
+   "sahip": "proje-izci",
+   "yedek": false,
+   "yer": null
+  },
+  {
+   "anahtar": "mark39",
+   "ad": "Mark 39 Gemini",
+   "sahip": "arastirmaci",
+   "yedek": false,
+   "yer": null
+  },
+  {
+   "anahtar": "hulkbuster",
+   "ad": "Hulkbuster",
+   "sahip": "mekanik-donanim",
+   "yedek": false,
+   "yer": null
+  },
+  {
+   "anahtar": "silver-centurion",
+   "ad": "Silver Centurion",
+   "sahip": "yazilim-yz",
+   "yedek": false,
+   "yer": null
+  },
+  {
+   "anahtar": "mark1",
+   "ad": "Mark 1",
+   "sahip": "seytanin-avukati",
+   "yedek": false,
+   "yer": null
+  },
+  {
+   "anahtar": "mark38",
+   "ad": "Mark 38 Igor",
+   "sahip": "proje-mimari",
+   "yedek": false,
+   "yer": null
+  },
+  {
+   "anahtar": "mark40",
+   "ad": "Mark 40 Shotgun",
+   "sahip": "elektronik",
+   "yedek": true,
+   "yer": "platform"
+  },
+  {
+   "anahtar": "iron-patriot",
+   "ad": "Iron Patriot",
+   "sahip": null,
+   "yedek": true,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "rescue",
+   "ad": "Rescue",
+   "sahip": null,
+   "yedek": true,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "mark2",
+   "ad": "Mark 2",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "mark3",
+   "ad": "Mark 3",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "mark6",
+   "ad": "Mark 6",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "mark17",
+   "ad": "Mark 17 Heartbreaker",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "mark42",
+   "ad": "Mark 42",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "mark46",
+   "ad": "Mark 46",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "bleeding-edge",
+   "ad": "Bleeding Edge",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "war-machine",
+   "ad": "War Machine",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  },
+  {
+   "anahtar": "mark37",
+   "ad": "Mark 37 Hammerhead",
+   "sahip": null,
+   "yedek": false,
+   "yer": "vitrin"
+  }
  ]
 }
