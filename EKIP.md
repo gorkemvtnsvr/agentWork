@@ -3,7 +3,7 @@
 ## Atölyeler (Görkem 2026-10-15)
 Bu klasör **Örümcek ekibidir** (Spider-Man; mail, takvim, brifing, Telegram). Diğer ekipler kardeş klasörlerde,
 her biri kendi `CLAUDE.md`, `EKIP.md`, `.claude/agents`'ıyla ayrı bir bölmedir; kayıt `ayarlar/atolyeler.json`.
-- **Demir Atölye** → `C:\Users\gorke\Desktop\demirAtolye` (Iron Man zırhları, robotik ekibi; kadro orada `EKIP.md`):
+- **Demir Atölye** → `C:\Users\gorke\Desktop\Ekipler\demirAtolye` (Iron Man zırhları, robotik ekibi; kadro orada `EKIP.md`):
   projeleri tartışır, araştırır, karar alır, proje dosyası yazar. Mail ve komut yok; agentWork, Obsidian ve oturum
   dökümleri kodla kapalı (`.claude/settings.json`), oturumuna `.env` anahtarları geçmez. Tek girdi: sabah rutininde
   `atolyeye_aktar.py`'nin kopyaladığı web özetleri (`girdiler/<tarih>/`). Karar tahtası: `kararlar/tahta.json`.
