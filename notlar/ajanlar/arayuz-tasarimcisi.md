@@ -222,3 +222,30 @@ Görsel gelince konumlar ve tahta dikdörtgeni gerekirse `SAHNELER.demir`'de inc
   alttan yarıya açılmış, robot kol ışını ve silüet konturu görünür. Yerel sunucu yalnız çekim süresince açık tutuldu
   (önceki sefer bellek baskısıyla kapanmıştı).
 - Ders: dosya şeması değişince konumu dizi sırasına bağlamak kırılgan; konumu veri alanına (yer) bağla.
+
+2026-10-20 | Hive Mind paneli kuruldu (hiveMind/panel: panel.py, arayuz/, hive_paneli.cmd) + ek istekle ses | Çekirdeğe dokunulmadı
+- Kimlik: koyu kovan, tek cesur renk bal sarısı (#ffb547); JARVIS'in camgöbeği daireleri yerine altıgen halkalar ve yedi
+  gözlü petek çekirdek. Yazı Windows yerel (Bahnschrift, Cascadia Mono); dış kaynak yok.
+- Faz bayraklardan hesaplanır (kilitli > dinliyor > yaziya > dusunuyor > konusuyor > bosta); bayrak değişince etiket o an
+  değişir, çizim yalnız süs. Beklerken ~30 kare/sn (CPU), sesli/düşünürken tam hız. Organik zar: 3 sinüs, 96 nokta.
+- Kapı: agentWork'ün sef_paneli + telegram_kapi'si `ortak` SAPLAMASIYLA yüklenir (iki projede de ortak.py var; agentWork'ün
+  ortak.py'si .env'i ortama yüklüyor, saplama bunu önler). Yükleme sonrası sys.path geri alınır. Sayaç Hive'ın kendi
+  veri/panel_kapi.json'unda; Ajan Ofisi paneli kilitliyse bu da kilitli (o dosya salt okunur).
+- Ses: Şef panelinin Ses sınıfı aynen (sounddevice + yerel faster-whisper small). Mikrofon seviyesi Web Audio yerine
+  Python akımının RMS'inden (Ses.seviye, 60 ms yoklama): WebView2 file:// altında getUserMedia izin penceresi açabilir ve
+  mikrofon iki kez açılırdı. Sesli cevap: WebView2 speechSynthesis = Windows yerel sesi (Microsoft Tolga tr-TR var);
+  okunan sesin seviyesi alınamaz, kelime sınırı (boundary) olaylarıyla nabız + hece salınımı.
+- Ders: WebView2 speechSynthesis kullanıcı etkileşimi olmadan "not-allowed" verir (sahte pencerede denendi). Panelde parola
+  yazımı etkileşim sayılır; olmazsa ipucu "pencereye bir kez tıkla". WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS denemesi
+  pywebview'in kendi argümanlarıyla çakıştı; vazgeçildi.
+- Ders: file:// altında fetch(json) başsız Edge'de engelli; sprite listesi <script> ile yüklenen liste.js oldu.
+- Ders: lang="tr" + text-transform: uppercase "Hive" → "HİVE" yapar; Latin marka adı elle büyük yazılır.
+- Ders: başsız Edge --window-size=420 aslında 496 px görüntü alanı verir; dar ekran taşması orada yanıltıcı.
+- Sprite: Örümcek ajanları + Demir'de zırh sahibine göre kareler 64 px yüksekliğe indirilip kopyalandı (965 KB).
+  Konak'ın görseli yok, altıgen rozet. Yenilemek için kopyalama elle tekrarlanır (betiği panel'e eklenmedi).
+- Doğrulandı: node --check; başsız Edge demo 6 an (bosta, dusunuyor, onay, mik, konusuyor, kapi) + 420 px; gerçek
+  pywebview penceresi (köprü 12 işlev, Tolga seçildi); geçici parola özetiyle kapı (3 yanlış → 60 dk kilit) ve kapı arkası
+  "durum" mesajı (iş parçacığı, kod etiketi), Whisper ~6 sn'de hazır. Doğrulanmadı: gerçek mikrofonla kayıt/çeviri,
+  sesli okumanın gerçek etkileşim sonrası çalışması, hive.onayla (token harcar).
+- Çekirdekte gözlenen: pano_topla KISA_AD deseni alt çizgiye izin vermiyor; "panel_dusunuyor", "zirh_giydi" gibi olaylar
+  "?" oluyor, bu olaylarla "çalışıyor" algılanamıyor. hive.pano_metni uyarısız ekibi "çalışıyor" diyor, kart "Boşta".
