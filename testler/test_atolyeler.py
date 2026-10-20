@@ -1366,7 +1366,7 @@ class SpriteHazirlaTest(yardimci.GeciciVeriTest):
         self.assertEqual(list(self.liste()), ["aa", "zz"])
 
     def test_demir_eslemeleri(self):
-        self.assertEqual(sprite_modul.ATOLYE_SPRITELARI, ("demir",))
+        self.assertEqual(sprite_modul.ATOLYE_SPRITELARI, ("demir", "mansion"))
         self.assertEqual(sprite_modul.ARKA_PLANLAR["demir/genis.png"], "arka_plan_demir.png")
         self.assertEqual(sprite_modul.ARKA_PLANLAR["atolye/genis.png"], "arka_plan_atolye.png")
 

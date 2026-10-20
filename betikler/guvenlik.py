@@ -259,6 +259,23 @@ def etkinlik_dogrula(e: dict, bilinen_mail_idleri: set[str]) -> tuple[bool, str]
         return False, "kaynak mail bu günün verisinde yok"
     if e.get("kaynak_kova") not in ("persona", "onemli", "belirsiz"):
         return False, "şüpheli/gereksiz maillerden etkinlik eklenmez"
+    return etkinlik_icerik_dogrula(e)
+
+
+HIVE_ALANLARI = {"baslik", "baslangic", "bitis", "saat_dilimi", "konum", "aciklama", "kaynak_kova"}
+
+
+def hive_etkinlik_dogrula(e: dict) -> tuple[bool, str]:
+    """Hive Mind önerisi: mail kaynağı yoktur; yalnız Görkem'in onayıyla eklenir (asla otomatik değil)."""
+    if set(e) - HIVE_ALANLARI:
+        return False, f"bilinmeyen alan: {sorted(set(e) - HIVE_ALANLARI)}"
+    if e.get("kaynak_kova") != "hive":
+        return False, "hive kaynağı değil"
+    return etkinlik_icerik_dogrula(e)
+
+
+def etkinlik_icerik_dogrula(e: dict) -> tuple[bool, str]:
+    """Başlık, açıklama, zaman ve bağlantı kontrolleri (kaynaktan bağımsız)."""
     baslik = e.get("baslik") or ""
     if not isinstance(baslik, str) or not (1 <= len(baslik) <= 150) or supheli_tespit(baslik, "")["enjeksiyon"]:
         return False, "başlık geçersiz veya şüpheli"

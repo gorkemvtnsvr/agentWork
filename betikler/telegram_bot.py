@@ -15,7 +15,7 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import requests
@@ -190,7 +190,20 @@ def main() -> int:
     alt.add_parser("sor")
     alt.add_parser("topla")
     alt.add_parser("kimlik", help="bota yazan chat'lerin id'sini göster (kurulum için)")
+    gr = alt.add_parser("gorev", help="Hive Mind köprüsü: stdin'deki tek görevi listeye ekler")
+    gr.add_argument("--gun", choices=("bugun", "yarin"), default="yarin")
     arg = ap.parse_args()
+
+    if arg.komut == "gorev":
+        sys.stdin.reconfigure(encoding="utf-8")
+        satir = re.sub(r"[\x00-\x1f\x7f​-‏‪-‮⁦-⁩﻿]", " ", sys.stdin.read())
+        satir = " ".join(satir.split())[:200]
+        if not satir:
+            print("boş görev")
+            return 1
+        tarih = date.today() if arg.gun == "bugun" else date.today() + timedelta(days=1)
+        print(gorev_yaz([satir], tarih.isoformat()).name)
+        return 0
 
     if arg.komut == "kimlik":
         for g in _api("getUpdates", timeout=0):

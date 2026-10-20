@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from guvenlik import etkinlik_dogrula
+from guvenlik import etkinlik_dogrula, hive_etkinlik_dogrula
 from ortak import VERI, bugun, json_oku, json_yaz, ortam, yaml_oku
 
 ONAY_DOSYASI = VERI / "etkinlik" / "onay_bekleyen.json"
@@ -121,7 +121,8 @@ def onayla(numaralar: list[int]) -> int:
     for e in bekleyen:
         if e["no"] in numaralar:
             temiz = {k: v for k, v in e.items() if k != "no"}
-            gecerli, neden = etkinlik_dogrula(temiz, set(kovalar))
+            gecerli, neden = (hive_etkinlik_dogrula(temiz) if temiz.get("kaynak_kova") == "hive"
+                              else etkinlik_dogrula(temiz, set(kovalar)))
             if gecerli and (sonuc := ekle(servis, temiz)):
                 eklenen.append(sonuc)
             elif not gecerli:
@@ -133,15 +134,44 @@ def onayla(numaralar: list[int]) -> int:
     return 0
 
 
+def hive_oner(ham: str) -> int:
+    """Hive Mind'ın takvim önerisi: doğrulanır, ASLA eklenmez; yalnız onay listesine girer ("ekle N" ile eklenir).
+    Çıktının son satırı JSON: {"durum": "bekliyor"|"reddedildi"|"zaten_var", "no"?, "neden"?}."""
+    try:
+        e = json.loads(ham)
+    except ValueError:
+        e = None
+    if not isinstance(e, dict):
+        print(json.dumps({"durum": "reddedildi", "neden": "JSON değil"}, ensure_ascii=False))
+        return 1
+    e["kaynak_kova"] = "hive"   # kaynak koddan; öneri sahibinin iddiası ezilir
+    e.pop("no", None)
+    gecerli, neden = hive_etkinlik_dogrula(e)
+    if not gecerli:
+        print(json.dumps({"durum": "reddedildi", "neden": neden}, ensure_ascii=False))
+        return 1
+    bekleyen = onay_oku()
+    if any(anahtar_uret(b) == anahtar_uret(e) for b in bekleyen):
+        print(json.dumps({"durum": "zaten_var"}, ensure_ascii=False))
+        return 0
+    no = max([b["no"] for b in bekleyen], default=0) + 1
+    onay_yaz([*bekleyen, {**e, "no": no}])
+    print(json.dumps({"durum": "bekliyor", "no": no}, ensure_ascii=False))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Etkinlikleri doğrula ve takvime ekle")
     ap.add_argument("dosya", nargs="?")
     ap.add_argument("--deneme", action="store_true", help="eklemeden sadece ne olacağını göster")
     ap.add_argument("--onayla", nargs="+", type=int, metavar="NO", help="onay bekleyen etkinlikleri ekle")
+    ap.add_argument("--hive", metavar="JSON", help="Hive Mind önerisini (tek etkinlik, JSON metni) onay listesine ekle")
     arg = ap.parse_args()
 
     if arg.onayla:
         return onayla(arg.onayla)
+    if arg.hive:
+        return hive_oner(arg.hive)
 
     yol = Path(arg.dosya) if arg.dosya else VERI / "ajan" / "posta" / f"{bugun()}-etkinlik.json"
     if not yol.exists():

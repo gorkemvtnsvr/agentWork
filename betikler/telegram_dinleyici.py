@@ -50,6 +50,7 @@ YARDIM = (
     "/incele <hedef>  X/LinkedIn hesabı (@ad ya da bağlantı) ya da gönderisi; bağlantıyı tek başına atman da yeter\n"
     "                 gönderi bağlantısını sorunla birlikte atarsan (\"bunu oku, ...\") tam metniyle sohbette konuşuruz\n"
     "/sef <metin>     şefle konuş (\"şefi çağır\" da olur); /bitir ile ajanlara dön\n"
+    "/hive <metin>    Hive Mind modu (tüm ekiplerin üstündeki tek muhatap); /onayla şef önerisini çalıştırır\n"
     "/durum           sistem durumu\n"
     "/yeni            sohbet ve şef bağlamını sıfırla\n"
     "/cikis           oturumu kapat (bağlam silinir)\n"
@@ -259,6 +260,45 @@ def sef_modu_kapat(durum: dict) -> None:
     gonder("Şef modu kapandı; mesajların yine ajanlara gidiyor.")
 
 
+HIVE_BETIGI = KOK.parent / "hiveMind" / "betikler" / "hive.py"
+
+
+def hive_calistir(metin: str = "", onay: bool = False) -> dict:
+    """Hive Mind'a ayrı süreçte sorar (kendi klasörü, kendi izinleri). Metin stdin'den gider."""
+    komut = [sys.executable, str(HIVE_BETIGI), "--json"] + (["--onayla"] if onay else [])
+    try:
+        sonuc = subprocess.run(komut, input=metin, capture_output=True, text=True, encoding="utf-8",
+                               cwd=HIVE_BETIGI.parent.parent, timeout=OTURUM_ZAMAN_ASIMI + 60,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                               | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        veri = json.loads(sonuc.stdout)
+        return veri if isinstance(veri, dict) else {"cevap": "Hive Mind cevabı okunamadı."}
+    except subprocess.TimeoutExpired:
+        return {"cevap": "Hive Mind zaman aşımına uğradı."}
+    except (ValueError, OSError):
+        return {"cevap": "Hive Mind cevabı okunamadı."}
+
+
+def hive(metin: str, onay: bool = False) -> None:
+    gonder("Hive Mind düşünüyor..." if not onay else "Şef çalışıyor (salt okuma)...")
+    olay_yaz("hive", "basladi")
+    sonuc = hive_calistir(metin, onay)
+    olay_yaz("hive", "bitti")
+    gonder(str(sonuc.get("cevap") or "Boş cevap.")[:4000])
+    oneri = sonuc.get("sef_onerisi")
+    if isinstance(oneri, dict):
+        ne = "Web araştırması önerisi" if oneri.get("tur") == "arastir" else f"Öneri: {oneri.get('ekip')} şefine sor"
+        gonder(f"{ne} → {str(oneri.get('istek'))[:300]}\nOnay için /onayla")
+
+
+def hive_modu_ac(govde: str, durum: dict) -> None:
+    durum["mod"] = "hive"
+    if govde:
+        hive(govde)
+    else:
+        gonder("Hive Mind burada. Yazdıkların artık bana geliyor; çıkmak için /bitir.")
+
+
 def posta(metin: str) -> None:
     gonder("posta-analist çalışıyor (web'siz bölme)...")
     araclar, izin, yasak = posta_izinleri()
@@ -346,6 +386,13 @@ def isle(metin: str, durum: dict) -> None:
         gonder("Sohbet ve şef bağlamı sıfırlandı.")
     elif komut == "/sef":
         sef_modu_ac(govde, durum)
+    elif komut == "/hive":
+        hive_modu_ac(govde, durum)
+    elif komut == "/onayla":
+        hive("", onay=True)
+    elif komut == "/bitir" and durum.get("mod") == "hive":
+        durum.pop("mod", None)
+        gonder("Hive Mind modu kapandı; mesajların yine ajanlara gidiyor.")
     elif komut == "/bitir" or SEF_BIRAK.match(metin.strip()):
         sef_modu_kapat(durum)
     elif komut == "/durum":
@@ -368,6 +415,8 @@ def isle(metin: str, durum: dict) -> None:
         sef_modu_ac(SEF_CAGIR.sub("", metin.strip(), count=1).strip(), durum)
     elif durum.get("mod") == "sef":
         sef(metin, durum)
+    elif durum.get("mod") == "hive":
+        hive(metin)
     elif SOSYAL_LINK.fullmatch(metin.strip()) and not TEK_GONDERI.search(metin):
         sosyal_incele(metin.strip())             # tek başına hesap/profil bağlantısı → incele (0 token niyet)
     elif SOSYAL_LINK.search(metin):              # gönderi bağlantısı: tam metinle sohbet (bağlam sürer)
