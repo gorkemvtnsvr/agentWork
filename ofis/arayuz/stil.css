@@ -479,6 +479,12 @@ button.secili { background: var(--kirmizi); }
 .atolye-sec.hedef { animation: nabiz .5s ease-in-out infinite; }
 .atolyeler.geciyor .atolye-sec { cursor: progress; }
 .atolyeler.geciyor .atolye-sec:not(.hedef):not(.aktif) { opacity: .5; }
+/* Hive Mind düğmesi: şeridin başında tam genişlik, Hive'ın bal sarısı (ana panele dönüş) */
+.atolye-sec.hive-sec { grid-column: 1 / -1; background: #07090d; color: #ffe2a8; border-color: var(--murekkep);
+  box-shadow: 3px 3px 0 var(--murekkep), inset 0 0 0 1px rgba(255, 181, 71, .35); }
+.atolye-sec.hive-sec .no { font: 24px/1 "Segoe UI Symbol", "Segoe UI", sans-serif; color: #ffb547; }
+.atolye-sec.hive-sec small { color: #c9a46c; }
+.atolye-sec.hive-sec:hover { background: #11161f; box-shadow: 3px 3px 0 var(--murekkep), inset 0 0 0 1px #ffb547; }
 /* yeni atölye açılınca panel bir an parlar */
 .panel.parlat > * { animation: panelParla .7s ease-out; }
 @keyframes panelParla { from { filter: brightness(1.8) saturate(.4); } }
@@ -543,3 +549,14 @@ button.secili { background: var(--kirmizi); }
   border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; opacity: .75; }
 #ekip .tek-calistir:hover:not(:disabled) { opacity: 1; }
 #ekip .tek-calistir:disabled { opacity: .3; cursor: default; }
+
+/* ------------------------------------------------------------- Hive Mind: ana panel (Görkem 2026-10-20) */
+/* Tam pencere örtü; içindeki iframe Hive'ın kendi arayüzü. Kapanırken solar, sonra display:none (çizim durur). */
+.hive-ekran { position: fixed; inset: 0; z-index: 50; background: #07090d; opacity: 1; visibility: visible;
+  transition: opacity .35s ease, visibility 0s; }
+.hive-ekran.kapali { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .35s ease, visibility 0s .35s; }
+.hive-ekran[hidden] { display: none; }
+.hive-cerceve { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+.hive-bekle { position: absolute; inset: 0; margin: 0; display: grid; place-items: center;
+  font: 600 13px/1 "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #8a95a7; }
+.hive-bekle[hidden] { display: none; }

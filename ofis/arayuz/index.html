@@ -8,7 +8,13 @@
 <link rel="stylesheet" href="stil.css">
 </head>
 <body>
-<main class="duzen">
+<!-- Ana panel: Hive Mind (Görkem 2026-10-20). Arayüz kopyalanmaz: hiveMind/panel/arayuz iframe'de açılır (tek kaynak).
+     Atölye sahneleri altta; ekip kartı sahneyi açar, şeritteki "Hive Mind" düğmesi geri getirir. -->
+<section id="hive" class="hive-ekran" aria-label="Hive Mind ana paneli">
+  <p id="hive-bekle" class="hive-bekle" role="status">Hive Mind açılıyor</p>
+  <iframe id="hive-cerceve" class="hive-cerceve" title="Hive Mind: ana panel"></iframe>
+</section>
+<main class="duzen" id="ofis-ana">
   <section class="sahne-kutu">
     <div class="sahne-cerceve">
       <canvas id="sahne" width="1600" height="900" role="img" aria-label="Ajan ofisi sahnesi"></canvas>

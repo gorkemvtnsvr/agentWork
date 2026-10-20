@@ -7,10 +7,16 @@ Uygulama olay günlüğünü yalnızca OKUR: kim/ne yaptı bilgisini taşır, ma
 Arayüze açılan köprü: bugünün olayları + son eğitim kaydının adı + ekip denetimi + Telegram hattını süreli açma/kapama.
 Dosya yolu dışarıdan alınmaz;
 süre yalnızca SURELER listesinden seçilir.
+
+Ana panel Hive Mind (Görkem 2026-10-20): açılışta ilk ekran Hive Mind'dır; atölye sahneleri ondan açılır. Hive'ın
+arayüzü ve köprü çekirdeği kopyalanmaz, kardeş klasörden yüklenir (TEK KAYNAK): ../hiveMind/panel/hive_kopru.py ve
+../hiveMind/panel/arayuz/ (iframe; pywebview'in kendi yerel sunucusuyla 127.0.0.1'den). Kapı Ajan Ofisi'nin kapısıdır:
+Şef paneliyle aynı oturum, ikinci parola yok; kapı kapalıyken hive_* yöntemleri çekirdeğe dokunmaz.
 """
 from __future__ import annotations
 
 import functools
+import importlib.util
 import json
 import re
 import subprocess
@@ -30,7 +36,7 @@ sys.path.insert(0, str(KOK))   # ekip_denetle (testler ofis.py'yi dosya yolundan
 from atolyeler import ANA, yukle as atolyeleri_yukle  # noqa: E402
 from ekip_denetle import denetle  # noqa: E402  (ofis/ klasöründe; betik olarak da çalışır)
 from ortak import olay_yaz  # noqa: E402
-from sef_paneli import Kapi, Ses, Seslendirici, Sohbet, _json_oku, _json_yaz  # noqa: E402
+from sef_paneli import Kapi, Ses, Seslendirici, Sohbet, _json_oku, _json_yaz, suzulmus_ortam  # noqa: E402
 from toplanti import KLASOR as TOPLANTILAR, calisiyor_mu as toplanti_calisiyor  # noqa: E402
 
 TOPLANTI_DESENI = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}$")   # dışarıdan gelen toplantı kimliği yalnız bu biçimde
@@ -97,6 +103,44 @@ def tahta_oku(yol: Path) -> dict:
             "kararlar": kararlar[:TAHTA_MADDE], "guncelleme": _tek_satir(ham.get("guncelleme"), 19)}
 
 
+# --- Hive Mind (ana panel) --------------------------------------------------------------------------------
+# Kardeş klasör: yollar hesaplanır (klasörler Ekipler\ altına taşınınca da yan yana kalır).
+HIVE_PANELI = PROJE.parent / "hiveMind" / "panel"
+HIVE_ARAYUZU = HIVE_PANELI / "arayuz" / "index.html"
+_hive_kilit = threading.Lock()
+_hive: dict = {}   # "modul": hive_kopru ya da None, "adres": arayüzün yerel sunucu adresi
+
+
+def hive_modulu():
+    """hiveMind/panel/hive_kopru.py bir kez yüklenir; yoksa ya da bozuksa None (ofis Hive'sız açılır).
+    Claude oturumları süzülmüş ortamla açılır: Ajan Ofisi süreci .env'i yüklemiş olsa da Hive'a geçmez."""
+    with _hive_kilit:
+        if "modul" not in _hive:
+            try:
+                tanim = importlib.util.spec_from_file_location("hive_kopru", HIVE_PANELI / "hive_kopru.py")
+                modul = importlib.util.module_from_spec(tanim)
+                tanim.loader.exec_module(modul)
+                modul.ortam_suzgeci_kur(suzulmus_ortam)
+                _hive["modul"] = modul
+            except Exception as hata:  # noqa: BLE001 — Hive yoksa ofis yine açılır
+                _hive["modul"], _hive["hata"] = None, type(hata).__name__
+        return _hive["modul"]
+
+
+def hive_adresi() -> str:
+    """Hive arayüzü kendi kökünden (yalnız hiveMind/panel/arayuz) pywebview'in yerel sunucusuyla 127.0.0.1'de sunulur;
+    Ajan Ofisi'nin sunucusu ofis/arayuz köküyle sınırlı olduğundan kardeş klasöre oradan ulaşılamaz."""
+    with _hive_kilit:
+        if "adres" not in _hive:
+            try:
+                from webview import http as webview_http
+                adres, _yol, _sunucu = webview_http.start_server([str(HIVE_ARAYUZU)])
+                _hive["adres"] = adres.rstrip("/") + "/index.html"
+            except Exception:  # noqa: BLE001
+                _hive["adres"] = ""
+        return _hive["adres"]
+
+
 def _gun_sonu() -> float:
     return datetime.now().replace(hour=23, minute=59, second=0, microsecond=0).timestamp()
 
@@ -111,6 +155,7 @@ class Kopru:
         self._aktif = ANA
         self._sohbetler = {ANA: Sohbet()}   # her atölyenin kendi Şef'i ve sohbet geçmişi; kapı ortak
         self._galeri_kilit = threading.Lock()   # iki eşzamanlı zirh_ata aynı zırhı almasın
+        self._hive_sohbet = None               # hive_kopru.HiveSohbeti; ilk Hive çağrısında kurulur
 
     # --- atölyeler (ayarlar/atolyeler.json; Görkem 2026-10-15) -------------------------------------
     @property
@@ -256,6 +301,72 @@ class Kopru:
 
     def ses_iptal(self) -> dict:
         return self._kapali() or self._ses.iptal()
+
+    # --- Hive Mind: ana panel (Görkem 2026-10-20). Kapı Şef paneliyle ORTAK: aynı oturum, ikinci parola yok. --------
+    # Arayüz Hive'ın kendi panel.js'idir (iframe); çağrılarını ofis.js aktarır, ad listesi orada (HIVE_CAGRILARI).
+    def hive_durum(self) -> dict:
+        """Hive kurulu mu ve arayüzü nereden açılır (kapıdan önce de çağrılır; Hive verisi okumaz)."""
+        if hive_modulu() is None or not HIVE_ARAYUZU.is_file():
+            return {"var": False, "hata": "Hive Mind bulunamadı."}
+        adres = hive_adresi()
+        return {"var": bool(adres), "adres": adres} if adres else {"var": False, "hata": "Hive arayüzü açılamadı."}
+
+    def hive_kapi_durum(self) -> dict:
+        return self.sef_kapi_durum()
+
+    def hive_kapi_ac(self, parola: str) -> dict:
+        return self.sef_kapi_ac(parola)
+
+    def _hive_cagir(self, ad: str, *arg) -> dict:
+        if self._kapali():
+            return self._kapali()
+        modul = hive_modulu()
+        if modul is None:
+            return {"hata": "Hive Mind bulunamadı."}
+        with _hive_kilit:
+            if self._hive_sohbet is None:
+                self._hive_sohbet = modul.HiveSohbeti(self._kapali)
+        return getattr(self._hive_sohbet, ad)(*arg)
+
+    def hive_pano(self) -> dict:
+        return self._hive_cagir("pano")
+
+    def hive_gonder(self, metin: str) -> dict:
+        return self._hive_cagir("gonder", metin)
+
+    def hive_onayla(self) -> dict:
+        return self._hive_cagir("onayla")
+
+    def hive_vazgec(self) -> dict:
+        return self._hive_cagir("vazgec")
+
+    def hive_yeni(self) -> dict:
+        return self._hive_cagir("yeni")
+
+    def hive_akis(self, ofset: int = 0) -> dict:
+        return self._hive_cagir("akis", ofset)
+
+    # bas-konuş: Şef paneliyle aynı mikrofon ve aynı Whisper; "dinliyor" olayı Hive'ın günlüğüne gider
+    def hive_ses_durum(self) -> dict:
+        return self.ses_durum()
+
+    def hive_ses_basla(self) -> dict:
+        if self._kapali():
+            return self._kapali()
+        modul, onceki = hive_modulu(), self._ses.olay
+        benim = (lambda _ajan, olay, *a, **k: modul.olay_yaz("hive", olay)) if modul else onceki
+        self._ses.olay = benim
+        try:
+            return self._ses.basla()
+        finally:
+            if self._ses.olay is benim:   # bu arada atölye değiştiyse onun ayarı kalır
+                self._ses.olay = onceki
+
+    def hive_ses_bitir(self) -> dict:
+        return self.ses_bitir()
+
+    def hive_ses_iptal(self) -> dict:
+        return self.ses_iptal()
 
     # --- sabah rutinini elle bir tur (Görkem 2026-10-14: "gün içinde bir buton, tüm döngü 1 tur") --------
     def rutin_durum(self) -> dict:
@@ -433,6 +544,7 @@ def _pencere_ikonu(pencere) -> None:
 
 def main() -> int:
     _windows_kimligi()
+    hive_modulu()   # çekirdek pencere açılmadan, tek iş parçacığında yüklenir (modül adı yalıtımı)
     kopru = Kopru()
     pencere = webview.create_window("Ajan Ofisi", str(KOK / "arayuz" / "index.html"), js_api=kopru,
                                     width=1360, height=800, min_size=(960, 600), background_color="#0f1630")

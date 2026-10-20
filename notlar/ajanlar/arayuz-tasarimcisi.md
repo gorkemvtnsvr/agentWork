@@ -249,3 +249,32 @@ Görsel gelince konumlar ve tahta dikdörtgeni gerekirse `SAHNELER.demir`'de inc
   sesli okumanın gerçek etkileşim sonrası çalışması, hive.onayla (token harcar).
 - Çekirdekte gözlenen: pano_topla KISA_AD deseni alt çizgiye izin vermiyor; "panel_dusunuyor", "zirh_giydi" gibi olaylar
   "?" oluyor, bu olaylarla "çalışıyor" algılanamıyor. hive.pano_metni uyarısız ekibi "çalışıyor" diyor, kart "Boşta".
+
+2026-10-20 | Ajan Ofisi'nin ana paneli Hive Mind (Görkem'in kararı) | Tek kaynakla yapıldı:
+- Python: sohbet/öneri/pano mantığı hiveMind/panel/hive_kopru.py'ye (HiveSohbeti) taşındı; panel.py (bağımsız pencere,
+  hive_paneli.cmd) ve ofis.py (hive_* köprü yöntemleri) aynı modülü kullanır. Kapı Ajan Ofisi'nin kapısı (Şef paneliyle
+  aynı oturum); kapı kapalıyken hive_* hiçbir Hive verisine dokunmaz (öneri kartı bile ilk açık çağrıda okunur).
+- Tuzak 1: Hive çekirdeğinin de `ortak` adlı modülü var; Ajan Ofisi'ninki .env yüklüyor. cekirdek_yukle ev sahibinin
+  modüllerini kenara alıp çekirdeği yükler, sonra geri koyar (sys.path de). Hive'ın claude süreçleri ofiste
+  suzulmus_ortam ile açılır (bağımsız panelde .env hiç yüklenmiyordu; ofiste de sır ortamı geçmesin).
+- Tuzak 2: pywebview 6 yerel yolu kendi bottle sunucusuyla 127.0.0.1'den sunar, kökü index.html'in klasörü; kardeş
+  klasördeki Hive arayüzüne oradan ulaşılamaz. Çözüm: webview.http.start_server ile yalnız hiveMind/panel/arayuz kökünde
+  ikinci yerel sunucu; adresi köprü (hive_durum) verir. Klasör dışı yol 403 (denendi). Demoda kardeş klasörün dosya yolu.
+- Arayüz: Hive'ın kendi panel.js'i iframe'de (?gomulu=1). Köprü çağrıları postMessage ile ofis.js'e gelir, yalnız
+  izinli 12 ad hive_<ad> olarak aktarılır, mesaj yalnız o iframe'den kabul edilir. Ekip kartı → o ekibin sahnesi
+  (atolyeGec sinematiği), şeridin başındaki "Hive Mind" düğmesi ve Hive'daki "Ofise geç" → gezinme. Hive açıkken
+  ofis tuvali çizilmez (mantık sürer). Hive yoksa ofis eskisi gibi açılır.
+- Ders: global script'te sabitler kullanıldığı yerden SONRA tanımlanırsa ve çağrı ilk await'ten önce senkron koşarsa
+  TDZ hatası (GOMULU_CAGRILAR); sabitleri dosyanın başına koy. Ders: heredoc içinde CSS "\2192" kaçışı bozuldu,
+  chr() ile düzeltildi (guvenli-duzenleme skill'i haklı). Ders: başsız Edge 500 px altında sayfayı daha geniş dizer;
+  dar ekran denemesi 560 px ile yapılmalı.
+- Doğrulandı: node --check, py_compile; ofis/atölye/hive testleri (48+172+82) ve hiveMind testleri (218) geçti;
+  ekip_denetle 0; köprüden kapı kapalıyken engel, açıkken pano + "durum" (kod cevabı); gerçek pencerede evaluate_js ile
+  iframe yüklendi, iframe→köprü zinciri (hive_kapi_durum) çalıştı, kart→Demir sahnesi→Hive dönüşü çalıştı;
+  başsız Edge demo: Hive ilk ekran, sahne, dönüş, 560 px. Doğrulanmadı: gerçek parola ile kapı, mikrofon, sesli okuma
+  (iframe içinde speechSynthesis), onayla (token).
+- Demo anları: ofis ?demo=1&hive_an=onay|sahne, &hive_don=ms (dönüş), &hive=0 (doğrudan ofis; README görselleri için).
+2026-10-20 | Hive postMessage köken sabitlemesi (kalite bulgusu) sonrası düzeltme | Üst köken artık iframe adresinde
+  (?ust=<origin>), yoksa referrer. Ders: Chromium'da file:// sayfanın new URL().origin değeri "file://", mesajın e.origin
+  değeri "null"; ikisi de postMessage hedefi olamaz. Köken sabitlemesi yalnız http(s) kökende; file:// demoda "*" + yalnız
+  pencere denetimi. Gerçek pencerede (evaluate_js) zincir, "durum" ve sahne gidiş-dönüş yeniden doğrulandı.

@@ -1963,7 +1963,8 @@ function tahtaTarihi(s) {
 
 function dongu(simdi) {
   const dt = Math.min(0.05, (simdi - son) / 1000); son = simdi;
-  guncelle(dt); ciz(simdi / 1000);
+  guncelle(dt);
+  if (!hiveEkran.acik) ciz(simdi / 1000);   // Hive ekranı sahneyi örtüyorken çizim boşa gitmesin
   requestAnimationFrame(dongu);
 }
 
@@ -3261,7 +3262,7 @@ let atolyeListesi = [{ anahtar: "orumcek", ad: ATOLYELER.orumcek.ad, ekip: ATOLY
 
 function temaKur() {
   document.documentElement.dataset.atolye = aktifAtolye;
-  $("baslik-ad").textContent = profil.baslik; document.title = profil.baslik;
+  $("baslik-ad").textContent = profil.baslik; document.title = hiveEkran.acik ? HIVE_BASLIGI : profil.baslik;
   for (const el of document.querySelectorAll("[data-ozellik]")) el.hidden = !profil.ozellik[el.dataset.ozellik];
   $("toplanti-dugme").hidden = !(sohbet.kapiAcik && profil.ozellik.toplanti);
   for (const r of document.querySelectorAll(".sef-resim")) r.src = ajanResmi("sef");
@@ -3280,8 +3281,8 @@ function temaKur() {
 function secimCiz() {
   const nav = $("atolyeler");
   const liste = atolyeListesi.filter(a => ATOLYELER[a.anahtar]);
-  nav.hidden = liste.length < 2;
-  nav.replaceChildren(...liste.map(a => {
+  nav.hidden = liste.length < 2 && !hiveEkran.var;
+  nav.replaceChildren(...(hiveEkran.var ? [hiveDugmesi()] : []), ...liste.map(a => {
     const p = ATOLYELER[a.anahtar];
     const b = document.createElement("button"); b.type = "button"; b.className = "atolye-sec"; b.dataset.atolye = a.anahtar;
     const no = document.createElement("span"); no.className = "no"; no.textContent = p.no;
@@ -3299,10 +3300,11 @@ function secimCiz() {
     return b;
   }));
   secimGuncelle();
+  hiveSahneleriBildir();
 }
 
 function secimGuncelle() {
-  for (const b of document.querySelectorAll(".atolye-sec")) {
+  for (const b of document.querySelectorAll(".atolye-sec:not(.hive-sec)")) {
     const aktif = b.dataset.atolye === aktifAtolye, hedef = gecis && b.dataset.atolye === gecis.hedef;
     b.setAttribute("aria-current", aktif ? "true" : "false");
     b.classList.toggle("aktif", aktif); b.classList.toggle("hedef", !!hedef);
@@ -3967,6 +3969,138 @@ async function atolyeBaglan() {
   secimCiz();
   tahtaYukle();
 }
+
+// ---------------------------------------------------------------- Hive Mind: ana panel (Görkem 2026-10-20)
+// Açılışta ilk ekran Hive Mind. Arayüz kopyalanmaz: hiveMind/panel/arayuz (Hive'ın kendi panel.js'i) iframe'de açılır
+// (TEK KAYNAK; uygulamada adresi köprü verir, demoda kardeş klasörün dosya yolu). iframe'in köprü çağrıları
+// postMessage ile buraya gelir; yalnız HIVE_CAGRILARI'ndaki adlar hive_<ad> olarak aktarılır, mesaj yalnız o
+// iframe'den kabul edilir. Kapı Şef paneliyle ortak (aynı Python oturumu): ikinci parola yok.
+// Ekip kartı → o ekibin sahnesi (atolyeGec sinematiği); şeritteki "Hive Mind" düğmesi → geri.
+const HIVE_CAGRILARI = new Set(["kapi_durum", "kapi_ac", "pano", "gonder", "onayla", "vazgec", "yeni", "akis",
+  "ses_durum", "ses_basla", "ses_bitir", "ses_iptal"]);
+const HIVE_DEMO_ADRESI = "../../../hiveMind/panel/arayuz/index.html";   // agentWork ile kardeş klasör
+const HIVE_BASLIGI = "Hive Mind · Ajan Ofisi";
+const HIVE_GECIS = 350;   // ms: örtünün solma süresi (CSS ile aynı)
+const hiveEkran = { acik: URL_P.get("hive") !== "0", var: true, zamanlayici: null };
+const hiveCerceve = $("hive-cerceve");
+
+// Mesajlar yalnız Hive'ı sunan yerel sunucunun kökenine gider ve yalnız oradan kabul edilir.
+// Uygulamada köken http://127.0.0.1:<port>. file:// demosunda köken opaktır (Chromium "file://" ya da "null" der) ve
+// postMessage hedefi olamaz: yalnız demoda (köprü ve gerçek veri yok) "*" ve yalnız pencere denetimi.
+const httpKoken = k => typeof k === "string" && /^https?:\/\//.test(k);
+function hiveKokeni() { try { return new URL(hiveCerceve.src).origin; } catch (_) { return null; } }
+function hivePostala(veri) {
+  const koken = hiveKokeni(), hedef = httpKoken(koken) ? koken : DEMO ? "*" : null;
+  try { if (hedef && hiveCerceve.contentWindow && hiveCerceve.getAttribute("src")) hiveCerceve.contentWindow.postMessage(veri, hedef); }
+  catch (_) { /* iframe henüz yok */ }
+}
+// pywebview işlevleri sonradan ekler: istenen işlev gelene kadar bekler (en çok `sure` ms)
+async function hiveApiBekle(ad, sure = 10000) {
+  for (let t = 0; t <= sure; t += 100) {
+    const a = window.pywebview && window.pywebview.api;
+    if (a && typeof a[ad] === "function") return a;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return null;
+}
+
+function hiveGoster(ac) {
+  if (ac && !hiveEkran.var) return;
+  hiveEkran.acik = ac;
+  const k = $("hive"), ana = $("ofis-ana");
+  clearTimeout(hiveEkran.zamanlayici);
+  ana.inert = ac; ana.setAttribute("aria-hidden", String(ac));
+  k.inert = !ac; k.setAttribute("aria-hidden", String(!ac));
+  if (ac) {
+    if (sohbet.ses === "kayit") sesIptal();   // mikrofon ortak: Şef paneli kaydı açık kalmasın
+    k.hidden = false; void k.offsetWidth; k.classList.remove("kapali");
+    document.title = HIVE_BASLIGI;
+    hiveCerceve.focus();
+    duyur("Hive Mind açık");
+  } else {
+    k.classList.add("kapali");
+    document.title = profil.baslik;
+    hiveEkran.zamanlayici = setTimeout(() => { if (!hiveEkran.acik) k.hidden = true; }, HAREKET_AZ ? 0 : HIVE_GECIS);
+    duyur(`${profil.ad} açık`);
+  }
+  hivePostala({ tur: ac ? "gorunur" : "gizlendi" });
+}
+
+function hiveDugmesi() {
+  const b = document.createElement("button"); b.type = "button"; b.className = "atolye-sec hive-sec";
+  const iz = document.createElement("span"); iz.className = "no"; iz.setAttribute("aria-hidden", "true"); iz.textContent = "\u2B22";
+  const ad = document.createElement("span"); ad.className = "ad"; ad.textContent = "Hive Mind";
+  const alt = document.createElement("small"); alt.textContent = "Ana panel · tüm ekipler";
+  b.append(iz, ad, alt);
+  b.title = "Hive Mind ana paneline dön";
+  b.addEventListener("click", () => { if (!gecis) hiveGoster(true); });
+  return b;
+}
+
+// Sahnesi olan ekipler iframe'e bildirilir: yalnız onların kartı tıklanır
+function hiveSahneleriBildir() {
+  hivePostala({ tur: "sahneler", liste: atolyeListesi.map(a => a.anahtar).filter(k => ATOLYELER[k]) });
+}
+
+function hiveSahneAc(ekip) {
+  if (!ATOLYELER[ekip] || !atolyeListesi.some(a => a.anahtar === ekip) || gecis) return;
+  hiveGoster(false);
+  if (ekip !== aktifAtolye) setTimeout(() => atolyeGec(ekip), HAREKET_AZ ? 0 : HIVE_GECIS);
+  else if (ajanlar.sef && !HAREKET_AZ) balon(ajanlar.sef, profil.girisSozu || "Hazırız", 2);
+}
+
+function hiveYok(neden) {
+  hiveEkran.var = false;
+  hiveGoster(false);
+  secimCiz();
+  if (neden) duyur(`Hive Mind açılamadı: ${neden}`);
+}
+
+window.addEventListener("message", async e => {
+  const koken = hiveKokeni();
+  if (e.source !== hiveCerceve.contentWindow || (httpKoken(koken) ? e.origin !== koken : !DEMO)) return;
+  if (!e.data || typeof e.data !== "object") return;
+  const m = e.data;
+  if (m.tur === "cagri") {
+    const ad = String(m.ad || ""), kopruAdi = `hive_${ad}`;
+    let sonuc;
+    if (!HIVE_CAGRILARI.has(ad)) sonuc = { hata: "İzinsiz çağrı." };
+    else {
+      const a = await hiveApiBekle(kopruAdi);
+      const arg = Array.isArray(m.arg) ? m.arg.slice(0, 1) : [];   // hiçbir Hive çağrısı birden fazla değer almaz
+      try { sonuc = a ? (await a[kopruAdi](...arg)) || {} : { hata: "Uygulama köprüsü hazır değil." }; }
+      catch (_) { sonuc = { hata: "Köprü cevap vermedi." }; }
+    }
+    // kapı Hive'dan açıldıysa Şef paneli de aynı oturumu bilsin
+    if (ad === "kapi_ac" && sonuc && sonuc.acik && !sohbet.kapiAcik) kapiYokla();
+    hivePostala({ tur: "cevap", no: m.no, sonuc });
+  } else if (m.tur === "hazir") hiveSahneleriBildir();
+  else if (m.tur === "sahne_ac") hiveSahneAc(String(m.ekip || ""));
+  else if (m.tur === "ofise_don") hiveSahneAc(aktifAtolye);
+});
+
+hiveCerceve.addEventListener("load", () => { if (hiveCerceve.getAttribute("src")) $("hive-bekle").hidden = true; });
+
+// Hive'ın adresi: demoda kardeş klasörün dosyası (köprüsüz demo; &hive_an=onay gibi an iframe'e geçer);
+// uygulamada köprünün verdiği yerel adres. Hive yoksa ya da köprü eskiyse ofis doğrudan açılır.
+async function hiveBaglan() {
+  if (DEMO) {
+    const an = URL_P.get("hive_an");
+    hiveCerceve.src = `${HIVE_DEMO_ADRESI}?gomulu=1&demo=1${an ? "&an=" + encodeURIComponent(an) : ""}`;
+    // &hive_don=ms: şeritteki Hive Mind düğmesine basılmış gibi (sahneden dönüş denemesi)
+    if (URL_P.has("hive_don")) setTimeout(() => { const b = document.querySelector(".hive-sec"); if (b) b.click(); },
+      Number(URL_P.get("hive_don")) || 6000);
+    return;
+  }
+  const a = await hiveApiBekle("hive_durum", 6000);
+  let r = null;
+  try { r = a ? await a.hive_durum() : null; } catch (_) { r = null; }
+  if (!r || !r.var || !r.adres) { hiveYok(r ? r.hata : ""); return; }
+  hiveCerceve.src = `${r.adres}?gomulu=1&ust=${encodeURIComponent(location.origin)}`;
+}
+hiveGoster(hiveEkran.acik);
+if (!hiveEkran.acik) $("hive").hidden = true;
+hiveBaglan();
 
 saatGuncelle(); setInterval(saatGuncelle, 1000);
 yukle(DEMO ? istenenAtolye() : "orumcek").then(async () => {
