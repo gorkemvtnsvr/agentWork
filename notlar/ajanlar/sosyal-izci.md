@@ -7,3 +7,4 @@
 2026-10-17 | 83 gÂnderiden 15i seğildi (7 takip edilen hesap, 8 proje), Âneri yok. Rapor veri/ajan/web/kasa/Araştrma/2026-10-17-sosyal.md dosyasnda, Âzet veri/ajan/web/2026-10-17-sosyal-ozet.md dosyasnda.
 2026-10-20 | 72 gÂnderi geldi, 15 tanesi seğildi (6 takip edilen, 9 proje); rapor ve Telegram Âzeti yazld. LinkedIn takip aramasnda Apify 502 verdi, yalnzca arama sonuğlar geldi. Takibe eklenmesi Ânerilenler: akha
 2026-10-20 | 64 gönderi, 18 seçildi (8 takip edilen, 10 proje); Apify 8 sorguda koptu (6 X araması, 2 LinkedIn); takibe eklenmesi önerilenler: Robotica Guide, Brett Aldrich, INSAION.
+2026-10-21 | 49 gÂnderi, 15 seğildi (9 takip edilen, 6 proje); LinkedIn ve bir X aramas Apify hatas verdi, yalnzca X deşerlendirildi; takibe ekleme Ânerisi: seeedstudio, M5Stack, BharatJain.

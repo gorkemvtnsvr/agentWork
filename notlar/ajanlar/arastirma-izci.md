@@ -11,3 +11,4 @@
 2026-10-19 | 87 Âşeden 14 seğildi, 8 kaynak doşruland. r/LocalLLaMA 429 hatas verdi. Trendshiftte bugn robotik depo ğkmad (yalnzca ComfyUI ve llm-course), bu yzden robotik odakl bir GitHub kaynaş eklenmesi Ânerild
 2026-10-20 | 78 Âşe geldi, 14 tanesi seğildi; rapor ve Telegram Âzeti yazld. r/ClaudeAI (429) ve Hacker News (502) ağlmad; Reddit iğin bekleme sresi eklenmesi Âneriliyor.
 2026-10-20 | 48 öğe, 14 seçildi; r/ClaudeAI (429) ve Hacker News (502) hata verdi, Claude/Anthropic verisi boş kaldı; Reddit için yeniden deneme ya da Anthropic haber RSSi eklenebilir.
+2026-10-21 | 112 Âşe, 14 seğildi (8i WebFetch ile doşruland); r/ClaudeAI (429) ve Hacker News (502) hata verdi, bir sonraki turda yeniden denensin; Anthropic araştrma başlklar doşrulanmad işaretli.
