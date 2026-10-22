@@ -30,7 +30,13 @@ DISLA = {"arastirma-izci": (2,), "tasarruf-denetcisi": (2,), "ogretmen": (0, 1, 
          "temizlikci": (3,),
          # Demir zırhları (anahtar zırh adı): rescue 6-8. kareler küçük/çömelmiş; mark40 3. kare kafasız;
          # silver-centurion 2/5/8. kareler kırmızı-altın; mark38 yalnız ilk 3 karede baret var
-         "rescue": (5, 6, 7), "mark40": (2,), "silver-centurion": (1, 4, 7), "mark38": (3, 4, 5, 6, 7)}
+         "rescue": (5, 6, 7), "mark40": (2,), "silver-centurion": (1, 4, 7), "mark38": (3, 4, 5, 6, 7),
+         # X Mansion kostümleri (anahtar karakter adı; 2026-10-22 gözle): Profesör 3. ve 5. kare hale başı örtüyor;
+         # Jean 3. kare yeşil saçlı, 6. kare yalnız grafik; Storm 4-5. kare mavi/sarı saçlı; Nightcrawler 6. kare
+         # duman bulutu (kare boyunu bozuyor); Beast 3. ve 5. kare farklı (küçük) gövde; Rogue yalnız 1. ve 4. karede
+         # beyaz perçem var; Kitty 2-3. karede Lockheed yarım, 5. kare yalnız Lockheed'siz, 6. kare duvar + hayalet
+         "profesor-x": (2, 4), "jean-grey": (2, 5), "storm": (3, 4), "nightcrawler": (5,), "beast": (2, 4),
+         "rogue": (1, 2, 4, 5), "kitty-pryde": (1, 2, 4, 5)}
 
 
 def karakter_maskesi(g: Image.Image) -> list[list[bool]]:
@@ -101,6 +107,99 @@ def kareleri_bul(yol: Path) -> list[Image.Image]:
     return kareler
 
 
+# X Mansion ham sayfaları (Hugging Face / Higgsfield) düz magenta zeminli; ama bazı karelerde dış çizgi açık (açık renk
+# saç, hale) ve çizgi taşma doldurması saçı/başı yutuyordu (Jean'in saçı, Profesör'ün başı, Storm'un 5. karesi).
+# Bu klasörlerde renk anahtarı kullanılır: pembelik = min(R, B) - G (zemin ~150, ayak gölgesi ~95, karakter renkleri <= 45).
+RENK_ANAHTARLI = {"mansion"}
+PEMBE_DOLGU = 50     # kenardan taşma doldurmada zemin sayılır (gölge ve kenar karışımı dahil; Lockheed'in moru 45)
+PEMBE_KESIN = 120    # kapalı boşlukta da (kol ile gövde arası) zemin sayılır: yalnız saf zemin
+
+
+def renk_maskesi(g: Image.Image) -> np.ndarray:
+    """Tam çözünürlükte karakter maskesi (True = karakter). Kenara bağlı pembe bölge + her yerdeki saf zemin atılır;
+    sonra 1 px inceltilir (pembe kenar karışımı halesi gider; koyu dış çizgi kalın olduğu için kare bozulmaz)."""
+    d = np.asarray(g).astype(int)
+    pembe = np.minimum(d[..., 0], d[..., 2]) - d[..., 1]
+    # .copy(): fromarray salt okunur bir tampon verir, floodfill onu sessizce değiştirmiyor
+    # mavi kırmızıya yakın olmalı: Mystique'in pembe-kırmızı saçı (250,55,91) zemin sayılmasın
+    zemin_rengi = (pembe > PEMBE_DOLGU) & (np.minimum(d[..., 0], d[..., 2]) > 80) & (d[..., 2] > d[..., 0] * 0.6)
+    engel = Image.fromarray(np.where(zemin_rengi, 0, 255).astype(np.uint8)).copy()
+    w, h = engel.size
+    for x in range(0, w, 4):
+        for y in (0, h - 1):
+            if engel.getpixel((x, y)) == 0:
+                ImageDraw.floodfill(engel, (x, y), 128)
+    for y in range(0, h, 4):
+        for x in (0, w - 1):
+            if engel.getpixel((x, y)) == 0:
+                ImageDraw.floodfill(engel, (x, y), 128)
+    karakter = (np.array(engel) != 128) & (pembe <= PEMBE_KESIN)
+    ince = Image.fromarray(karakter.astype(np.uint8) * 255).filter(ImageFilter.MinFilter(3))
+    return np.array(ince) > 0
+
+
+def kareleri_bul_renkle(yol: Path) -> list[Image.Image]:
+    """Renk anahtarlı ayıklama: kenara değen bileşen (duvar, ayraç çizgisi) boyut eşiğinden ÖNCE elenir; yoksa en büyük
+    bileşen o olur ve gerçek kareler küçük sayılırdı."""
+    asil = Image.open(yol).convert("RGB")
+    tam = renk_maskesi(asil)
+    olcek = asil.width / CALISMA
+    kucuk = Image.fromarray(tam.astype(np.uint8) * 255).resize((CALISMA, CALISMA), Image.NEAREST)
+    kutular = [k for k in bilesenler((np.array(kucuk) > 0).tolist())
+               if k[0] > 1 and k[1] > 1 and k[2] < CALISMA - 2 and k[3] < CALISMA - 2]
+    if not kutular:
+        return []
+    en_buyuk = max(k[4] for k in kutular)
+    secilen = [k for k in kutular if k[4] > en_buyuk * 0.45]
+    satir_boyu = max(k[3] - k[1] for k in secilen)
+    secilen.sort(key=lambda k: (round(k[1] / (satir_boyu * 0.8)), k[0]))
+    disla = DISLA.get(yol.stem, ())
+    secilen = [k for i, k in enumerate(secilen) if i not in disla]
+    alfa = Image.fromarray(tam.astype(np.uint8) * 255)
+    kareler = []
+    for x0, y0, x1, y1, _ in secilen[:EN_FAZLA_KARE]:
+        kutu = (max(0, int(x0 * olcek) - 3), max(0, int(y0 * olcek) - 3),
+                min(asil.width, int((x1 + 1) * olcek) + 3), min(asil.height, int((y1 + 1) * olcek) + 3))
+        kare = asil.crop(kutu).convert("RGBA")
+        kare.putalpha(kesik_parcalari_at(alfa.crop(kutu)))
+        kare = kare.crop(kare.getbbox())
+        kareler.append(kare)
+    return kareler
+
+
+def kesik_parcalari_at(alfa: Image.Image) -> Image.Image:
+    """Kırpılan karede başka bir parçanın kenara kesik ucu kalmasın (Mystique'in konuşma balonu): en büyük parça ve
+    kırpma kenarına değmeyen parçalar (Storm'un şimşeği, Wolverine'in pençesi) kalır. Etiketleme yarım çözünürlükte."""
+    w, h = alfa.size
+    yarim = np.array(alfa.resize((max(1, w // 2), max(1, h // 2)), Image.NEAREST)) > 0
+    yh, yw = yarim.shape
+    etiket = np.zeros(yarim.shape, dtype=np.int32)
+    parcalar = []   # (piksel, kenara değiyor mu)
+    for y in range(yh):
+        for x in range(yw):
+            if not yarim[y, x] or etiket[y, x]:
+                continue
+            no = len(parcalar) + 1
+            etiket[y, x] = no
+            kuyruk, n, kenar = deque([(x, y)]), 0, False
+            while kuyruk:
+                cx, cy = kuyruk.popleft()
+                n += 1
+                kenar = kenar or cx in (0, yw - 1) or cy in (0, yh - 1)
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < yw and 0 <= ny < yh and yarim[ny, nx] and not etiket[ny, nx]:
+                        etiket[ny, nx] = no
+                        kuyruk.append((nx, ny))
+            parcalar.append((n, kenar))
+    if not parcalar:
+        return alfa
+    ana = max(range(len(parcalar)), key=lambda i: parcalar[i][0]) + 1
+    tut = [i + 1 for i, (_, kenar) in enumerate(parcalar) if i + 1 == ana or not kenar]
+    maske = Image.fromarray((np.isin(etiket, tut) * 255).astype(np.uint8)).resize((w, h), Image.NEAREST)
+    maske = maske.filter(ImageFilter.MaxFilter(5))   # yarım çözünürlüğün kaba kenarı asıl alfayı kırpmasın
+    return Image.fromarray(np.minimum(np.array(alfa), np.array(maske)))
+
+
 def mor_temizle(kare: Image.Image) -> Image.Image:
     """Arka planın mor/magenta gölge ve sızıntıları saydam yapılır (karakter renklerinde bu ton yok)."""
     d = np.array(kare)
@@ -150,8 +249,8 @@ def ikonlari_hazirla() -> None:
 
 
 # Higgsfield ham çıktısı (varliklar/) → uygulamadaki sahne görseli (1600×900)
-# X Mansion arka planı GEÇİCİ (2026-10-16): yenisi gelince yalnız bu satırdaki ham dosya adı değişir; sonra
-# ofis.js'teki SAHNELER.mansion konumları yeniden ölçülür (notlar/ajanlar/arayuz-tasarimcisi.md, "yeni arka plan").
+# X Mansion arka planı (2026-10-22 seçildi): üç aday içinde dolapları masalarla örtülmeyen ve 6 masalı olan arka-plan_3;
+# diğer ikisi ham/mansion/_eski/ altında. Görsel değişirse ofis.js'teki SAHNELER.mansion konumları yeniden ölçülür.
 ARKA_PLANLAR = {"atolye/genis.png": "arka_plan_atolye.png", "demir/genis.png": "arka_plan_demir.png",
                 "ham/mansion/arka-plan_3.png": "arka_plan_mansion.png"}
 # Diğer atölyelerin sprite'ları: varliklar/ham/<atölye>/<ad>.png → arayuz/sprite/<atölye>/<ad>/ (+ kendi liste.json'u).
@@ -181,13 +280,13 @@ def arka_plani_hazirla() -> None:
             arka_plan_yap(ham, KOK / "arayuz" / hedef)
 
 
-def spritelari_hazirla(ham: Path, cikti: Path) -> None:
+def spritelari_hazirla(ham: Path, cikti: Path, renkle: bool = False) -> None:
     liste = {}
     for yol in sorted(ham.glob("*.png")):
         ajan = yol.stem
         if ajan.startswith(ARKA_PLAN_ONEKI):
             continue
-        kareler = kareleri_bul(yol)
+        kareler = kareleri_bul_renkle(yol) if renkle else kareleri_bul(yol)
         if not kareler:
             print(f"{ajan}: kare bulunamadı")
             continue
@@ -209,7 +308,7 @@ def main() -> int:
     spritelari_hazirla(HAM, CIKTI)
     for atolye in ATOLYE_SPRITELARI:
         if (HAM / atolye).is_dir():
-            spritelari_hazirla(HAM / atolye, CIKTI / atolye)
+            spritelari_hazirla(HAM / atolye, CIKTI / atolye, renkle=atolye in RENK_ANAHTARLI)
     return 0
 
 

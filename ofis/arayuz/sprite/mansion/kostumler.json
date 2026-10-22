@@ -1,0 +1,17 @@
+{
+ "_aciklama": "X Mansion kostümleri (Demir'in zirhlar.json düzeniyle aynı; anahtar listesi de 'zirhlar'). sahip: kostümü giyen ajan. yer: 'vitrin' (soldaki 5 cam dolap, sırayla) | yok (giyilmiş). yedek: true ise yeni ajan bu kostümü giyebilir. Görsel: sprite/mansion/<anahtar>/<n>.png.",
+ "zirhlar": [
+  {"anahtar": "profesor-x", "ad": "Profesör X", "sahip": "sef", "yedek": false, "yer": null},
+  {"anahtar": "jean-grey", "ad": "Jean Grey", "sahip": "analist", "yedek": false, "yer": null},
+  {"anahtar": "storm", "ad": "Storm", "sahip": "trend-izci", "yedek": false, "yer": null},
+  {"anahtar": "mystique", "ad": "Mystique", "sahip": "yazar", "yedek": false, "yer": null},
+  {"anahtar": "gambit", "ad": "Gambit", "sahip": "gorsel-yonetmen", "yedek": false, "yer": null},
+  {"anahtar": "deadpool", "ad": "Deadpool", "sahip": "video-senarist", "yedek": false, "yer": null},
+  {"anahtar": "nightcrawler", "ad": "Nightcrawler", "sahip": "yayin-planlayici", "yedek": false, "yer": null},
+  {"anahtar": "wolverine", "ad": "Wolverine", "sahip": "elestirmen", "yedek": false, "yer": null},
+  {"anahtar": "cyclops", "ad": "Cyclops", "sahip": null, "yedek": true, "yer": "vitrin"},
+  {"anahtar": "rogue", "ad": "Rogue", "sahip": null, "yedek": true, "yer": "vitrin"},
+  {"anahtar": "beast", "ad": "Beast", "sahip": null, "yedek": true, "yer": "vitrin"},
+  {"anahtar": "kitty-pryde", "ad": "Kitty Pryde", "sahip": null, "yedek": true, "yer": "vitrin"}
+ ]
+}

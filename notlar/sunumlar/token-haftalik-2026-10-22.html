@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Haftalık Token Raporu · 15-22 Ekim</title>
+<style>
+:root{--bg:#0f1218;--kart:#181d26;--yazi:#e8ebf0;--soluk:#8a93a3;--opus:#d97757;--sonnet:#5b8def;--haiku:#4fb286;--vurgu:#f2c14e}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--yazi);font:18px/1.5 "Segoe UI",sans-serif;overflow:hidden}
+.slayt{position:absolute;inset:0;padding:6vh 8vw;display:none;flex-direction:column;justify-content:center}
+.slayt.aktif{display:flex}h1{font-size:3.2em;line-height:1.1}h2{font-size:2em;margin-bottom:.8em}
+.alt{color:var(--soluk);font-size:1.1em;margin-top:.6em}.izgara{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.kpi{background:var(--kart);border-radius:14px;padding:24px}.kpi b{display:block;font-size:2.4em;color:var(--vurgu)}.kpi span{color:var(--soluk)}
+.cubuk{display:flex;align-items:center;gap:14px;margin:10px 0}.cubuk .et{width:90px;color:var(--soluk)}
+.cubuk .dolgu{height:30px;border-radius:6px;background:var(--opus)}.cubuk .sayi{min-width:80px}
+.kart{background:var(--kart);border-radius:14px;padding:18px 22px;margin:8px 0}.kart b{color:var(--vurgu)}
+.iki{display:grid;grid-template-columns:1fr 1fr;gap:20px}ol li,ul li{margin:8px 0}
+.yigin{display:flex;height:46px;border-radius:8px;overflow:hidden;margin:10px 0 4px}.yigin div{display:flex;align-items:center;padding-left:10px;font-size:.85em}
+.alt-not{position:fixed;bottom:16px;right:24px;color:var(--soluk);font-size:.8em}
+.oneri{display:grid;grid-template-columns:60px 1fr 120px;align-items:center;background:var(--kart);border-radius:12px;padding:12px 18px;margin:7px 0}
+.oneri .no{font-size:1.4em;color:var(--soluk)}.oneri .k{color:var(--haiku);font-weight:600;text-align:right}
+</style></head><body>
+
+<section class="slayt aktif">
+  <h1>Haftalık Token Raporu</h1>
+  <p class="alt">15 - 22 Ekim 2026 · Örümcek ekibi · tasarruf-denetcisi analizi</p>
+  <p class="alt">17-18 Ekim için kayıt yok. Öneriler yalnızca plandır, onay bekler.</p>
+</section>
+
+<section class="slayt">
+  <h2>Hafta bir bakışta</h2>
+  <div class="izgara">
+    <div class="kpi"><b>1.671</b><span>mesaj</span></div>
+    <div class="kpi"><b>1,08 M</b><span>output token</span></div>
+    <div class="kpi"><b>284,6 M</b><span>önbellekten okuma</span></div>
+    <div class="kpi"><b>%96,8</b><span>önbellek isabeti</span></div>
+  </div>
+  <p class="alt">Sorun önbellek kaçırma değil; her mesajda yeniden okunan bağlamın büyüklüğü.</p>
+</section>
+
+<section class="slayt">
+  <h2>Günlük önbellek okuma (milyon token)</h2>
+  <div class="cubuk"><span class="et">15 Eki</span><div class="dolgu" style="width:60%"></div><span class="sayi">153,1</span></div>
+  <div class="cubuk"><span class="et">16 Eki</span><div class="dolgu" style="width:9.8%"></div><span class="sayi">25,0</span></div>
+  <div class="cubuk"><span class="et">19 Eki</span><div class="dolgu" style="width:4.6%"></div><span class="sayi">11,8</span></div>
+  <div class="cubuk"><span class="et">20 Eki</span><div class="dolgu" style="width:29%"></div><span class="sayi">74,2</span></div>
+  <div class="cubuk"><span class="et">21 Eki</span><div class="dolgu" style="width:.4%"></div><span class="sayi">0,7</span></div>
+  <div class="cubuk"><span class="et">22 Eki</span><div class="dolgu" style="width:7.8%"></div><span class="sayi">19,8</span></div>
+  <p class="alt">İki gün (15 ve 20 Ekim) haftanın yaklaşık %80'i.</p>
+</section>
+
+<section class="slayt">
+  <h2>Ne yaptık?</h2>
+  <div class="iki">
+    <div class="kart"><b>15 Ekim · en pahalı gün</b><ul>
+      <li>Demir Atölye robotik ekibi kuruldu</li><li>Animasyonlu geçiş, karar tahtası</li>
+      <li>Zırh galerisi, giyinme sahnesi, Higgsfield görselleri</li><li>754 mesaj, 576K output</li></ul></div>
+    <div class="kart"><b>19-20 Ekim · ikinci zirve</b><ul>
+      <li>X Konağı sahnesi</li><li>Hive Mind mimarisi, pano, ana panel</li>
+      <li>Telegram /hive köprüsü</li><li>Ekipler klasörüne taşıma</li></ul></div>
+  </div>
+  <p class="alt">Harcamanın çoğu günlük rutin değil, büyük arayüz ve mimari geliştirme günleri.</p>
+</section>
+
+<section class="slayt">
+  <h2>Hangi model harcadı?</h2>
+  <p>Output</p>
+  <div class="yigin"><div style="width:82%;background:var(--opus)">Opus %82</div><div style="width:17.5%;background:var(--sonnet)">Sonnet</div><div style="width:.5%;background:var(--haiku)"></div></div>
+  <p style="margin-top:24px">Önbellekten okuma</p>
+  <div class="yigin"><div style="width:95%;background:var(--opus)">Opus %95</div><div style="width:5%;background:var(--sonnet)"></div></div>
+  <p class="alt">Haiku ihmal edilebilir. Maliyetin neredeyse tamamı Opus: şef + Opus alt ajanlar.</p>
+</section>
+
+<section class="slayt">
+  <h2>En pahalı 5 iş</h2>
+  <div class="kart"><b>1.</b> 15 Eki · şef oturumu · 305 mesaj · 103 M okuma · her mesajda ~340K bağlam</div>
+  <div class="kart"><b>2.</b> 20 Eki · şef oturumu · 125 mesaj · 40,8 M okuma</div>
+  <div class="kart"><b>3.</b> 15 Eki · alt ajan · 74 tur · 117K output · 16,6 M okuma</div>
+  <div class="kart"><b>4.</b> 15 Eki · alt ajan · 80 tur · 15,2 M okuma, çok dosya okuma</div>
+  <div class="kart"><b>5.</b> 22 Eki · alt ajan · 96 tur · ~175K bağlamla · 16,8 M okuma</div>
+</section>
+
+<section class="slayt">
+  <h2>Neden bu kadar?</h2>
+  <ol>
+    <li><b>Uzun oturumlar:</b> 125-305 mesaj; her mesaj tüm bağlamı yeniden okuyor.</li>
+    <li><b>Opus ağırlığı:</b> arayüz/kod işleri de Opus'ta yapılıyor.</li>
+    <li><b>Çok turlu alt ajanlar:</b> tek ajan 70-100 tur.</li>
+    <li><b>Büyük başlangıç bağlamı:</b> CLAUDE.md + SEF.md + hafıza her oturumda 50-100K.</li>
+    <li><b>Yoğun geliştirme günleri:</b> 15 Ekim tek başına output'un %54'ü.</li>
+  </ol>
+</section>
+
+<section class="slayt">
+  <h2>Daha az harcamak için</h2>
+  <div class="oneri"><span class="no">1</span><span>Oturumu %55'te kapat/compact; 100+ mesajı böl</span><span class="k">%20-30</span></div>
+  <div class="oneri"><span class="no">2</span><span>Arayüz/kod işinde Sonnet (yüksek efor); Opus yalnız mimari + QC</span><span class="k">%15-25</span></div>
+  <div class="oneri"><span class="no">3</span><span>Alt ajana tur sınırı (~40) ve dar görev tanımı</span><span class="k">%10-15</span></div>
+  <div class="oneri"><span class="no">4</span><span>Test/QC yalnız kod değiştiyse, tek turda</span><span class="k">%5-10</span></div>
+  <div class="oneri"><span class="no">5</span><span>CLAUDE.md / SEF.md / hafızayı kısalt</span><span class="k">%5-8</span></div>
+  <div class="oneri"><span class="no">6</span><span>Kullanım verisine ajan adını yazdır (0 token, ölçüm)</span><span class="k">ölçüm</span></div>
+  <p class="alt">Toplam gerçekçi potansiyel ~%30-45 (öneriler çakışıyor). Hiçbiri uygulanmadı.</p>
+</section>
+
+<section class="slayt">
+  <h2>Şefin önerisi</h2>
+  <div class="kart">İlk adım: <b>1 + 6</b>. Oturum bölme disiplini en büyük kazancı verir; ajan adını kayda yazmak da gelecek haftaki raporu kesinleştirir. Risksiz, kalite kaybı yok.</div>
+  <div class="kart">Sonra: <b>2</b>'yi bir arayüz işinde deneme olarak yapalım, kaliteyi karşılaştıralım.</div>
+  <p class="alt">Onay verirsen uygularım.</p>
+</section>
+
+<div class="alt-not">← → ile geçiş · <span id="no"></span></div>
+<script>
+const s=[...document.querySelectorAll('.slayt')];let i=0;
+function goster(){s.forEach((e,k)=>e.classList.toggle('aktif',k===i));document.getElementById('no').textContent=(i+1)+' / '+s.length}
+addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key))i=Math.min(i+1,s.length-1);if(['ArrowLeft','PageUp'].includes(e.key))i=Math.max(i-1,0);goster()});
+addEventListener('click',()=>{i=Math.min(i+1,s.length-1);goster()});goster();
+</script></body></html>

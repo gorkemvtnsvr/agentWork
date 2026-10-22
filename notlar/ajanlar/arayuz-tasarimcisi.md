@@ -278,3 +278,29 @@ Görsel gelince konumlar ve tahta dikdörtgeni gerekirse `SAHNELER.demir`'de inc
   (?ust=<origin>), yoksa referrer. Ders: Chromium'da file:// sayfanın new URL().origin değeri "file://", mesajın e.origin
   değeri "null"; ikisi de postMessage hedefi olamaz. Köken sabitlemesi yalnız http(s) kökende; file:// demoda "*" + yalnız
   pencere denetimi. Gerçek pencerede (evaluate_js) zincir, "durum" ve sahne gidiş-dönüş yeniden doğrulandı.
+
+2026-10-22 | X Mansion paneli görsel tarafı bitti (kostüm galerisi, arka plan, kareler) | Ajan görevleri kapsam dışı.
+- Kareler: çizgi taşma doldurması bu sayfalarda saçı/başı yutuyordu (Jean'in saçı, Profesör'ün başı, Storm'un 5. karesi
+  yarım). sprite_hazirla.py'ye yalnız mansion için renk anahtarı eklendi (pembelik = min(R,B) - G; kenara bağlı zemin +
+  her yerde saf zemin; 1 px inceltme; kenara değen bileşen boyut eşiğinden önce elenir; kırpmada komşu parçanın kesik
+  ucu atılır). Ayak gölgesi ve pembe hale de gitti. Demir/Örümcek yolu değişmedi.
+- Seçimler: jean-grey_2 (önden, el hareketli) ve storm_2 (beyaz saç; ilk sürümde mavi yüz Mystique ile karışıyordu)
+  asıl oldu, eskiler ham/mansion/_eski/. DISLA: Profesör hale kareleri, Jean yeşil saç + grafik, Storm mavi/sarı saç,
+  Nightcrawler duman (kare boyunu bozuyor), Beast küçük gövde, Rogue perçemsiz, Kitty Lockheed'siz + hayalet. Beast'i
+  yeniden üretmeye gerek kalmadı (sorun ayıklamadaydı, görselde değil). Kare sayısı: 2-6.
+- Arka plan: arka-plan_3 kaldı (artık geçici değil). _2'de dolapların önünü masalar örtüyor, _1'de 5 masa ve oda küçük.
+  Diğerleri _eski/'de. Dolap camları renk taramasıyla ölçüldü (eğik cam, camEgim 0.34); görseldeki koyu siluetler cam
+  rengiyle örtülür (camOrt), kostüm cama sığdırılıp camla kırpılır. "EXACTLY" plakası artık aynı altın plaka biçiminde
+  "ONAY TAHTASI" ile örtülüyor (tabelaCiz; daha önce yorumda vardı, kodda yoktu).
+- kostumler.json: 8 sahip + 4 yedek (cyclops, rogue, beast, kitty-pryde) ilk 4 dolapta; 5. dolap boş ışıklı cam.
+  ekip_denetle.py'ye mansion eklendi (8/8). Demo: X Mansion akışı eklendi (önceden demoSayac.mansion yoktu, her adımda
+  TypeError atardı); demo onay tahtası boş döner; boş tahtada başlık "Gün sonu kararları" yerine tahtaAdi.
+- Doğrulandı: node --check; başsız Edge + yerel http (boşta, çalışırken, Demir) konsolda hata yok; ekip_denetle üç atölye;
+  test_ofis (48) + test_atolyeler (172) geçti. Doğrulanmadı: gerçek pencere (python ofis/ofis.py), platformsuz giyinme
+  sahnesi (yeni ajan yok), dar ekran.
+- Ders: Image.fromarray salt okunur tampon verir; ImageDraw.floodfill onu sessizce değiştirmez (.copy() şart). İlk
+  denemede maske hiç çalışmadı, gölgeler kaldı; sayıyla (maske oranı) kontrol etmeseydim eşiği suçlayacaktım.
+- Ders: ekran görüntüsünde zemin yansıması camın devamı gibi görünüyor; "yüzüyor" izlenimini piksel sütunu taramasıyla
+  çürüttüm. Gözle ölçüm ile renk taraması çelişirse taramaya güven.
+- Açık (şefe): ofis.py GALERILER'de mansion yok; yeni bir xMansion ajanı gelirse zirh_ata hata verir ve ajan rozetle
+  kalır (köprü güvenlik sınırı, onay gerekir). Hive paneli sprite kopyası Konak için hâlâ altıgen rozet.

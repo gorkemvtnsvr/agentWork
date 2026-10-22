@@ -37,6 +37,10 @@ ATOLYELER = {
     "demir": {"klasor": "../demirAtolye", "kart": "const DEMIR_AJANLAR", "sahne": "demir", "sprite": SPRITE / "demir",
               "yardimci": set(), "kod": set(),
               "galeri": SPRITE / "demir" / "zirhlar.json"},   # ajan → zırh eşlemesi (görsel zırhın adıyla)
+    # X Mansion: görsel kostümün (karakterin) adıyla; kostumler.json zirhlar.json ile aynı biçimde
+    "mansion": {"klasor": "../xMansion", "kart": "const MANSION_AJANLAR", "sahne": "mansion", "sprite": SPRITE / "mansion",
+                "yardimci": set(), "kod": set(),
+                "galeri": SPRITE / "mansion" / "kostumler.json"},
 }
 
 
