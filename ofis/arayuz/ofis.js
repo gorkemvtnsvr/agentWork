@@ -86,7 +86,7 @@ const AJANLAR = {
   "kalite-kontrolcu":   { ad: "Kalite Kontrolcü",   is: "Commit öncesi son kapı: onay ya da ret", iz: ["OK", "!", "?"] },
   "ogretmen":           { ad: "Öğretmen",           is: "Yeni ajanı eğitim dokümanıyla eğitir, sınavdan geçirir", iz: ["A+", "?", "!"] },
   "arayuz-tasarimcisi": { ad: "Arayüz Tasarımcısı", is: "Ajan Ofisi'nin ve her arayüzün tasarımı ve ön yüzü", iz: ["px", "#", "✎"] },
-  "temizlikci":         { ad: "Temizlikçi",         is: "Bağlam %60'a dolunca compact atar, masaları toplar (kod, 0 token)", iz: ["~", "*", "✓"] },
+  "temizlikci":         { ad: "Temizlikçi",         is: "Bağlam %55'e dolunca compact atar, masaları toplar (kod, 0 token)", iz: ["~", "*", "✓"] },
 };
 // İş bitince ajana özgü çizgi roman sesi (varsayılan TAMAM!)
 const BITIS_SESI = { "test-muhendisi": "YEŞİL!", "kalite-kontrolcu": "ONAY!", "posta-eleyici": "AYIKLANDI!",
@@ -497,7 +497,7 @@ const METINLER = {
 };
 // Aynı olay adı bazı ajanlarda başka bir şey anlatır
 const OZEL_METIN = {
-  "temizlikci:basladi": "Temizlikçi masaları topluyor (bağlam %60, compact)",
+  "temizlikci:basladi": "Temizlikçi masaları topluyor (bağlam %55, compact)",
   "temizlikci:bitti": "Temizlikçi bitirdi, bağlam ferahladı",
 };
 const UYARILAR = new Set(["hata", "alarm", "yanlis_sifre", "kapi_kilitlendi"]);
@@ -763,7 +763,7 @@ function ogrenciGonder(animasyon) {
 }
 
 // ---------------------------------------------------------------- temizlikçi: masa masa süpürme turu
-// Bağlam %60'a dolunca kanca "temizlikci basladi" yazar; temizlikçi masaları sırayla dolaşır, her masada süpürür.
+// Bağlam %55'e dolunca kanca "temizlikci basladi" yazar; temizlikçi masaları sırayla dolaşır, her masada süpürür.
 // Mantıksal durum (çalışıyor) olayla hemen değişir; tur yalnızca süs. "bitti" gelince TERTEMİZ! ve masaya dönüş.
 const TEMIZLIK_SOZLERI = ["Toparlıyorum", "Burası da tamam", "Eski notlar arşive", "Bir toz daha…", "Masa ferah"];
 const TESEKKUR = ["Sağ ol!", "Ferahladı", "Tertemiz oldu"];

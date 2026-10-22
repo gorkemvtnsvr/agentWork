@@ -38,9 +38,9 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | tasarruf-denetcisi | Sonnet · low | Hazır özeti yorumlar; ağır iş kodda yapılır | Read, Write |
 | test-muhendisi | Sonnet · high | Test yazımı kapsamlı düşünmek ister | Read, Write, Edit, Glob, Grep, Bash, PowerShell |
 | kalite-kontrolcu | Opus · medium | Güvenlik ve anayasa denetimi en yüksek dikkati ister | Read, Glob, Grep, Bash (salt-okuma) |
-| arayuz-tasarimcisi | Opus · high | Tasarım ve animasyon kalitesi Görkem'in doğrudan gördüğü şey (Görkem 2026-10-13) | Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill (Higgsfield yok) |
+| arayuz-tasarimcisi | Sonnet · medium | Arayüz üretimi Sonnet'e devredilir, gereksiz efor yok (Görkem 2026-10-22) | Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill (Higgsfield yok) |
 | ogretmen | Opus · medium | Ajan tanımı güvenlik sınırıdır; iş nadir (Görkem 2026-10-13) | Read, Write, Edit, Glob, Grep |
-| temizlikçi | Model yok (kanca) | Compact'ı Claude Code yapar; temizlikçi yalnızca eşiği (%60) ve ofisteki görünümü taşır (Görkem 2026-10-14) | `.claude/settings.json`: `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60`, PreCompact + SessionStart(compact) kancaları |
+| temizlikçi | Model yok (kanca) | Compact'ı Claude Code yapar; temizlikçi yalnızca eşiği (%55) ve ofisteki görünümü taşır (Görkem 2026-10-14) | `.claude/settings.json`: `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=55`, PreCompact + SessionStart(compact) kancaları |
 
 ## Çalışma saatleri
 | Saat | Kim çalışır | Koşul |
@@ -59,7 +59,7 @@ Bu bir şirket gibi çalışır. **Görkem** yönetim kurulu; son söz onundur. 
 | Gün içi (Telegram) | arastirma-izci (sohbet/araştırma), posta sorusu (Sonnet, salt okuma), şef (`/sef`) | Görkem'in Telegram hesabı (şifresiz, hız sınırlı); niyeti Haiku sınıflandırır |
 | Gün içi (Şef paneli) | Şef + işe göre her ajan | Ajan Ofisi açılışında bir kez şifre; tam Claude Code oturumu |
 | **22:30 her gün** + istek | ekip toplantısı (`betikler/toplanti.py`) | Kartlar kodla; Şef özeti tek araçsız Sonnet çağrısı |
-| Bağlam %60 | temizlikçi | Her Claude Code oturumunda otomatik compact (şef dersleri %55'te çıkarır) |
+| Bağlam %55 | temizlikçi | Her Claude Code oturumunda otomatik compact (şef dersleri %50'de çıkarır) |
 | Oturum sonu | tasarruf-denetcisi | Kullanım verisi varsa |
 | Kod değişince | kalite-kontrolcu → commit | Yalnızca değişiklik varsa |
 
