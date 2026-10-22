@@ -3,6 +3,7 @@ name: kalite-kontrolcu
 description: Commit öncesi son kapı. Değişiklikleri anayasa, güvenlik, kod kalitesi, Türkçe kuralı ve CLAUDE.md ile uyum açısından denetler; ONAY veya RED kararı verir. Kod veya ayar değiştiğinde, test-muhendisi'nden sonra çağrılır.
 model: opus
 effort: medium
+maxTurns: 25
 tools: Read, Glob, Grep, Bash
 ---
 

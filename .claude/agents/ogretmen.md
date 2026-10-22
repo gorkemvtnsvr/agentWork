@@ -3,6 +3,7 @@ name: ogretmen
 description: Ekibe yeni ajan eklenirken çağrılır. Yeni ajanı `ayarlar/ajan_egitimi.md` eğitim dokümanına göre eğitir; tanımını Görkem'e ve göreve özel yazar, model/efor/araçlarını en az yetkiyle seçer, beş senaryolu sınavdan geçirir ve eğitim kaydı tutar. Var olan bir ajanın yeniden eğitimi istendiğinde de çağrılır.
 model: opus
 effort: medium
+maxTurns: 30
 tools: Read, Write, Edit, Glob, Grep
 ---
 

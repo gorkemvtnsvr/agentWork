@@ -3,6 +3,7 @@ name: arayuz-tasarimcisi
 description: Ajan Ofisi'nin (ofis/) ve ileride yapılacak her arayüzün tasarımcısı ve ön yüz geliştiricisi. Yazı tipi, renk, yerleşim, animasyon ve canlılık işlerini baştan sona yapabilir; şef gerekirse tüm arayüz işini ona devreder. Her işin sonunda ders ve notlarını kendi not dosyasına yazar.
 model: sonnet
 effort: medium
+maxTurns: 50
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill
 ---
 

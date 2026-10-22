@@ -3,6 +3,7 @@ name: arastirma-izci
 description: Anthropic, genel AI, robotik ve uzay gelişmelerini günlük takip eden araştırmacı. Betiğin topladığı yeni haberleri süzer, gerekirse web'de doğrular, talep ve trend analizi yapar. Yalnızca veri/haber/<tarih>.json içinde yeni öğe varsa çağrılır.
 model: sonnet
 effort: medium
+maxTurns: 30
 tools: Read, Write, WebSearch, WebFetch
 ---
 

@@ -67,11 +67,14 @@ Kodla çözülebilen işe model harcama. Girdi boşsa ajanı çağırma.
 | temizlikçi | kod (kanca), 0 token | bağlam %55: otomatik compact, ofiste masaları toplar |
 
 - Ajan çıktısını dosyaya yazar, şefe en fazla 10 satır döner; not dosyası `notlar/ajanlar/<ajan>.md`.
+- **Bağlam yönetimi:** ajana iş `ayarlar/devir_karti.md` biçiminde verilir (geçmiş değil özet + dosya:satır).
+  Tanımdaki `maxTurns` tur tavanıdır. Dosya bir kez ve offset/limit ile okunur; büyük çıktı grep/tail ile süzülür
+  (Bash çıktısı 15k karakterle sınırlı). Büyük özellik bitince yeni oturum.
 - **Kod değişikliği akışı:** şef (ya da devredilen ajan) yazar → kalite-kontrolcu ONAY → commit. Şef kendi testini yapmaz.
 
 ## Dizin
 ```
-ayarlar/   hesaplar.yaml, kaynaklar.yaml, gunluk_gorevler.md, gorevler/<tarih>.md, ajan_egitimi.md, bolmeler.json
+ayarlar/   hesaplar.yaml, kaynaklar.yaml, gunluk_gorevler.md, gorevler/<tarih>.md, ajan_egitimi.md, bolmeler.json, devir_karti.md
 betikler/  0-token katman (.py) + sabah_rutini.ps1, aksam_rutini.ps1
 istemler/  posta.md (web yok), arastirma.md (mail yok), haftalik.md
 testler/   birim testleri · ofis/ Ajan Ofisi (sef_paneli.py, ekip_denetle.py, arayuz/)

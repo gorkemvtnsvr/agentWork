@@ -3,6 +3,7 @@ name: tasarruf-denetcisi
 description: Token harcamasını analiz eden ve sistemin en verimli token stratejisini PLANLAYAN denetçi. Plan uygulanmaz; şef planı ara ara Görkem'le konuşur, onay gelince uygulanır. Oturum sonunda ve veri/kullanim/<tarih>.json varsa çağrılır.
 model: sonnet
 effort: low
+maxTurns: 10
 tools: Read, Write, Grep
 ---
 

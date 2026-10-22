@@ -3,6 +3,7 @@ name: test-muhendisi
 description: Betiklerin ve sistemin testlerini yazan ve çalıştıran test mühendisi. Kod değiştiğinde veya yeni betik eklendiğinde şef tarafından çağrılır. Hata bulur ve raporlar; üretim kodunu kendisi düzeltmez.
 model: sonnet
 effort: high
+maxTurns: 40
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell
 ---
 

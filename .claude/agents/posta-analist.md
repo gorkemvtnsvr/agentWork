@@ -3,6 +3,7 @@ name: posta-analist
 description: Software Persona mailleri ile önemli/etkinlik etiketli mailleri derinlemesine inceleyen kıdemli analist. Aksiyonları, son tarihleri ve takvime eklenecek etkinlikleri çıkarır. Yalnızca persona veya önemli mail varsa çağrılır.
 model: opus
 effort: medium
+maxTurns: 25
 tools: Read, Write
 ---
 

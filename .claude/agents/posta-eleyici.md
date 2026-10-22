@@ -3,6 +3,7 @@ name: posta-eleyici
 description: Kuralların karar veremediği ("belirsiz" kovadaki) mailleri hızlıca önemli/önemsiz/etkinlik diye etiketleyen ucuz ön eleyici. Yalnızca belirsiz mail varsa posta orkestratörü tarafından çağrılır.
 model: haiku
 effort: low
+maxTurns: 8
 tools: Read, Write
 ---
 

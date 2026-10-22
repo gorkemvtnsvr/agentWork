@@ -126,3 +126,9 @@ Yaşayan plan. Önceliğe göre sıralı (kazanç yüksek, risk düşük üstte)
 - Öneri: Ajan istemlerinde sabit kısım başa, değişken sona; rutin oturumları art arda (5 dk sıcak). Tek mesajlık çağrıların ortak sabit istemi aynı olsun (Ö-13, Ö-17).
 - Tahmini kazanç: ~%5-10
 - Risk: Düşük.
+
+### Ö-18: Bağlam yöneticisi ve tur bütçeleri (2026-10-22)
+- Durum: uygulandı (Görkem onayı 2026-10-22)
+- Sorun: 10-22'de alt ajan okumasının %78'i (20,4M / 26M) arayuz-tasarimcisi'nde: 110 tur, tur başına ~186k bağlam. Haftada 284,6M okuma, %95'i Opus.
+- Uygulanan: arayuz-tasarimcisi Sonnet/medium; compact %55; CLAUDE.md/SEF.md ~%22-25 kısa; `ayarlar/devir_karti.md` (geçmiş yerine özet + dosya:satır); ajan başına `maxTurns` (8-50; posta-analist 25, gözetimsiz çalışır); `BASH_MAX_OUTPUT_LENGTH=15000`; `token_kullanim.py` artık `rol_bazli` özet yazıyor.
+- Ölçüm (1 hafta, 2026-10-29): `veri/kullanim/*.json > rol_bazli` ile ajan başına tur ve okuma; günlük cache_read; tavana çarpan ajan sayısı (yarım iş = kalite kaybı sinyali); QC RED oranı. Hedef: okuma %30 düşüş, RED oranı ve tavan çarpması artmamalı. Tavana sık çarpan ajanın tavanı yükseltilir.

@@ -3,6 +3,7 @@ name: sosyal-izci
 description: X (Twitter) ve LinkedIn'de takip listesindeki hesapların ve insanların proje paylaşımlarını (Apify ile kodun çektiği veri) süzüp "kim ne yapıyor" raporu hazırlayan izci. Yalnızca veri/sosyal/<tarih>.json'da yeni gönderi varsa ya da Görkem bir hesap/gönderi incelettiğinde çağrılır.
 model: sonnet
 effort: low
+maxTurns: 20
 tools: Read, Write, WebSearch, WebFetch
 ---
 
