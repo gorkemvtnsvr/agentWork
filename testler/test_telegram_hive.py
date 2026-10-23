@@ -87,7 +87,7 @@ class HiveGonderTest(unittest.TestCase):
     def test_onay_modunda_bekleme_metni_ve_bayrak(self):
         td.hive("", onay=True)
         self.calistir.assert_called_once_with("", True)
-        self.assertIn("Şef çalışıyor", self.gonderilen[0])
+        self.assertIn("Plan yürütülüyor", self.gonderilen[0])
 
     def test_cevap_4000_karakterle_sinirli(self):
         self.calistir.return_value = {"cevap": "x" * 9000}
@@ -119,9 +119,21 @@ class HiveGonderTest(unittest.TestCase):
         self.calistir.return_value = {"cevap": "C", "sef_onerisi": {"tur": "arastir", "ekip": "web", "istek": "robotlar"}}
         td.hive("m")
         self.assertEqual(len(self.gonderilen), 3)
-        self.assertIn("Web araştırması önerisi → robotlar", self.gonderilen[2])
+        self.assertIn("Web araştırması → robotlar", self.gonderilen[2])
         self.assertIn("/onayla", self.gonderilen[2])
         self.assertNotIn("şefine sor", self.gonderilen[2])
+
+    def test_plan_onerisi_adimlari_ve_eylem_uyarisi(self):
+        oneri = {"tur": "plan", "id": 7, "ekip": "web", "istek": "Redüktör (2 adım)", "eylem": True,
+                 "adimlar": [{"ekip_ad": "Web araştırması", "is_turu": "arastir", "yetki": "okur"},
+                             {"ekip_ad": "Stark Tower", "is_turu": "tek_uzman", "yetki": "eylem"}]}
+        self.calistir.return_value = {"cevap": "C", "sef_onerisi": oneri}
+        td.hive("m")
+        m = self.gonderilen[2]
+        self.assertIn("Öneri #7 · Plan → Redüktör (2 adım)", m)
+        self.assertIn("Stark Tower · tek_uzman (eylem)", m)
+        self.assertIn("Dosya yazan", m)
+        self.assertIn("/onayla", m)
 
     def test_sef_onerisi_tur_sef_veya_tursuz_eski_metin(self):
         for oneri in ({"tur": "sef", "ekip": "demir", "istek": "x"}, {"ekip": "demir", "istek": "x"}):

@@ -50,7 +50,7 @@ class Atolye:
         return {"anahtar": self.anahtar, "ad": self.ad, "ekip": self.ekip, "karar_tahtasi": self.karar_tahtasi}
 
 
-VARSAYILAN = Atolye(ANA, "Örümcek Ofisi", "Asistan ekibi", PROJE)
+VARSAYILAN = Atolye(ANA, "Spiderverse", "Asistan ekibi", PROJE)
 
 
 def yukle(kayit: Path = KAYIT) -> dict[str, Atolye]:

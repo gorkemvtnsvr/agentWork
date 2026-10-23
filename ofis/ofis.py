@@ -346,6 +346,10 @@ class Kopru:
     def hive_akis(self, ofset: int = 0) -> dict:
         return self._hive_cagir("akis", ofset)
 
+    def hive_seslendir(self, metin: str) -> dict:
+        """Hive Mind'ın sesli cevabı: Piper, yerel (hiveMind/panel/hive_kopru.PiperSes)."""
+        return self._hive_cagir("seslendir", metin)
+
     # bas-konuş: Şef paneliyle aynı mikrofon ve aynı Whisper; "dinliyor" olayı Hive'ın günlüğüne gider
     def hive_ses_durum(self) -> dict:
         return self.ses_durum()

@@ -8,7 +8,7 @@ const GEN = 1600, YUK = 900;
 const SAHNELER = {
   // Ana ofis (Görkem 2026-10-13): geniş hologram atölyesi; öğretmenin tahtası ve masası görselin içinde.
   atolye: {
-    ad: "Hologram atölyesi", resim: "arka_plan_atolye.png", gece: true,
+    ad: "Spiderverse", resim: "arka_plan_atolye.png", gece: true,
     kapi: { x: 255, y: 690 }, lamba: { x: 180, y: 592 },
     konum: {
       "sef": [790, 480], "posta-eleyici": [408, 720], "posta-analist": [580, 808], "arastirma-izci": [472, 560],
@@ -24,7 +24,7 @@ const SAHNELER = {
   // solda 3+3 masa (arkada araştırma, önde mühendislik), sağda 2 masa (Şef ve Mimar), arka duvarda 11 cam vitrin
   // (zırh galerisi), ortada altın çerçeveli karar tahtası, önde yuvarlak holo masa, sağ önde giyinme platformu.
   demir: {
-    ad: "Demir atölye", resim: "arka_plan_demir.png", gece: true, boy: 0.98,
+    ad: "Stark Tower", resim: "arka_plan_demir.png", gece: true, boy: 0.98,
     kapi: { x: 292, y: 846 }, lamba: null,   // ön duvardaki alçak kapı
     konum: {   // ayak noktası: masanın sandalyesi
       "proje-izci": [405, 652], "arastirmaci": [510, 602], "seytanin-avukati": [592, 566],
@@ -51,7 +51,7 @@ const SAHNELER = {
   // "EXACTLY" plakası (tabela ile örtülür), önde Cerebro konsolu ve platformu, solda 3 + sağda 3 masa, sağda Danger Room camı.
   // Görselde 6 masa var, kadro 7: Wolverine Danger Room'un önündeki boş mor zeminde ayakta durur.
   mansion: {
-    ad: "X Konağı", resim: "arka_plan_mansion.png", gece: true, boy: 1.0,
+    ad: "X Mansion", resim: "arka_plan_mansion.png", gece: true, boy: 1.0,
     kapi: { x: 152, y: 614 }, lamba: null,
     konum: {   // ayak noktası: sandalyenin ayağı
       "yazar": [290, 688], "gorsel-yonetmen": [422, 745], "video-senarist": [560, 797],
@@ -129,16 +129,16 @@ const terim = () => profil.terim || TERIM_ZIRH;
 // giris/cikis: geçiş sinematiğinin bu atölyeye ait yarısı (gecisCiz). ozellik: yalnız Örümcek'te olan bölümler.
 const ATOLYELER = {
   orumcek: {
-    ad: "Örümcek Ofisi", ekip: "Asistan ekibi", baslik: "Ajan Ofisi", no: "01", sahne: "atolye", sprite: "sprite",
+    ad: "Spiderverse", ekip: "Asistan ekibi", baslik: "Ajan Ofisi", no: "01", sahne: "atolye", sprite: "sprite",
     ajanlar: AJANLAR, bitis: BITIS_SESI, bitisRenk: {},
     ozellik: { telegram: true, rutin: true, toplanti: true, egitim: true },
     gorevSesi: "THWIP!", gorevSesiRenk: "#eef2ff", gorevSozu: kisa => `${kisa}, işin var!`,
     cevapSozu: { "ogretmen": "Sınıf hazır" }, cevapVarsayilan: "Üzerindeyim",
     ip: { renk: "#eef2ff", golge: "rgba(5,7,15,.75)", kavis: 70, paket: "#ffd447" },
-    isik: "255,212,71", giris: "panel", cikis: "salin", kartela: "OFİS 01 · ÖRÜMCEK", girisSozu: "Ofisteyim, ekip!",
+    isik: "255,212,71", giris: "panel", cikis: "salin", kartela: "01 · SPIDERVERSE", girisSozu: "Ofisteyim, ekip!",
   },
   demir: {
-    ad: "Demir Atölye", ekip: "Robotik ekibi", baslik: "Demir Atölye", no: "02", sahne: "demir", sprite: "sprite/demir",
+    ad: "Stark Tower", ekip: "Robotik ekibi", baslik: "Stark Tower", no: "02", sahne: "demir", sprite: "sprite/demir",
     ajanlar: DEMIR_AJANLAR, teslim: "masa", galeri: "sprite/demir/zirhlar.json",
     bitis: { "proje-izci": "HEDEF!", "arastirmaci": "KAYNAK!", "mekanik-donanim": "TORK!", "yazilim-yz": "DERLENDİ!",
       "seytanin-avukati": "İTİRAZ!", "proje-mimari": "PLAN HAZIR!", "elektronik": "LEHİMLENDİ!" },
@@ -157,7 +157,7 @@ const ATOLYELER = {
       "yazilim-yz": "Yazılım bende", "seytanin-avukati": "İtirazlarım hazır", "proje-mimari": "Kalem bende",
       "elektronik": "Devre bende" },
     ip: { renk: "#62f0ff", golge: "rgba(5,7,15,.8)", kavis: 34, paket: "#f2b632" },
-    isik: "242,182,50", toz: "255,190,120", giris: "hud", cikis: "itki", kartela: "ATÖLYE 02 · DEMİR",
+    isik: "242,182,50", toz: "255,190,120", giris: "hud", cikis: "itki", kartela: "02 · STARK TOWER",
     girisSozu: "Atölye çevrimiçi",
   },
   // X Mansion: lacivert + sarı + mor. Şef'ten ajana telepatik mor hat; çalışırken her karakterin kendi aksiyonu
@@ -180,7 +180,7 @@ const ATOLYELER = {
       "gorsel-yonetmen": "Kapak bende", "video-senarist": "Senaryo bende", "yayin-planlayici": "Takvim bende",
       "elestirmen": "Ret yetkisi bende" },
     ip: { renk: "#b77cff", golge: "rgba(5,7,15,.8)", kavis: 52, paket: "#ffd447" },
-    isik: "255,212,71", toz: "183,124,255", giris: "cerebro", cikis: "bamf", kartela: "KONAK 03 · X MANSION",
+    isik: "255,212,71", toz: "183,124,255", giris: "cerebro", cikis: "bamf", kartela: "03 · X MANSION",
     girisSozu: "Cerebro açık, ekip burada",
     // galeri ve tahta renkleri (Demir'in camgöbeği yerine mor)
     galeriRenk: "183,124,255", siluetRenk: "#c9a2ff", giyinmeSesi: "FWOOSH!", hudSozu: "ekibe katıldı",
@@ -1074,7 +1074,7 @@ function giyinmeSiradaki() {
   const p = sahne.platform || (yer && yer.vitrin ? { x: yer.x + 16, y: Math.min(YUK - 40, yer.y + 104) } : null);
   const g = galeri.aktif = { ajan: a, zirh: z, i, faz: "giris", t0: zaman() };
   const surdu = () => galeri.aktif === g;
-  const hud = `${kisaZirh(z.ad)} · ${a.ad} · ${profil.hudSozu || "çevrimiçi"}`.toLocaleUpperCase("tr");
+  const hud = `${kisaZirh(z.ad).toLocaleUpperCase("en")} · ${`${a.ad} · ${profil.hudSozu || "çevrimiçi"}`.toLocaleUpperCase("tr")}`;
   const isik = profil.galeriRenk || "98,240,255";
   const k = zirhKareleri[z.anahtar];
   if (k && k.length) a.kareler = k;
@@ -1884,7 +1884,7 @@ function yerTutucuCiz(t) {
   for (const [ajan, [x, y]] of Object.entries(sahne.konum)) {
     c.beginPath(); c.roundRect(x - 82, y - 62, 164, 46, 6); c.stroke();
     c.fillStyle = "rgba(242,182,50,.45)"; c.font = `600 13px ${YAZI}`; c.textAlign = "center";
-    c.fillText(((zirhOf(ajan) || {}).ad || (profil.ajanlar[ajan] || {}).ad || "").toLocaleUpperCase("tr"), x, y - 70);
+    c.fillText(zirhOf(ajan) ? zirhOf(ajan).ad.toLocaleUpperCase("en") : ((profil.ajanlar[ajan] || {}).ad || "").toLocaleUpperCase("tr"), x, y - 70);
   }
   const m = sahne.tartisma;
   if (m) {   // tartışma masası: camgöbeği halka
@@ -4044,7 +4044,7 @@ async function atolyeBaglan() {
 // iframe'den kabul edilir. Kapı Şef paneliyle ortak (aynı Python oturumu): ikinci parola yok.
 // Ekip kartı → o ekibin sahnesi (atolyeGec sinematiği); şeritteki "Hive Mind" düğmesi → geri.
 const HIVE_CAGRILARI = new Set(["kapi_durum", "kapi_ac", "pano", "gonder", "onayla", "vazgec", "yeni", "akis",
-  "ses_durum", "ses_basla", "ses_bitir", "ses_iptal"]);
+  "ses_durum", "ses_basla", "ses_bitir", "ses_iptal", "seslendir"]);
 const HIVE_DEMO_ADRESI = "../../../hiveMind/panel/arayuz/index.html";   // agentWork ile kardeş klasör
 const HIVE_BASLIGI = "Hive Mind · Ajan Ofisi";
 const HIVE_GECIS = 350;   // ms: örtünün solma süresi (CSS ile aynı)

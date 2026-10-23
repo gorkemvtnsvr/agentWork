@@ -50,7 +50,7 @@ YARDIM = (
     "/incele <hedef>  X/LinkedIn hesabı (@ad ya da bağlantı) ya da gönderisi; bağlantıyı tek başına atman da yeter\n"
     "                 gönderi bağlantısını sorunla birlikte atarsan (\"bunu oku, ...\") tam metniyle sohbette konuşuruz\n"
     "/sef <metin>     şefle konuş (\"şefi çağır\" da olur); /bitir ile ajanlara dön\n"
-    "/hive <metin>    Hive Mind modu (tüm ekiplerin üstündeki tek muhatap); /onayla şef önerisini çalıştırır\n"
+    "/hive <metin>    Hive Mind modu (tüm ekiplerin üstündeki tek muhatap); /onayla en yeni planı onaylar\n"
     "/durum           sistem durumu\n"
     "/yeni            sohbet ve şef bağlamını sıfırla\n"
     "/cikis           oturumu kapat (bağlam silinir)\n"
@@ -280,15 +280,21 @@ def hive_calistir(metin: str = "", onay: bool = False) -> dict:
 
 
 def hive(metin: str, onay: bool = False) -> None:
-    gonder("Hive Mind düşünüyor..." if not onay else "Şef çalışıyor (salt okuma)...")
+    gonder("Hive Mind düşünüyor..." if not onay else "Plan yürütülüyor...")
     olay_yaz("hive", "basladi")
     sonuc = hive_calistir(metin, onay)
     olay_yaz("hive", "bitti")
     gonder(str(sonuc.get("cevap") or "Boş cevap.")[:4000])
     oneri = sonuc.get("sef_onerisi")
-    if isinstance(oneri, dict):
-        ne = "Web araştırması önerisi" if oneri.get("tur") == "arastir" else f"Öneri: {oneri.get('ekip')} şefine sor"
-        gonder(f"{ne} → {str(oneri.get('istek'))[:300]}\nOnay için /onayla")
+    if isinstance(oneri, dict):   # Hive Mind planı (görev defteri): tur sef | arastir | plan
+        no = f"#{oneri.get('id')} " if oneri.get("id") else ""
+        ne = {"arastir": "Web araştırması", "plan": "Plan"}.get(str(oneri.get("tur")), f"{oneri.get('ekip')} şefine soru")
+        adimlar = oneri.get("adimlar") if isinstance(oneri.get("adimlar"), list) else []
+        satirlar = [f"{str(a.get('ekip_ad') or a.get('ekip'))[:30]} · {str(a.get('is_turu'))[:30]} ({a.get('yetki')})"
+                    for a in adimlar[:5] if isinstance(a, dict)] if len(adimlar) > 1 else []
+        eylem = "\nDosya yazan ya da betik çalıştıran adım var." if oneri.get("eylem") else ""
+        gonder(f"Öneri {no}· {ne} → {str(oneri.get('istek'))[:300]}"
+               + "".join(f"\n  {s}" for s in satirlar) + eylem + "\nOnay için /onayla · vazgeçmek için \"iptal\"")
 
 
 def hive_modu_ac(govde: str, durum: dict) -> None:
