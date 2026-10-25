@@ -57,3 +57,8 @@ Bir ders ≥2 kez tekrar ederse `.claude/skills/` altında skill'e dönüştür�
 - **Arka planda Python çıktısı tamponlanır;** `timeout` ile öldürülünce hiçbir şey görünmez → `python -u`.
 - **Görkem: "gereksiz test/doğrulama yapma"** — doğrulamayı yalnız riskli yerde ve tek çağrıyla yap.
 - **Sır sızıntısı kayıtta da olur:** Telegram hatası bot token'lı URL'yi loga yazdı → hata metni maskelenir, zincir kesilir (`from None`).
+
+## 2026-10-25 (sabah rutini aksaması)
+- **08:00'de bilgisayar uykuda/hazırda beklemede** (Modern Standby + hazırda bekletme, pilde uyandırma zamanlayıcısı kapalı) → `WakeToRun` işe yaramıyor. Rutin 13-23 Ekim arası hep uyanınca geç (08:19-15:23) çalıştı; 24-25 Ekim'de `StartWhenAvailable` hazırda bekletmeden dönüşte kaçan turu hiç başlatmadı (NumberOfMissedRuns=2, kayıt yok).
+- **Çözüm: tek tetikleyiciye güvenme.** "Sabah rutini" görevine 08:00'den itibaren 15 saat boyunca 30 dk tekrar + kilit açılışı (SessionUnlock) tetikleyicisi eklendi; betiğin günde-bir-kez ve 08:00 koruması sayesinde fazladan tetikleme 0 token. "Sabah rutini kontrol"e `StartWhenAvailable` eklendi.
+- Görev Zamanlayıcı Operational günlüğü kapalı; teşhis için System günlüğü (Kernel-Power 42/506/507) kullanıldı.
