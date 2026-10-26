@@ -13,3 +13,4 @@
 2026-10-20 | 48 öğe, 14 seçildi; r/ClaudeAI (429) ve Hacker News (502) hata verdi, Claude/Anthropic verisi boş kaldı; Reddit için yeniden deneme ya da Anthropic haber RSSi eklenebilir.
 2026-10-21 | 112 Âşe, 14 seğildi (8i WebFetch ile doşruland); r/ClaudeAI (429) ve Hacker News (502) hata verdi, bir sonraki turda yeniden denensin; Anthropic araştrma başlklar doşrulanmad işaretli.
 2026-10-25 | 78 haber, 12 seğildi; gnlk rapor ve haftalk sentez yazld; r/LocalLLaMA (429) ve Trendshift (zaman aşm) ağlmad, 24 Ekim raporu yok
+2026-10-26 | 68 Âşe, 14 seğildi; r/ClaudeAI (429) ve Hacker News (502) hata verdi; bugn doşrulanmş yeni Claude srm yok, Claude bÂlmnde yalnzca NVIDIA SkillSpector var; Âneri: Anthropic resmi blog/srm notu RSSi ekl

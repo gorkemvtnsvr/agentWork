@@ -9,3 +9,4 @@
 2026-10-20 | 64 gönderi, 18 seçildi (8 takip edilen, 10 proje); Apify 8 sorguda koptu (6 X araması, 2 LinkedIn); takibe eklenmesi önerilenler: Robotica Guide, Brett Aldrich, INSAION.
 2026-10-21 | 49 gÂnderi, 15 seğildi (9 takip edilen, 6 proje); LinkedIn ve bir X aramas Apify hatas verdi, yalnzca X deşerlendirildi; takibe ekleme Ânerisi: seeedstudio, M5Stack, BharatJain.
 2026-10-25 | 66 gÂnderi, 14 seğildi; yalnz 23 ve 25 Ekim verisi okunabildi; takip Ânerisi BharatJain ve Fernado Solano, onay bekliyor
+2026-10-26 | 69 gÂnderi, 14 seğildi (5 takip edilen, 9 proje); Âneri: jurlycat ve Pablo Valle Entrena takibe eklensin; Telegram Âzetinin 900 karakter snr saylmad, varsayld.
