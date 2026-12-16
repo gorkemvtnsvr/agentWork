@@ -15,3 +15,4 @@
 2026-10-25 | 78 haber, 12 seğildi; gnlk rapor ve haftalk sentez yazld; r/LocalLLaMA (429) ve Trendshift (zaman aşm) ağlmad, 24 Ekim raporu yok
 2026-10-26 | 68 Âşe, 14 seğildi; r/ClaudeAI (429) ve Hacker News (502) hata verdi; bugn doşrulanmş yeni Claude srm yok, Claude bÂlmnde yalnzca NVIDIA SkillSpector var; Âneri: Anthropic resmi blog/srm notu RSSi ekl
 2026-12-15 | 48 Âşe, 14 seğildi (8i doşruland); r/ClaudeAI (429), r/LocalLLaMA (404), hnrss (zaman aşm), The Robot Report (403) ve ESA (404) kaynaklar hata verdi.
+2026-12-16 | 63 Âşe işlendi, 10 seğildi; Reddit (r/ClaudeAI, r/LocalLLaMA), Hacker News, The Robot Report (403) ve ESA kaynaklar hata verdi.

@@ -11,3 +11,4 @@
 2026-10-25 | 66 gÂnderi, 14 seğildi; yalnz 23 ve 25 Ekim verisi okunabildi; takip Ânerisi BharatJain ve Fernado Solano, onay bekliyor
 2026-10-26 | 69 gÂnderi, 14 seğildi (5 takip edilen, 9 proje); Âneri: jurlycat ve Pablo Valle Entrena takibe eklensin; Telegram Âzetinin 900 karakter snr saylmad, varsayld.
 2026-12-15 | 77 gÂnderi, 25 seğildi (11 takip edilen, 14 proje); Âneri: seeedstudio ve embedsys takibe eklensin.
+2026-12-16 | 100 gÂnderi işlendi, 27 seğildi (11 takip edilen, 16 proje); embedsys ve cnxsoft takibe eklenmesi Ânerildi.
