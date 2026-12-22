@@ -16,3 +16,4 @@
 2026-12-18 | 100 gÂnderi incelendi, 28 seğildi (13 takip edilenler, 15 insanlarn projeleri); başlantlar doşrulanmad, takibe ekleme Ânerisi AlacriticSuper ve YuXiangIRVL.
 2026-12-19 | 31 gÂnderi, 13 seğildi; X tarafnda 12 Apify ğaşrsnn hepsi HTTP 400 verdi, yalnzca LinkedIn verisi var; Dias Kabdualiyev ve Enzo Ghisoni takibe eklensin Ânerisi var.
 2026-12-21 | 26 gÂnderi, 12 seğildi; tm X kaynaklar Apify HTTP 400 verdi, gÂnderilerin hepsi LinkedInden geldi. Takibe Ânerilenler: Rangel Isaas Alvarado Walles ve Chiheb Ameur Abid. Rapor: veri/ajan/web/kasa/Araş
+2026-12-22 | 27 gÂnderiden 11i seğildi. X kaynaklarnn hepsi Apify HTTP 400 verdi, veri yalnzca LinkedInden geldi. Takibe eklenmesi Ânerilenler: Zhaoyang Chu ve ROS Weekly Picks.

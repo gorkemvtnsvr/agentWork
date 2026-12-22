@@ -21,3 +21,4 @@
 2026-12-19 | 67 Âşe geldi, 14 tanesi seğildi; r/ClaudeAI (404), r/LocalLLaMA (429), Hacker News (502) ve ESA (404) kaynaklar hata verdi, Reddit/ESA RSS adreslerinin dzeltilmesi ya da kaldrlmas Âneriliyor.
 2026-12-20 | 46 haber, 14 seğildi, 7si doşruland; gnlk rapor ve haftalk sentez yazld, 4 kaynak hóló hata veriyor (r/ClaudeAI, r/LocalLLaMA, HN, ESA) ÔÇó sosyal-izci: 23 gÂnderi, 11 seğildi; X sorgularnn hepsi HTTP
 2026-12-21 | 48 Âşe, 12 seğildi; r/ClaudeAI 404, Hacker News 502, r/LocalLLaMA 429 ve ESA 404 hata verdi (Reddit ve ESA RSS adresleri gncellenmeli). Veride Claude/Anthropic Âşesi yoktu, o bÂlm aramadan geldi ve ks
+2026-12-22 | 70 Âşeden 14 seğildi, 8inin kaynaş doşruland; r/ClaudeAI (404), Hacker News (502), r/LocalLLaMA (429), The Robot Report (403) ve ESA (404) hata verdi. Trendshiftteki 3 proje (NOCA, garak, reverse-api-
