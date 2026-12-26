@@ -20,3 +20,4 @@
 2026-12-23 | 16 gÂnderi, 10 seğildi (2 takip/duyuru, 8 proje), Âneri yok. Xin 8 kaynaş da Apify HTTP 400 verdi, takip edilenlerden gÂnderi gelmedi; Apify ayarna bakmak gerekiyor.
 2026-12-24 | 24 gÂnderi, 10 seğildi (8 proje, 2 gndem); Xin 8 sorgusu Apify HTTP 400 verdi, bugn X verisi yok. Takibe ekleme Ânerisi: Enzo Ghisoni, Bartosz Burda.
 2026-12-25 | 21 gÂnderi incelendi, 7 seğildi; X ğekimi Apify HTTP 400 verdi, bu yzden Takip edilenler bÂlm boş.
+2026-12-26 | 22 gÂnderiden 8i seğildi (1 takip edilen, 7 proje), Âneri yok. X sorgular Apify HTTP 400 verdi, bu yzden yalnzca LinkedIn verisi var. Telegram Âzeti 900 karakteri aşabilir, gÂndermeden Ânce uzunluşu k
