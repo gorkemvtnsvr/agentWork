@@ -26,3 +26,4 @@
 2026-12-24 | 84 Âşe, 38 seğildi, 8 kaynak WebFetch ile ağld; r/ClaudeAI (429), r/LocalLLaMA (404), The Robot Report (403) ve ESA (404) hata verdi.
 2026-12-25 | 51 Âşe incelendi, 14 seğildi; r/ClaudeAI (404), Hacker News (502), r/LocalLLaMA (429), The Robot Report (403) ve ESA (404) ağlamad, WebSearch yaplmad.
 2026-12-26 | 36 Âşeden 14 seğildi, 9 maddelik Âzet yazld. r/ClaudeAI (404), Hacker News (zaman aşm), r/LocalLLaMA (429), The Robot Report (403) ve ESA (404) kaynaklar hata verdi. Reddit RSS ve ESA feed adreslerini
+2026-12-27 | 45 haberden 12si seğildi, gnlk rapor ile haftalk sentez yazld; 5 kaynak hata veriyor (r/ClaudeAI, r/LocalLLaMA, Hacker News, The Robot Report, ESA) ÔåÆ sosyal-izci: 20 gÂnderiden 10u seğildi, Xin tama
