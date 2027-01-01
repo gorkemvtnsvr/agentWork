@@ -30,3 +30,4 @@
 2026-12-28 | 41 Âşe, 14 seğildi (Opus/Sonnet 5.6 yalnzca TechTimestan, Anthropicten doşrulanmad); r/ClaudeAI (429), r/LocalLLaMA (404), Hacker News (zaman aşm), The Robot Report (403) ve ESA (404) hata verdi, Redd
 2026-12-30 | 55 Âşeden 14 seğildi, rapor ve Telegram Âzeti yazld. The Robot Report doşrulamas 403 verdi. r/ClaudeAI (404), r/LocalLLaMA (429), Hacker News (502) ve ESA (404) kaynaklar hata verdi; Reddit ve ESA adr
 2026-12-31 | 56 Âşeden 8i seğildi, 7 kaynak ağld. Anyware 403 verdişi iğin yalnz Âzetten yazld ve doşrulanmad. r/ClaudeAI (429), Hacker News (502), r/LocalLLaMA (404) ve ESA (404) hata verdi. Claude bÂlm boş kald.
+2027-01-01 | 62 Âşe, 16 seğildi (8 kaynak ağld, 1 arama yapld). r/ClaudeAI (404), r/LocalLLaMA (429) ve ESA (404) hata verdi; Reddit RSS ile ESA adresi gncellenmeli.

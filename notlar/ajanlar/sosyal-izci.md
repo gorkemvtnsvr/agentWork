@@ -24,3 +24,4 @@
 2026-12-28 | 22 gÂnderi, 12 seğildi; X kaynaklarnn tamam Apify HTTP 400 verdi (8 hata), bu yzden takip edilen hesaplardan veri gelmedi; takibe eklenmesi Ânerilen: Fedi Jbari, Hyung Gi Min (PinkLAB).
 2026-12-30 | 28 gÂnderiden 12si seğildi (2 takip edilen, 10 proje). Halil Can Avcnn LinkedInden takibe eklenmesi Âneriliyor. X kaynaklarnn hepsi Apify HTTP 400 verdi, bu yzden bugn X verisi yok; sosyalcek.py ve Ap
 2026-12-31 | 22 gÂnderiden 12si seğildi (2 takip edilen, 10 proje). Tomoya Fujita ve Alessandro Pistella takibe eklensin diye Âneriliyor. Xte 8 sorgunun hepsi Apify HTTP 400 verdi, bu yzden bugnk veri yalnzca Link
+2027-01-01 | 21 gÂnderi, 7 proje ve 1 haber seğildi. X ğekimi tamamen başarsz oldu (8 sorgunun hepsi Apify HTTP 400 verdi); sosyalcek.py ve Apify ayar kontrol edilmeli.
